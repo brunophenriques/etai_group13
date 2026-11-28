@@ -1,7 +1,10 @@
 
 """Nested temporal hyperparameter tuning with fold caching."""
 
+import argparse
 import hashlib
+from inspect import signature
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from pprint import pformat
@@ -10,7 +13,6 @@ import numpy as np
 import pandas as pd
 
 from sklearn.base import clone
-from sklearn.metrics import f1_score
 from sklearn.model_selection import ParameterGrid, ParameterSampler
 
 from src.data_loader import load_config, load_development_data
@@ -274,6 +276,46 @@ def search_parameters(
     return best_params, best_score, trials
 
 
+def validate_search_space(base_model, settings):
+    """Reject invalid tuning configuration before computing any fold matrices."""
+    method = settings["method"]
+    model_name = settings["model"]
+    if method not in {"optuna", "randomized", "grid"}:
+        raise ValueError(f"Unsupported tuning method: {method}")
+
+    spaces = settings.get("search_space") or {}
+    model_spaces = spaces.get(model_name) or {} if isinstance(spaces, Mapping) else {}
+    space = model_spaces.get(method) if isinstance(model_spaces, Mapping) else None
+    if not isinstance(space, Mapping) or not space:
+        raise ValueError(f"Configure search_space.{model_name}.{method} before tuning.")
+
+    # CatBoost exposes only explicitly set options in get_params().
+    known = set(base_model.get_params()) | set(signature(type(base_model)).parameters)
+    unknown = sorted(space.keys() - known)
+    if unknown:
+        raise ValueError(f"Unknown tuning parameters for {model_name}: {', '.join(unknown)}")
+
+    if method != "optuna":
+        make_candidates(settings, settings["random_state"])
+        return
+
+    from optuna.distributions import CategoricalDistribution, FloatDistribution, IntDistribution
+
+    for name, spec in space.items():
+        try:
+            match spec["type"]:
+                case "categorical":
+                    CategoricalDistribution(spec["choices"])
+                case "int":
+                    IntDistribution(spec["low"], spec["high"], step=spec.get("step", 1))
+                case "float":
+                    FloatDistribution(spec["low"], spec["high"], log=spec.get("log", False))
+                case kind:
+                    raise ValueError(f"Unsupported parameter type: {kind}")
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Invalid search space for {model_name}.{name}: {error}") from error
+
+
 def positive_probabilities(model, x):
     """Return probabilities for the positive class."""
 
@@ -428,6 +470,7 @@ def run_tuning(config=None):
         raise ValueError(f"Model not enabled: {model_name}")
 
     base_model = models[model_name]
+    validate_search_space(base_model, settings)
 
     df = load_development_data(config)
     df = prepare_rows(df, config)
@@ -515,12 +558,14 @@ def run_tuning(config=None):
         )
 
         # 4. Prepare OUTER train and validation
-        x_train, x_val, y_train, y_val = (
-            prepare_matrices(
-                outer_train,
-                outer_val,
-                config,
-            )
+        x_train, x_val, y_train, y_val = get_cached_matrices(
+            cache=cache,
+            outer_year=year,
+            inner_index=0,
+            train=outer_train,
+            val=outer_val,
+            config=config,
+            version=version,
         )
 
         # 5. Fit original fixed-parameter baseline
@@ -764,4 +809,10 @@ def run_all_tuning():
 
 
 if __name__ == "__main__":
-    run_tuning()
+    parser = argparse.ArgumentParser(description="Tune a classifier with nested temporal CV.")
+    parser.add_argument("--model", help="Override hyperparameter_tuning.model from config.yaml.")
+    args = parser.parse_args()
+    config = load_config()
+    if args.model:
+        config["hyperparameter_tuning"]["model"] = args.model
+    run_tuning(config)

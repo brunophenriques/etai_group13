@@ -2,11 +2,15 @@ from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import (
+    BaggingClassifier,
     RandomForestClassifier,
     GradientBoostingClassifier,
     HistGradientBoostingClassifier,
 )
 from sklearn.ensemble import AdaBoostClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.pipeline import Pipeline
+from sklearn.random_projection import SparseRandomProjection
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
 from catboost import CatBoostClassifier
@@ -23,12 +27,33 @@ from sklearn.ensemble import (
 from sklearn.linear_model import Lasso, Ridge
 from xgboost import XGBRegressor
 
+
+def oblique_random_forest(
+    n_estimators=100, n_components=10, density="auto", random_state=None,
+    n_jobs=None, **tree_params,
+):
+    """Bag trees that each split on a different sparse projection of the features."""
+    tree_params.setdefault("max_features", "sqrt")
+    tree = Pipeline([
+        ("project", SparseRandomProjection(n_components=n_components, density=density)),
+        ("tree", DecisionTreeClassifier(**tree_params)),
+    ])
+    return BaggingClassifier(
+        estimator=tree,
+        n_estimators=n_estimators,
+        random_state=random_state,
+        n_jobs=n_jobs,
+    )
+
+
 # Classification models
 MODEL_REGISTRY = {
     "dummy": DummyClassifier,
     "logistic_regression": LogisticRegression,
     "decision_tree": DecisionTreeClassifier,
     "random_forest": RandomForestClassifier,
+    "oblique_random_forest": oblique_random_forest,
+    "gaussian_naive_bayes": GaussianNB,
     "gradient_boosting": GradientBoostingClassifier,
     "hist_gradient_boosting": HistGradientBoostingClassifier,
     "adaboost": AdaBoostClassifier,

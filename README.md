@@ -66,6 +66,21 @@ Feature Engineering and Feature Selection are performed within temporal training
 
 For implementation details, experimental results, configuration, and methodological limitations, see [Feature Engineering & Feature Selection](docs/feature_engineering_selection.md).
 
+## Classification delivery
+
+With the virtual environment active, run these commands from the project root on Windows or macOS:
+
+```bash
+python -m src.classification_delivery train
+python -m src.classification_delivery predict
+```
+
+Training fits the selected baseline Random Forest and preprocessing together and saves them to `models/classification_random_forest.joblib`. It uses labeled purchases whose 90-day outcome windows ended before the configured prediction start (24 May 2025). This is the submission refit, after model selection and evaluation on the 2024 holdout.
+
+Prediction loads the saved pipeline and its 0.50 threshold and writes `results/kaggle_submission.csv` with one binary prediction per ID, in the sample submission's order. Run `predict` again to regenerate the CSV from the saved model.
+
+Use `--model oblique_random_forest` or `--model catboost` with either command to reproduce the other Kaggle finalists. Each finalist has its own model and submission paths. See the [classification summary](docs/classification.md) for the results and commands.
+
 ## Temporal Validation
 
 The project uses expanding-window temporal cross-validation (2020–2023) with a 90-day target-availability embargo.

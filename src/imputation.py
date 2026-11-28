@@ -253,7 +253,7 @@ class TaskPipeline:
     def __init__(self, config, task, model_name):
         self.config, self.task, self.model_name = deepcopy(config), task, model_name
 
-    def fit(self, train):
+    def fit(self, train, *, model_parameters=None):
         # Local imports avoid the imputation/feature-selection dependency cycle.
         from src.pipeline_preprocessing import FittedTaskFeatures
         from src.models import build_models
@@ -267,6 +267,8 @@ class TaskPipeline:
         self.anomaly = self.features.anomaly
         self.selected_features_ = self.features.selected_features_
         self.model = build_models(self.config)[self.model_name]
+        if model_parameters:
+            self.model.set_params(**model_parameters)
         target = self.config["columns"][f"{self.task}_target"]
         self.model.fit(X, train.loc[self.features.training_mask_, target])
         return self
