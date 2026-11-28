@@ -17,6 +17,32 @@ paths:
   models: models/
   results: results/
 
+classification_delivery:
+  model: random_forest
+  prediction_start: "2025-05-24"
+  model_file: classification_random_forest.joblib
+  sample_submission: Project_data/sample_submission.csv
+  submission_file: kaggle_submission.csv
+  alternatives:
+    oblique_random_forest:
+      model_file: classification_oblique_random_forest.joblib
+      submission_file: kaggle_submission_oblique_random_forest.csv
+      threshold: 0.50
+      parameters:
+        n_estimators: 300
+        estimator__project__n_components: 15
+        estimator__tree__max_depth: 10
+        estimator__tree__min_samples_leaf: 9
+    catboost:
+      model_file: classification_catboost.joblib
+      submission_file: kaggle_submission_catboost.csv
+      threshold: 0.425
+      parameters:
+        iterations: 200
+        depth: 4
+        learning_rate: 0.015589279822217241
+        l2_leaf_reg: 9.459987908409909
+
 
 # ============================================================
 # 2. TARGET COLUMNS
@@ -390,6 +416,16 @@ modeling:
         min_samples_leaf: 5
         n_jobs: -1
 
+    oblique_random_forest:
+      enabled: true
+      parameters:
+        n_estimators: 100
+        n_components: 10
+        n_jobs: -1
+
+    gaussian_naive_bayes:
+      enabled: true
+
     # Gradient boosting
     gradient_boosting:
       enabled: true
@@ -603,11 +639,11 @@ hyperparameter_tuning:
     enabled: true
 
     outer:
-      strategy: sliding_window
+      strategy: expanding_window
       use_validation_config: true
 
     inner:
-      strategy: sliding_window
+      strategy: expanding_window
       max_splits: 3
       validation_window_days: 180
       step_days: 180
@@ -645,6 +681,27 @@ hyperparameter_tuning:
   # ----------------------------------------------------------
 
   search_space:
+    random_forest:
+      optuna:
+        n_estimators: {type: int, low: 100, high: 400, step: 100}
+        max_depth: {type: categorical, choices: [5, 10, 20, null]}
+        min_samples_leaf: {type: int, low: 2, high: 12}
+        max_features: {type: categorical, choices: [sqrt, log2, 0.5]}
+
+    oblique_random_forest:
+      optuna:
+        n_estimators: {type: int, low: 100, high: 300, step: 100}
+        estimator__project__n_components: {type: categorical, choices: [5, 10, 15]}
+        estimator__tree__max_depth: {type: categorical, choices: [5, 10, 20, null]}
+        estimator__tree__min_samples_leaf: {type: int, low: 1, high: 12}
+
+    catboost:
+      optuna:
+        iterations: {type: int, low: 200, high: 600, step: 100}
+        depth: {type: int, low: 3, high: 8}
+        learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
+        l2_leaf_reg: {type: float, low: 1.0, high: 10.0}
+
   # ----------------------------------------------------------
   # Experiment outputs
   # ----------------------------------------------------------

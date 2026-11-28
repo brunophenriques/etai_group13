@@ -1,0 +1,133 @@
+"""Train the selected classifier or generate a Kaggle submission."""
+
+import argparse
+from copy import deepcopy
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from src.data_loader import PROJECT_ROOT, load_config
+from src.imputation import TaskPipeline
+from src.preprocessing import prepare_rows
+
+
+def write_atomic(path, write):
+    """Replace the output only after the new file has been written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+    try:
+        write(temporary_path)
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
+def model_path(config):
+    return (
+        PROJECT_ROOT / config["paths"]["models"]
+        / config["classification_delivery"]["model_file"]
+    )
+
+
+def delivery_config(config, model_name):
+    """Apply a frozen delivery configuration without changing evaluation settings."""
+    selected = deepcopy(config)
+    delivery = selected["classification_delivery"]
+    if model_name == delivery["model"]:
+        return selected
+
+    alternative = delivery.get("alternatives", {}).get(model_name)
+    if alternative is None:
+        raise ValueError(f"No delivery configuration for {model_name}.")
+
+    delivery["model"] = model_name
+    delivery["model_file"] = alternative["model_file"]
+    delivery["submission_file"] = alternative["submission_file"]
+    delivery["parameters"] = alternative["parameters"]
+    selected["modeling"]["evaluation"]["classification_threshold"] = alternative["threshold"]
+    return selected
+
+
+def train_classifier(config):
+    delivery = config["classification_delivery"]
+    start = pd.Timestamp(delivery["prediction_start"])
+    horizon = pd.Timedelta(days=config["validation"]["target_horizon_days"])
+    date = config["preprocessing"]["date_features"]["source_column"]
+    target = config["columns"]["classification_target"]
+
+    raw_train = pd.read_csv(PROJECT_ROOT / config["paths"]["train"])
+    train = prepare_rows(raw_train, config)
+    eligible = (train[date] + horizon < start) & train[target].isin([0, 1])
+    train = train.loc[eligible]
+    if train[target].nunique() != 2:
+        raise ValueError("Eligible training data must contain both classification labels.")
+
+    pipeline = TaskPipeline(config, "classification", delivery["model"])
+    pipeline.fit(train, model_parameters=delivery.get("parameters"))
+    path = model_path(config)
+    write_atomic(path, lambda temporary: joblib.dump(pipeline, temporary))
+    print(f"Trained on {len(train)} purchases through {train[date].max():%Y-%m-%d}.")
+    print(f"Saved classifier: {path}")
+    return path
+
+
+def write_submission(config):
+    delivery = config["classification_delivery"]
+    pipeline = joblib.load(model_path(config))
+    fitted_config = pipeline.config
+    target = fitted_config["columns"]["classification_target"]
+    threshold = fitted_config["modeling"]["evaluation"]["classification_threshold"]
+    date = fitted_config["preprocessing"]["date_features"]["source_column"]
+    start = pd.Timestamp(fitted_config["classification_delivery"]["prediction_start"])
+
+    test = pd.read_csv(PROJECT_ROOT / config["paths"]["test"], dtype={"ID": "string"})
+    sample = pd.read_csv(PROJECT_ROOT / delivery["sample_submission"], dtype={"ID": "string"})
+    if list(sample.columns) != ["ID", target]:
+        raise ValueError("Sample submission columns must match ID and the classification target.")
+    test_ids, sample_ids = pd.Index(test["ID"]), pd.Index(sample["ID"])
+    if (
+        test_ids.hasnans or sample_ids.hasnans or not test_ids.is_unique
+        or not sample_ids.is_unique or len(test_ids) != len(sample_ids)
+        or not sample_ids.isin(test_ids).all()
+    ):
+        raise ValueError("Test and sample submission must have the same unique, nonmissing IDs.")
+
+    dates = pd.to_datetime(test[date], errors="coerce")
+    if dates.lt(start).any():
+        raise ValueError(f"Test contains purchases before the saved prediction start ({start:%Y-%m-%d}).")
+
+    test = test.set_index("ID").loc[sample_ids].reset_index()
+    probabilities = pipeline.predict(test)
+    if probabilities.shape != (len(sample),) or not np.isfinite(probabilities).all():
+        raise ValueError("Expected one finite repeat-purchase probability per ID.")
+    submission = sample.assign(**{target: (probabilities >= threshold).astype(int)})
+
+    path = PROJECT_ROOT / config["paths"]["results"] / delivery["submission_file"]
+    write_atomic(path, lambda temporary: submission.to_csv(temporary, index=False))
+    print(f"Saved {len(submission)} predictions at threshold {threshold:.3f}: {path}")
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["train", "predict"])
+    parser.add_argument("--model", help="Select a configured finalist (default: Random Forest).")
+    args = parser.parse_args()
+    config = load_config()
+    if args.model:
+        try:
+            config = delivery_config(config, args.model)
+        except ValueError as error:
+            parser.error(str(error))
+    if args.command == "train":
+        train_classifier(config)
+    else:
+        write_submission(config)
+
+
+if __name__ == "__main__":
+    main()
