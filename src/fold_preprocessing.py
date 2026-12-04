@@ -5,7 +5,7 @@ from copy import deepcopy
 import numpy as np
 
 from src.imputation import ImputationPreprocessor
-from src.feature_engineering import apply_configured_feature_engineering
+from src.feature_engineering import apply_configured_feature_engineering, configured_engineered_features
 
 
 class NumericFeaturePreprocessor:
@@ -25,8 +25,7 @@ class NumericFeaturePreprocessor:
 
     def fit(self, train):
         self.preprocessor = ImputationPreprocessor(self.config, self.task).fit(train)
-        settings = self.config["preprocessing"].get("feature_engineering", {})
-        self.features_ = list(settings["features"]) if settings.get("enabled", False) else []
+        self.features_ = configured_engineered_features(self.config)
         prepared = self._engineer(self.preprocessor.transform(train))
         self.medians_ = prepared[self.features_].median().fillna(0.0)
         return self

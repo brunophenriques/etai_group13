@@ -83,15 +83,22 @@ random_state: 42
 preprocessing:
 
   feature_engineering:
+    # Master switch; individual features can also be disabled below.
     enabled: true
     features:
-      - recency_ratio
-      - purchases_per_year
-      - value_vs_usual
-      - recent_count_share
-      - discount_pct
-      - value_per_line
-      - value_cv
+      recency_ratio: true
+      purchases_per_year: true
+      value_vs_usual: true
+      recent_count_share: true
+      discount_pct: true
+      value_per_line: true
+      value_cv: true
+      avg_purchase_value_90d: true
+      avg_purchase_value_365d: true
+      avg_purchase_value_ratio: true
+      days_until_easter: true
+      days_until_christmas: true
+      days_until_black_friday: true
 
   drop_rows_without_purchase_date: true
 

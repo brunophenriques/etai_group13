@@ -22,6 +22,7 @@ from src.outliers import anomaly_settings
 from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
 from src.pipeline_preprocessing import FittedTaskFeatures
+from src.feature_engineering import configured_engineered_features
 
 # Classification metrics
 METRICS = {
@@ -241,7 +242,7 @@ def log_feature_pipeline(fitted):
     """Report fitted stages without fitting or changing model features."""
     engineering = fitted.config["preprocessing"].get("feature_engineering", {})
     if engineering.get("enabled", False):
-        features = engineering["features"]
+        features = configured_engineered_features(fitted.config)
         names = fitted.transformer.get_feature_names_out()
         found = [feature for feature in features
                  if any(name.endswith(f"__{feature}") for name in names)]
