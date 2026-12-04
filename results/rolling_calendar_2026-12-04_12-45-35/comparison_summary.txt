@@ -1,0 +1,61 @@
+ROLLING PURCHASE AVERAGES AND CALENDAR DISTANCES
+
+Classification comparison: 2020, 2021, 2022 and 2023 expanding-window folds.
+90-day target-availability embargo. The 2024 holdout and competition test were
+excluded. All 12 configured classifiers, parameters, random seeds, threshold
+(0.5) and feature-selection settings were retained. Learned preprocessing and
+selection were fitted separately within each variant's training folds.
+
+Only six candidate features were added:
+  avg_purchase_value_90d = spend_90d / purchase_count_90d
+  avg_purchase_value_365d = spend_365d / purchase_count_365d
+  avg_purchase_value_ratio = average_90d / average_365d
+  days_until_easter (Western Easter)
+  days_until_christmas
+  days_until_black_friday (Friday after November's fourth Thursday)
+
+Zero purchase counts produce missing averages. Nonpositive annual averages
+produce a missing ratio. Existing training-fold engineering medians handle
+missing derived values, with the existing zero fallback for all-missing columns.
+Calendar distances are calendar days, zero on the event date and measured to the
+next occurrence after it passes. No flags or national-holiday calendar were added.
+
+MEAN F1 OVER THE FOUR FOLDS
+Variant       Random Forest   Oblique Random Forest   Best model
+baseline      0.738109        0.733775                Random Forest
+averages      0.738057        0.739734                Oblique Random Forest
+calendar      0.736613        0.729712                Random Forest
+combined      0.734667        0.735920                Oblique Random Forest
+
+The strongest observed candidate is averages + Oblique Random Forest:
+  +0.005959 F1 versus that same model's baseline, improving 3 of 4 folds.
+  +0.001625 F1 versus the strongest baseline model (Random Forest).
+  Paired annual deltas: -0.005889, +0.019135, +0.005939, +0.004651.
+This is a small observed improvement; no statistical-significance claim is made.
+The ordinary Random Forest is essentially unchanged with averages alone.
+Calendar features and the combined set did not beat the strongest baseline F1.
+Some other classifiers improved; all model-specific deltas are in comparison.csv.
+Feature selection was rerun, so these results include its response to the added
+features rather than isolating their effect with a fixed selected feature set.
+
+VALIDATION
+35 tests passed across the new boundary checks and existing pipeline, selection
+and cache tests. The extended calendar edge cases were rerun: 2 tests passed.
+Validated 192 unique result rows: 4 variants x 4 folds x 12 classifiers, with no
+missing evaluation metrics. git diff --check passed.
+The execution log includes a scikit-learn/joblib parallel warning, rendered by
+PowerShell as NativeCommandError. All four evaluations completed and the complete
+comparison files were generated and independently checked.
+
+FILES
+comparison.csv: per-model mean, sample standard deviation and baseline deltas.
+fold_results.csv: all individual fold evaluations.
+*_config.yaml: exact variant configurations.
+Variant subdirectories: existing evaluator's reports and detailed CSV exports.
+
+REPRODUCE
+.venv/Scripts/python.exe -m src.compare_rolling_calendar
+The runner writes to a new result directory; --workers 1 runs sequentially.
+
+No models were retuned and no delivery/submission settings were changed.
+The six features remain enabled in this experimental branch's config.yaml.
