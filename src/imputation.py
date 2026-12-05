@@ -28,7 +28,7 @@ from sklearn.experimental import enable_iterative_imputer  # noqa: F401
 from sklearn.impute import IterativeImputer, KNNImputer
 from sklearn.preprocessing import RobustScaler
 from src.preprocessing import (
-    clean_historical_gaps, clean_prior_max_purchase_value, clean_spend_365d,
+    clean_historical_gaps, clean_prior_max_purchase_value, clean_spend_365d, clean_invalid_values,
     fill_structural_missing, recover_categorical_missing, recover_historical_mean,
     recover_recency,
 )
@@ -57,6 +57,7 @@ class ImputationPreprocessor:
 
     def __init__(self, config, task=None):
         self.config = deepcopy(config)
+        self.task = task
 
     def _deterministic(self, frame):
         data = frame.copy().reset_index(drop=True)
@@ -65,6 +66,7 @@ class ImputationPreprocessor:
         data = clean_spend_365d(data, self.config)
         data = clean_prior_max_purchase_value(data, self.config)
         data = clean_historical_gaps(data, self.config)
+        data = clean_invalid_values(data, self.config, self.task)
         data = fill_structural_missing(data, self.config)
         for col, mask in structural_masks(data).items():
             data[f"{col}_insufficient_history"] = mask.astype(int)

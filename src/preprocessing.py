@@ -646,3 +646,40 @@ def clean_historical_gaps(df: pd.DataFrame, config: dict) -> pd.DataFrame:
         data.loc[invalid, column] = float("nan")
 
     return data
+
+def clean_invalid_values(df: pd.DataFrame, config: dict, task=None) -> pd.DataFrame:
+    """Treat values that break the rules in ``preprocessing.invalid_values`` as missing.
+
+    Each rule names a column and the values that are impossible for it: below
+    ``min_value`` and/or equal to one of ``sentinel_values``. Invalid values become
+    missing, so the existing recovery and imputation steps can fill them.
+    Applied only to the tasks listed in ``apply_to_tasks``.
+    """
+    data = df.copy()
+    settings = config["preprocessing"]["invalid_values"]
+
+    if task not in settings["apply_to_tasks"]:
+        return data
+
+    allowed_keys = {"column", "min_value", "sentinel_values"}
+
+    for rule in settings["rules"]:
+        unknown_keys = set(rule) - allowed_keys
+        if unknown_keys:
+            raise ValueError(f"Unknown invalid-value rule keys: {sorted(unknown_keys)}.")
+
+        column = rule["column"]
+        invalid = pd.Series(False, index=data.index)
+
+        if "min_value" in rule:
+            invalid |= data[column].notna() & (data[column] < rule["min_value"])
+
+        if "sentinel_values" in rule:
+            invalid |= data[column].isin(rule["sentinel_values"])
+
+        if settings["add_correction_indicator"]:
+            data[f"{column}_was_corrected"] = invalid.astype(int)
+
+        data.loc[invalid, column] = float("nan")
+
+    return data

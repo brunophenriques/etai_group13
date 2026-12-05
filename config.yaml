@@ -159,6 +159,20 @@ preprocessing:
       add_correction_indicator: true
 
   # ----------------------------------------------------------
+  # Invalid values (impossible values become missing, then recovered)
+  # ----------------------------------------------------------
+
+  invalid_values:
+    apply_to_tasks: [regression]       
+    add_correction_indicator: true
+    rules:
+      - column: days_since_previous_purchase
+        min_value: 0
+      - column: prior_mean_purchase_value
+        min_value: 0
+        sentinel_values: [1000000000]
+
+  # ----------------------------------------------------------
   # Recency recovery
   # ----------------------------------------------------------
 
