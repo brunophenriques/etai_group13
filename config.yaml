@@ -178,6 +178,8 @@ preprocessing:
       - column: prior_mean_purchase_value
         min_value: 0
         sentinel_values: [1000000000]
+      - column: spend_365d
+        max_column: prior_total_spend
 
   # ----------------------------------------------------------
   # Recency recovery
