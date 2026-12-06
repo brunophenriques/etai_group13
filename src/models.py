@@ -14,6 +14,8 @@ from sklearn.random_projection import SparseRandomProjection
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
 from catboost import CatBoostClassifier
+from lightgbm import LGBMRegressor
+from catboost import CatBoostRegressor
 
 # Regression
 import numpy as np
@@ -72,6 +74,8 @@ REGRESSION_REGISTRY = {
     "hist_gradient_boosting": HistGradientBoostingRegressor,
     "adaboost": AdaBoostRegressor,
     "xgboost": XGBRegressor,
+    "lightgbm": LGBMRegressor,
+    "catboost": CatBoostRegressor
 }
 
 TARGET_TRANSFORMS = ("euros", "log")
