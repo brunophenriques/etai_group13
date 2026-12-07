@@ -242,7 +242,7 @@ def log_feature_pipeline(fitted):
     """Report fitted stages without fitting or changing model features."""
     engineering = fitted.config["preprocessing"].get("feature_engineering", {})
     if engineering.get("enabled", False):
-        features = configured_engineered_features(fitted.config)
+        features = configured_engineered_features(fitted.config, fitted.task)
         names = fitted.transformer.get_feature_names_out()
         found = [feature for feature in features
                  if any(name.endswith(f"__{feature}") for name in names)]

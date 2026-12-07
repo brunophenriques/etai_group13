@@ -10,18 +10,28 @@ import pandas as pd
 from dateutil.easter import easter
 
 
-def configured_engineered_features(config):
-    """Resolve boolean feature switches, retaining legacy list configurations."""
-    settings = config["preprocessing"].get("feature_engineering", {})
-    if not settings.get("enabled", False):
-        return []
-    features = settings["features"]
+def _enabled_features(features):
+    """Names switched on in a feature block (dict of booleans or legacy list)."""
     if isinstance(features, dict):
         if any(type(enabled) is not bool for enabled in features.values()):
             raise ValueError("Engineered feature switches must be true or false.")
         return [name for name, enabled in features.items() if enabled]
     return list(features)
 
+
+def configured_engineered_features(config, task=None):
+    """Resolve boolean feature switches, retaining legacy list configurations.
+
+    ``features`` are used by every task; ``regression_features`` are added
+    only when ``task`` is "regression".
+    """
+    settings = config["preprocessing"].get("feature_engineering", {})
+    if not settings.get("enabled", False):
+        return []
+    selected = _enabled_features(settings["features"])
+    if task == "regression":
+        selected += _enabled_features(settings["regression_features"])
+    return selected
 
 def _days_until_event(dates, event):
     """Calendar days to the next occurrence, including today (distance zero)."""
@@ -47,15 +57,15 @@ def _days_until_event(dates, event):
     return (upcoming - dates).dt.days
 
 
-def add_engineered_features(df, config):
-    """Create only the features enabled in config.yaml."""
+def add_engineered_features(df, config, task=None):
+    """Create only the features enabled in config.yaml for the given task."""
 
     settings = config["preprocessing"].get("feature_engineering", {})
 
     if not settings.get("enabled", False):
         return df.copy()
 
-    selected = configured_engineered_features(config)
+    selected = configured_engineered_features(config, task)
     if not selected:
         return df.copy()
     data = df.copy()
@@ -68,6 +78,20 @@ def add_engineered_features(df, config):
     mean_value = (
         data["prior_total_spend"] / count
     ).where(lambda x: x > 0)
+
+    # Helpers for the regression features (computed only when a formula needs them)
+    history_mean = data["prior_total_spend"] / count
+
+    def mean_gap():
+        return data["prior_mean_gap_days"].where(data["prior_mean_gap_days"] > 0)
+
+    def tenure_years():
+        return data["customer_tenure_days"].clip(lower=30) / 365
+
+    def avg_value_365d():
+        return data["spend_365d"] / data["purchase_count_365d"].where(
+            data["purchase_count_365d"] > 0
+        )
 
     # Feature formulas
     formulas = {
@@ -130,6 +154,38 @@ def add_engineered_features(df, config):
         "value_cv": lambda: (
             data["prior_std_purchase_value"] / mean_value
         ),
+
+         # Regression features 
+        "expected_spend_90d": lambda: (
+            90 / mean_gap().clip(lower=7) * history_mean
+        ),
+        "spend_per_year": lambda: (
+            data["prior_total_spend"] / tenure_years()
+        ),
+        "recent_count_x_value": lambda: (
+            data["purchase_count_90d"] * avg_value_365d()
+        ),
+        "max_vs_mean": lambda: (
+            data["prior_max_purchase_value"] / mean_value
+        ),
+        "min_vs_mean": lambda: (
+            data["prior_min_purchase_value"] / mean_value
+        ),
+        "spend_trend": lambda: (
+            data["spend_90d"]
+            / (data["spend_365d"] / 4).where(data["spend_365d"] > 0)
+        ),
+        "recent_spend_share": lambda: (
+            data["spend_90d"]
+            / data["prior_total_spend"].where(data["prior_total_spend"] > 0)
+        ),
+        "margin_pct": lambda: (
+            (data["Total Liquido"] - data["Custo"])
+            / data["Total Liquido"].where(data["Total Liquido"] > 0)
+        ),
+        "gap_cv": lambda: (
+            data["prior_std_gap_days"] / mean_gap()
+        ),
     }
 
     # Validate config
@@ -152,6 +208,6 @@ def add_engineered_features(df, config):
     return data
 
 
-def apply_configured_feature_engineering(df, config):
+def apply_configured_feature_engineering(df, config, task=None):
     """Compatibility wrapper for the existing fold preprocessing."""
-    return add_engineered_features(df, config)
+    return add_engineered_features(df, config, task)

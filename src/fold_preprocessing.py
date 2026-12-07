@@ -16,7 +16,7 @@ class NumericFeaturePreprocessor:
         self.task = task
 
     def _engineer(self, prepared):
-        result = apply_configured_feature_engineering(prepared, self.config)
+        result = apply_configured_feature_engineering(prepared, self.config, self.task)
         if self.features_:
             result[self.features_] = result[self.features_].replace(
                 [np.inf, -np.inf], np.nan
@@ -25,7 +25,7 @@ class NumericFeaturePreprocessor:
 
     def fit(self, train):
         self.preprocessor = ImputationPreprocessor(self.config, self.task).fit(train)
-        self.features_ = configured_engineered_features(self.config)
+        self.features_ = configured_engineered_features(self.config, self.task)
         prepared = self._engineer(self.preprocessor.transform(train))
         self.medians_ = prepared[self.features_].median().fillna(0.0)
         return self

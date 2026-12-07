@@ -99,6 +99,17 @@ preprocessing:
       days_until_easter: true
       days_until_christmas: true
       days_until_black_friday: true
+          # Extra features used only by the regression task.
+    regression_features:
+      expected_spend_90d: true
+      spend_per_year: true
+      recent_count_x_value: true
+      max_vs_mean: true
+      min_vs_mean: true
+      spend_trend: true
+      recent_spend_share: true
+      margin_pct: true
+      gap_cv: true
 
   drop_rows_without_purchase_date: true
 

@@ -11,6 +11,7 @@ from src.data_loader import load_config, load_development_data
 from src.preprocessing import prepare_rows
 from src.imputation import TaskPipeline
 from src.fold_preprocessing import NumericFeaturePreprocessor
+from src.feature_engineering import configured_engineered_features
 from src.pipeline_preprocessing import FittedTaskFeatures
 import src.pipeline_preprocessing as shared
 from src.tune_models import prepare_matrices, PREPROCESSING_FILES, preprocessing_version
@@ -254,7 +255,7 @@ def test_evaluation_uses_same_training_matrix_as_reusable_pipeline(development, 
     reference = FittedTaskFeatures(config, task)
     expected = reference.fit_transform(train)
     output = capsys.readouterr().out
-    count = len(config["preprocessing"]["feature_engineering"]["features"])
+    count = len(configured_engineered_features(config, task))
     assert f"Feature Engineering: {count}/{count} features" in output
     assert "Anomaly score: lof" in output
     assert f"Feature Selection: {reference.n_features_before_selection_} -> {expected.shape[1]} features" in output
