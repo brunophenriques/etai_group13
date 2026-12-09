@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from src.data_loader import load_config, load_development_data
+from src.feature_engineering import configured_engineered_features
 from src.feature_transformer import (
     IMPUTATION_INDICATOR_SUFFIXES,
     apply_feature_transformer,
@@ -79,7 +80,7 @@ for year, train_fold, val_fold in temporal_cv(
     assert not X_train.columns.str.endswith(IMPUTATION_INDICATOR_SUFFIXES).any()
     # Width depends on fold categories and the configured engineered features.
     assert set(transformer.get_feature_names_out()) == set(X_train.columns)
-    for feature in preprocessing["feature_engineering"]["features"]:
+    for feature in configured_engineered_features(config):
         assert f"numeric__{feature}" in X_train
 
     assert X_train.index.equals(train_fold.index)

@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 from datetime import datetime
 from pprint import pformat
@@ -302,6 +303,7 @@ def run_evaluation(task=None, config=None):
         raise ValueError(
             "Primary metric must be in evaluation.metrics."
         )
+    metric_names = list(dict.fromkeys([*metric_names, "f1"]))
 
     if config["validation"]["strategy"] not in {
         "expanding_window",
@@ -352,6 +354,10 @@ def run_evaluation(task=None, config=None):
         fitted = FittedTaskFeatures(config, "classification")
         X_train = fitted.fit_transform(train_fold)
         X_val = fitted.transform(val_fold)
+        selected_engineered_features = json.dumps([
+            name for name in configured_engineered_features(config)
+            if f"numeric__{name}" in X_train.columns
+        ])
 
         log_feature_pipeline(fitted)
         print(f"\n=== FOLD {year} ===")
@@ -383,6 +389,11 @@ def run_evaluation(task=None, config=None):
                 metric_names,
                 threshold,
             )
+            train_f1 = f1_score(
+                y_train, model.predict_proba(X_train)[:, positive_class_index] >= threshold,
+                zero_division=0,
+            )
+            f1_gap = train_f1 - scores["f1"]
 
             results.append({
                 "fold": year,
@@ -393,6 +404,9 @@ def run_evaluation(task=None, config=None):
                 "train_positive_rate": y_train.mean(),
                 "val_positive_rate": y_val.mean(),
                 **scores,
+                "train_f1": train_f1,
+                "f1_gap": f1_gap,
+                "selected_engineered_features": selected_engineered_features,
             })
 
             print(
@@ -401,12 +415,13 @@ def run_evaluation(task=None, config=None):
                     f"{metric}={scores[metric]:.4f}"
                     for metric in metric_names
                 )
+                + f" | train_f1={train_f1:.4f} | f1_gap={f1_gap:+.4f}"
             )
 
     results_df = pd.DataFrame(results)
 
     summary = (
-        results_df.groupby("model")[metric_names]
+        results_df.groupby("model")[metric_names + ["train_f1", "f1_gap"]]
         .agg(["mean", "std"])
     )
 

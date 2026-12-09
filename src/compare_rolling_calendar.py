@@ -8,11 +8,13 @@ from copy import deepcopy
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import redirect_stdout, redirect_stderr
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import yaml
+from joblib import parallel_config
 
 from src.data_loader import load_config
 from src.evaluate_models import run_evaluation
@@ -21,6 +23,7 @@ from src.feature_engineering import configured_engineered_features
 
 AVERAGES = ["avg_purchase_value_90d", "avg_purchase_value_365d", "avg_purchase_value_ratio"]
 CALENDAR = ["days_until_easter", "days_until_christmas", "days_until_black_friday"]
+DIAGNOSTIC_COLUMNS = {"train_f1", "f1_gap", "selected_engineered_features"}
 
 
 def evaluate_variant(config, root, variant, additions):
@@ -49,7 +52,8 @@ def evaluate_variant(config, root, variant, additions):
         with snapshot.open("w", encoding="utf-8") as file:
             yaml.safe_dump(cfg, file, sort_keys=False)
         with (root / f"{variant}.log").open("w", encoding="utf-8", buffering=1) as log:
-            with redirect_stdout(log), redirect_stderr(log):
+            # The outer comparison already uses processes; avoid nested joblib workers.
+            with redirect_stdout(log), redirect_stderr(log), parallel_config(backend="threading"):
                 folds, _ = run_evaluation(task="classification", config=cfg)
     folds.insert(0, "variant", variant)
     return folds
@@ -61,10 +65,17 @@ def main():
     parser.add_argument("--workers", type=int, default=3)
     args = parser.parse_args()
     config = load_config()
+    if not config["preprocessing"]["feature_engineering"]["enabled"]:
+        parser.error("The feature engineering master switch must be enabled for this comparison.")
     root = args.resume or Path(config["paths"]["results"]) / (
         "rolling_calendar_" + datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     )
     root.mkdir(parents=True, exist_ok=args.resume is not None)
+    if args.resume:
+        for path in root.glob("*/*/classification_cv.csv"):
+            missing = DIAGNOSTIC_COLUMNS - set(pd.read_csv(path, nrows=0).columns)
+            if missing:
+                parser.error(f"Cannot resume {path}: missing {', '.join(sorted(missing))}. Start a new run.")
     variants = [("baseline", []), ("averages", AVERAGES),
                 ("calendar", CALENDAR), ("combined", AVERAGES + CALENDAR)]
     results = []
@@ -78,7 +89,8 @@ def main():
             print(f"Completed: {futures[future]}", flush=True)
 
     folds = pd.concat(results, ignore_index=True)
-    metrics = config["modeling"]["evaluation"]["metrics"]
+    metrics = list(dict.fromkeys([*config["modeling"]["evaluation"]["metrics"], "f1",
+                                  "train_f1", "f1_gap"]))
     summary = folds.groupby(["variant", "model"])[metrics].agg(["mean", "std"])
     summary.columns = [f"{metric}_{stat}" for metric, stat in summary.columns]
     summary = summary.reset_index()
@@ -88,6 +100,22 @@ def main():
             summary[f"{metric}_mean"] - summary.model.map(reference[f"{metric}_mean"])
         )
     summary.to_csv(root / "comparison.csv", index=False)
+    feature_rows = []
+    additions_by_variant = dict(variants)
+    for (variant, year), group in folds.groupby(["variant", "fold"]):
+        selections = group["selected_engineered_features"].unique()
+        if len(selections) != 1:
+            raise ValueError(f"Different feature matrices for {variant}, fold {year}")
+        selected = json.loads(selections[0])
+        for name in AVERAGES + CALENDAR:
+            feature_rows.append({
+                "variant": variant,
+                "fold": year,
+                "feature": name,
+                "offered": name in additions_by_variant[variant],
+                "selected": name in selected,
+            })
+    pd.DataFrame(feature_rows).to_csv(root / "selected_new_features.csv", index=False)
     print(summary.to_string(index=False), flush=True)
     print(f"Results: {root}", flush=True)
 

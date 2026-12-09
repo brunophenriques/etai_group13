@@ -3,6 +3,8 @@
 
 import argparse
 import hashlib
+import json
+from copy import deepcopy
 from inspect import signature
 from collections.abc import Mapping
 from datetime import datetime
@@ -14,8 +16,9 @@ import pandas as pd
 
 from sklearn.base import clone
 from sklearn.model_selection import ParameterGrid, ParameterSampler
+from joblib import parallel_config
 
-from src.data_loader import load_config, load_development_data
+from src.data_loader import PROJECT_ROOT, load_config, load_development_data
 from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
 from src.tuning_validation import make_inner_folds
@@ -105,6 +108,7 @@ def score_candidate(base_model, params, prepared_folds, threshold):
     """Evaluate one parameter combination on all inner folds."""
 
     scores = []
+    train_scores = []
 
     for x_train, x_val, y_train, y_val in prepared_folds:
         model = clone(base_model)
@@ -123,8 +127,12 @@ def score_candidate(base_model, params, prepared_folds, threshold):
         scores.append(
             f1_score(y_val, predictions, zero_division=0)
         )
+        train_scores.append(f1_score(
+            y_train, model.predict_proba(x_train)[:, positive_index] >= threshold,
+            zero_division=0,
+        ))
 
-    return float(np.mean(scores)), scores
+    return train_scores, scores
 
 
 def make_candidates(settings, seed):
@@ -187,6 +195,41 @@ def suggest_optuna_parameters(trial, space):
     return params
 
 
+def select_regularized_trial(trials, tolerance):
+    """Prefer a small paired gap among near-best eligible trials."""
+    eligible = [trial for trial in trials if trial["eligible"]]
+    if not eligible:
+        return None
+    lower_bound = max(trial["inner_f1_mean"] for trial in eligible) - tolerance
+    return min(
+        (trial for trial in eligible if trial["inner_f1_mean"] >= lower_bound),
+        key=lambda trial: (trial["inner_abs_f1_gap_mean"], -trial["inner_f1_mean"], trial["trial"]),
+    )
+
+
+def configure_regularization(config, *, finalist_analysis=False, exploratory_holdout=False):
+    """Build the opt-in search profile without changing ordinary tuning."""
+    config = deepcopy(config)
+    settings = config["hyperparameter_tuning"]
+    regularization = settings["regularization"]
+    name = settings["model"]
+    if name not in regularization["models"]:
+        raise ValueError(f"No regularization profile for {name}.")
+    profile = regularization["models"][name]
+    settings["regularization_enabled"] = True
+    settings["finalist_analysis"] = finalist_analysis
+    settings["exploratory_holdout"] = exploratory_holdout
+    settings["method"] = "optuna"
+    settings["threshold_optimization"]["enabled"] = False
+    settings["search_space"].setdefault(name, {})["optuna"] = profile["search_space"]
+    features = regularization["features"].copy()
+    if finalist_analysis:
+        features.extend(regularization["additional_features"])
+    config["preprocessing"]["feature_engineering"] = {"enabled": True, "features": features}
+    config["modeling"]["evaluation"]["classification_threshold"] = 0.50
+    return config
+
+
 def search_parameters(
     base_model, prepared_folds, config, outer_year
 ):
@@ -200,23 +243,38 @@ def search_parameters(
 
     seed = int(settings["random_state"])
     trials = []
+    parameters = []
+    regularization = settings.get("regularization") if settings.get("regularization_enabled") else None
+    constrained = regularization is not None and not settings.get("finalist_analysis")
 
     def evaluate(params):
-        mean_f1, fold_scores = score_candidate(
+        train_scores, fold_scores = score_candidate(
             base_model, params, prepared_folds, threshold
         )
+        mean_f1 = float(np.mean(fold_scores))
+        max_train_f1 = max(train_scores)
+        gaps = np.subtract(train_scores, fold_scores)
+        parameters.append(params.copy())
 
         trials.append({
             "outer_year": outer_year,
             "trial": len(trials) + 1,
             "inner_f1_mean": mean_f1,
             "inner_f1_std": float(np.std(fold_scores)),
+            "inner_train_f1_mean": float(np.mean(train_scores)),
+            "inner_train_f1_max": max_train_f1,
+            "inner_f1_gap_mean": float(np.mean(gaps)),
+            "inner_abs_f1_gap_mean": float(np.abs(gaps).mean()),
+            "inner_train_f1_by_fold": json.dumps(train_scores),
+            "inner_validation_f1_by_fold": json.dumps(fold_scores),
+            "eligible": not constrained or max_train_f1 <= regularization["train_f1_ceiling"],
             "parameters": repr(params),
         })
 
         print(
             f"  Trial {len(trials)} | "
-            f"Inner F1: {mean_f1:.4f} | {params}"
+            f"Inner train F1: {np.mean(train_scores):.4f} (max {max_train_f1:.4f}) | "
+            f"Inner validation F1: {mean_f1:.4f} | {params}"
         )
 
         return mean_f1
@@ -252,12 +310,18 @@ def search_parameters(
             direction="maximize",
             sampler=sampler,
         )
+        if regularization:
+            for params in regularization["models"][settings["model"]]["starting_trials"]:
+                study.enqueue_trial(params)
 
         def objective(trial):
             params = suggest_optuna_parameters(
                 trial, space
             )
-            return evaluate(params)
+            score = evaluate(params)
+            if constrained and not trials[-1]["eligible"]:
+                return regularization["train_f1_ceiling"] - trials[-1]["inner_train_f1_max"] - 1
+            return score
 
         study.optimize(
             objective,
@@ -265,6 +329,16 @@ def search_parameters(
             n_jobs=1,
         )
 
+        if regularization:
+            chosen = (
+                select_regularized_trial(trials, regularization["validation_f1_tolerance"])
+                if constrained else trials[study.best_trial.number]
+            )
+            for trial in trials:
+                trial["selected"] = trial is chosen
+            if chosen is None:
+                return None, float("nan"), trials
+            return parameters[chosen["trial"] - 1], chosen["inner_f1_mean"], trials
         best_score = study.best_value
         best_params = study.best_params.copy()
 
@@ -450,6 +524,9 @@ def run_tuning(config=None):
     if config is None:
         config = load_config()
     settings = config["hyperparameter_tuning"]
+    regularization = settings.get("regularization") if settings.get("regularization_enabled") else None
+    finalist_analysis = settings.get("finalist_analysis", False)
+    exploratory_holdout = settings.get("exploratory_holdout", False)
 
     if config["modeling"]["task"] != "classification":
         raise ValueError("This tuning engine supports classification only.")
@@ -472,7 +549,12 @@ def run_tuning(config=None):
     base_model = models[model_name]
     validate_search_space(base_model, settings)
 
-    df = load_development_data(config)
+    if exploratory_holdout:
+        df = pd.read_csv(PROJECT_ROOT / config["paths"]["train"])
+        years = [config["validation"]["holdout_year"]]
+    else:
+        df = load_development_data(config)
+        years = config["validation"]["cv_years"]
     df = prepare_rows(df, config)
 
     cache = TuningCache()
@@ -482,9 +564,12 @@ def run_tuning(config=None):
         "%Y-%m-%d_%H-%M-%S-%f"
     )
 
+    prefix = "tuning_regularization" if regularization else "tuning"
+    if finalist_analysis:
+        prefix = "tuning_finalist_holdout" if exploratory_holdout else "tuning_finalist_analysis"
     output_dir = (
         Path(config["paths"]["results"])
-        / f"tuning_{timestamp}"
+        / f"{prefix}_{timestamp}"
     )
     output_dir.mkdir(parents=True, exist_ok=False)
 
@@ -499,7 +584,7 @@ def run_tuning(config=None):
 
     outer_folds = temporal_cv(
         df,
-        config["validation"]["cv_years"],
+        years,
         config["validation"]["target_horizon_days"],
         strategy=config["validation"]["strategy"],
         train_years=config["validation"]
@@ -542,20 +627,22 @@ def run_tuning(config=None):
 
         all_trials.extend(trials)
 
-        # 3. Select threshold using INNER CV
-        best_threshold, threshold_inner_f1 = (
-            optimize_threshold(
+        # 3. Select threshold using INNER CV, except in the fixed-threshold study.
+        if regularization:
+            best_threshold, threshold_inner_f1 = default_threshold, float("nan")
+            if best_params is None:
+                print("No eligible inner trial. Evaluating the baseline as fallback.")
+        else:
+            best_threshold, threshold_inner_f1 = optimize_threshold(
                 base_model,
                 best_params,
                 prepared_folds,
                 config,
             )
-        )
-
-        print(
-            f"\nSelected threshold: {best_threshold:.4f}"
-            f" | Inner threshold F1: {threshold_inner_f1:.4f}"
-        )
+            print(
+                f"\nSelected threshold: {best_threshold:.4f}"
+                f" | Inner threshold F1: {threshold_inner_f1:.4f}"
+            )
 
         # 4. Prepare OUTER train and validation
         x_train, x_val, y_train, y_val = get_cached_matrices(
@@ -572,38 +659,16 @@ def run_tuning(config=None):
         baseline_model = clone(base_model)
         baseline_model.fit(x_train, y_train)
 
-        baseline_probabilities = positive_probabilities(
-            baseline_model, x_val
-        )
+        baseline_probabilities = positive_probabilities(baseline_model, x_val)
+        baseline_train = positive_probabilities(baseline_model, x_train)
 
-        baseline_metrics = classification_metrics(
-            y_val,
-            baseline_probabilities,
-            default_threshold,
-        )
-
-        # 6. Fit tuned model on OUTER training data
-        tuned_model = clone(base_model)
-        tuned_model.set_params(**best_params)
-        tuned_model.fit(x_train, y_train)
-
-        tuned_probabilities = positive_probabilities(
-            tuned_model, x_val
-        )
-
-        # 7. Evaluate tuning with the original threshold
-        tuned_fixed_metrics = classification_metrics(
-            y_val,
-            tuned_probabilities,
-            default_threshold,
-        )
-
-        # 8. Evaluate tuning with the selected threshold
-        tuned_optimized_metrics = classification_metrics(
-            y_val,
-            tuned_probabilities,
-            best_threshold,
-        )
+        # 6. Fit the selected candidate, or reuse the fitted fallback.
+        if best_params is None:
+            tuned_probabilities, tuned_train = baseline_probabilities, baseline_train
+        else:
+            tuned_model = clone(base_model).set_params(**best_params).fit(x_train, y_train)
+            tuned_probabilities = positive_probabilities(tuned_model, x_val)
+            tuned_train = positive_probabilities(tuned_model, x_train)
 
         # 9. Save a separate row for each approach
         common = {
@@ -614,34 +679,37 @@ def run_tuning(config=None):
             "train_rows": len(outer_train),
             "validation_rows": len(outer_val),
         }
+        if finalist_analysis:
+            common["selected_new_features"] = json.dumps([
+                name for name in regularization["additional_features"]
+                if f"numeric__{name}" in x_train.columns
+            ])
 
-        experiments = [
-            (
-                "baseline",
-                default_threshold,
-                baseline_metrics,
-            ),
-            (
-                "tuned_fixed_threshold",
-                default_threshold,
-                tuned_fixed_metrics,
-            ),
-            (
-                "tuned_optimized_threshold",
-                best_threshold,
-                tuned_optimized_metrics,
-            ),
-        ]
+        experiments = [("baseline", default_threshold, baseline_probabilities, baseline_train)]
+        if regularization:
+            label = "tuned" if finalist_analysis else "regularized"
+            experiments.append((label, default_threshold, tuned_probabilities, tuned_train))
+        else:
+            experiments.extend([
+                ("tuned_fixed_threshold", default_threshold, tuned_probabilities, tuned_train),
+                ("tuned_optimized_threshold", best_threshold, tuned_probabilities, tuned_train),
+            ])
 
-        for experiment, threshold, metrics in experiments:
-            outer_results.append({
+        for experiment, threshold, probabilities, train_probabilities in experiments:
+            metrics = classification_metrics(y_val, probabilities, threshold)
+            train_f1 = f1_score(y_train, train_probabilities >= threshold, zero_division=0)
+            baseline = experiment == "baseline"
+            fallback = not baseline and best_params is None
+            row = {
                 **common,
                 "experiment": experiment,
                 "threshold": threshold,
                 **metrics,
+                "train_f1": train_f1,
+                "f1_gap": train_f1 - metrics["f1"],
                 "inner_f1": (
                     float("nan")
-                    if experiment == "baseline"
+                    if baseline
                     else inner_score
                 ),
                 "threshold_inner_f1": (
@@ -651,10 +719,21 @@ def run_tuning(config=None):
                 ),
                 "best_parameters": (
                     repr(base_model.get_params())
-                    if experiment == "baseline"
+                    if baseline or fallback
                     else repr(best_params)
                 ),
-            })
+            }
+            if regularization:
+                if not finalist_analysis:
+                    row["outer_train_ceiling_met"] = train_f1 <= regularization["train_f1_ceiling"]
+                row["used_baseline_fallback"] = fallback
+                row["selected_trial"] = (
+                    next(trial["trial"] for trial in trials if trial["selected"])
+                    if not baseline and not fallback else None
+                )
+            outer_results.append(row)
+            print(f"{experiment}: train F1={train_f1:.4f} | validation F1={metrics['f1']:.4f} "
+                  f"| gap={row['f1_gap']:+.4f}")
 
         # 10. Incremental checkpoint
         pd.DataFrame(outer_results).to_csv(
@@ -667,25 +746,12 @@ def run_tuning(config=None):
             index=False,
         )
 
-        print(f"\nOUTER {year} RESULTS")
-        print(
-            f"Baseline F1: {baseline_metrics['f1']:.4f}"
-        )
-        print(
-            "Tuned F1 (0.5): "
-            f"{tuned_fixed_metrics['f1']:.4f}"
-        )
-        print(
-            "Tuned F1 (optimized threshold): "
-            f"{tuned_optimized_metrics['f1']:.4f}"
-        )
-
     # 11. Aggregate metrics across outer folds
     results_df = pd.DataFrame(outer_results)
 
     metrics = [
         "f1", "precision", "recall",
-        "pr_auc", "roc_auc",
+        "pr_auc", "roc_auc", "train_f1", "f1_gap",
     ]
 
     summary = (
@@ -732,17 +798,37 @@ def run_tuning(config=None):
 
         file.write("\nMETHODOLOGY NOTES\n")
         file.write("-" * 70 + "\n")
+        if regularization:
+            file.write(
+                "Hyperparameters are selected using inner temporal folds only.\n"
+                "The classification threshold is fixed across all folds.\n"
+            )
+        else:
+            file.write(
+                "Hyperparameters and thresholds are selected using inner temporal folds only.\n"
+                "The same inner folds are used for both selections.\n"
+            )
         file.write(
-            "Hyperparameters and thresholds are selected "
-            "using inner temporal folds only.\n"
-            "The same inner folds are used for both selections; "
-            "inner scores are selection scores, not unbiased "
+            "Inner scores are selection scores, not unbiased "
             "generalization estimates.\n"
             "All preprocessing is fitted within each training fold.\n"
             "The outer fold evaluates the complete selection "
             "procedure on unseen later observations.\n"
-            "The 2024 holdout remains excluded.\n"
         )
+        if exploratory_holdout:
+            file.write("2024 is an exploratory evaluation. All inner folds precede the holdout.\n")
+        else:
+            file.write("The 2024 holdout remains excluded.\n")
+        if finalist_analysis:
+            file.write("The highest mean inner validation F1 selects the trial. "
+                       "Training scores and gaps are diagnostic only.\n")
+        elif regularization:
+            file.write(
+                "Regularization uses a fixed threshold and a maximum inner training F1 "
+                f"of {regularization['train_f1_ceiling']:.2f} on every inner fold. "
+                f"Within {regularization['validation_f1_tolerance']:.3f} validation F1 of the best "
+                "eligible trial, selection prefers the smallest mean absolute F1 gap.\n"
+            )
 
     summary.to_csv(
         output_dir / "comparison_summary.csv",
@@ -811,8 +897,25 @@ def run_all_tuning():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Tune a classifier with nested temporal CV.")
     parser.add_argument("--model", help="Override hyperparameter_tuning.model from config.yaml.")
+    parser.add_argument("--regularization", action="store_true", help="Use the constrained regularization search.")
+    parser.add_argument("--finalist-analysis", action="store_true",
+                        help="Offer all 13 features and select by inner validation F1.")
+    parser.add_argument("--exploratory-holdout", action="store_true",
+                        help="Evaluate the finalist analysis on the 2024 holdout.")
     args = parser.parse_args()
     config = load_config()
     if args.model:
         config["hyperparameter_tuning"]["model"] = args.model
-    run_tuning(config)
+    if args.exploratory_holdout and not args.finalist_analysis:
+        parser.error("--exploratory-holdout requires --finalist-analysis.")
+    if args.regularization or args.finalist_analysis:
+        try:
+            config = configure_regularization(
+                config, finalist_analysis=args.finalist_analysis, exploratory_holdout=args.exploratory_holdout,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        with parallel_config(backend="threading"):
+            run_tuning(config)
+    else:
+        run_tuning(config)
