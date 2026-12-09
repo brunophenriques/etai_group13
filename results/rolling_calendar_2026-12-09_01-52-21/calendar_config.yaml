@@ -1,0 +1,527 @@
+paths:
+  train: Project_data/train.csv
+  test: Project_data/test.csv
+  customers: Project_data/clientes.csv
+  processed: data/processed/
+  models: models/
+  results: results\rolling_calendar_2026-12-09_01-52-21\calendar
+classification_delivery:
+  model: random_forest
+  prediction_start: '2025-05-24'
+  model_file: classification_random_forest.joblib
+  sample_submission: Project_data/sample_submission.csv
+  submission_file: kaggle_submission.csv
+  alternatives:
+    oblique_random_forest:
+      model_file: classification_oblique_random_forest.joblib
+      submission_file: kaggle_submission_oblique_random_forest.csv
+      threshold: 0.5
+      parameters:
+        n_estimators: 300
+        estimator__project__n_components: 15
+        estimator__tree__max_depth: 10
+        estimator__tree__min_samples_leaf: 9
+    catboost:
+      model_file: classification_catboost.joblib
+      submission_file: kaggle_submission_catboost.csv
+      threshold: 0.425
+      parameters:
+        iterations: 200
+        depth: 4
+        learning_rate: 0.015589279822217241
+        l2_leaf_reg: 9.459987908409909
+columns:
+  customer_id: customer_id
+  classification_target: repeat_purchase_90d
+  regression_target: spend_next_90d
+validation:
+  strategy: expanding_window
+  target_horizon_days: 90
+  cv_years:
+  - 2020
+  - 2021
+  - 2022
+  - 2023
+  holdout_year: 2024
+  sliding_window:
+    train_years: 3
+random_state: 42
+preprocessing:
+  feature_engineering:
+    enabled: true
+    features:
+      recency_ratio: true
+      purchases_per_year: true
+      value_vs_usual: true
+      recent_count_share: true
+      discount_pct: true
+      value_per_line: true
+      value_cv: true
+      avg_purchase_value_90d: false
+      avg_purchase_value_365d: false
+      avg_purchase_value_ratio: false
+      days_until_easter: true
+      days_until_christmas: true
+      days_until_black_friday: true
+  drop_rows_without_purchase_date: true
+  date_features:
+    source_column: purchase_date
+    extract:
+    - year
+    - month
+    - day_of_week
+    drop_original_from_model: true
+  historical_gaps:
+    negative_values_strategy: treat_as_missing
+    add_correction_indicator: true
+    insufficient_history_value: 0
+    add_missing_indicator: true
+    unexpected_missing_strategy: median
+    mean_gap:
+      minimum_prior_purchases: 2
+    std_gap:
+      minimum_prior_purchases: 3
+      insufficient_history_value: 0
+  historical_purchase_values:
+    mean:
+      minimum_prior_purchases: 1
+      insufficient_history_value: 0
+      unexpected_missing_strategy: formula
+      correct_inconsistent_values: false
+      consistency_tolerance: 0.01
+      add_missing_indicator: true
+      add_correction_indicator: true
+    std:
+      minimum_prior_purchases: 2
+      insufficient_history_value: 0
+    min_max:
+      minimum_prior_purchases: 1
+      insufficient_history_value: 0
+    max_consistency:
+      check_against_total_spend: true
+      inconsistent_strategy: median
+      add_correction_indicator: true
+  recency:
+    insufficient_history_value: 0
+    recover_from_previous_date: true
+    fallback_strategy: median
+    add_missing_indicator: true
+    add_recovery_indicator: true
+  spend_365d:
+    zero_when_no_purchases: true
+    unexpected_missing_strategy: median
+    add_missing_indicator: true
+    sentinel_value: 1000000000
+    sentinel_strategy: treat_as_missing
+    negative_values_strategy: treat_as_missing
+    add_correction_indicator: true
+  numeric_imputation:
+    strategy: median
+    columns:
+    - prior_mean_gap_days
+    - days_since_previous_purchase
+    - spend_365d
+    - prior_max_purchase_value
+    fit_on: train_fold_only
+    knn:
+      n_neighbors: 5
+      weights: distance
+      reference_columns:
+      - prior_purchase_count
+      - customer_tenure_days
+      - purchase_count_90d
+      - spend_90d
+  categorical_missing:
+    strategy: unknown
+    fallback_value: Unknown
+    add_missing_indicator: true
+    recover_from_customer_history:
+    - payment_type
+    - warehouse
+    - salesperson
+    keep_unknown:
+    - transport_method
+  encoding:
+    strategy: one_hot
+    drop_first: false
+    handle_unknown: ignore
+    frequency_columns_by_task:
+      classification:
+      - payment_type
+      regression:
+      - transport_method
+    categorical_columns:
+    - payment_type
+    - warehouse
+    - salesperson
+    - commercial_zone
+    - document_series
+    - transport_method
+    - purchase_month
+    - purchase_day_of_week
+    rare_categories:
+      enabled: true
+      min_frequency_by_column:
+        transport_method: 20
+        payment_type: 20
+        salesperson: 30
+        commercial_zone: 60
+  scaling:
+    enabled: true
+    candidates:
+    - standard
+    - robust
+    - passthrough
+    default: robust
+    apply_to: numeric_features
+    fit_on: train_fold_only
+  customer_metadata:
+    enabled: false
+  feature_selection:
+    enabled: true
+    include_imputation_indicators: false
+    drop_columns:
+    - ID
+    - customer_id
+    - random_noise
+    consensus:
+      enabled: true
+      rejection_threshold: 2
+      apply_threshold: 2
+      evaluation_thresholds:
+      - 4
+      - 3
+      - 2
+      evaluation_models:
+      - random_forest
+      - xgboost
+      - catboost
+      - logistic_regression
+      - lightgbm
+    methods:
+      mrmr:
+        enabled: true
+        n_features: 30
+      rfecv:
+        enabled: true
+        step: 0.15
+        min_features_to_select: 10
+        inner_splits: 3
+        min_train_rows: 500
+        min_validation_rows: 100
+        n_estimators: 150
+        min_samples_leaf: 5
+        scoring: f1
+        score_tolerance: 0.005
+        selection_rule: conservative
+      boruta:
+        enabled: true
+        max_iter: 100
+        n_estimators: auto
+        max_depth: 5
+        perc: 100
+      logistic_l1:
+        enabled: true
+        C: 0.1
+        max_iter: 5000
+        tolerance: 1.0e-06
+  feature_importance:
+    model: random_forest
+    n_repeats: 10
+    top_n: 20
+  monthly_drift:
+    predictions_file: null
+    min_monthly_rows: 20
+  threshold_diagnostics:
+    model: random_forest
+    thresholds:
+    - 0.3
+    - 0.35
+    - 0.4
+    - 0.45
+    - 0.5
+    - 0.55
+    - 0.6
+    - 0.65
+    - 0.7
+    probability_bins: 10
+anomaly:
+  method: none
+  n_estimators: 100
+  n_neighbors: 20
+  columns: all
+  exclude_columns:
+  - purchase_year
+  experiment:
+    methods:
+    - none
+    - isolation_forest
+    - lof
+    models:
+      classification:
+      - logistic_regression
+      - random_forest
+      - hist_gradient_boosting
+      regression:
+      - ridge
+      - random_forest
+      - hist_gradient_boosting
+modeling:
+  task: classification
+  models:
+    dummy:
+      enabled: true
+      parameters:
+        strategy: prior
+    logistic_regression:
+      enabled: true
+      parameters:
+        solver: liblinear
+        max_iter: 5000
+        C: 1.0
+    decision_tree:
+      enabled: true
+      parameters:
+        min_samples_leaf: 20
+    random_forest:
+      enabled: true
+      parameters:
+        n_estimators: 200
+        min_samples_leaf: 5
+        n_jobs: -1
+    oblique_random_forest:
+      enabled: true
+      parameters:
+        n_estimators: 100
+        n_components: 10
+        n_jobs: -1
+    gaussian_naive_bayes:
+      enabled: true
+    gradient_boosting:
+      enabled: true
+      parameters:
+        n_estimators: 100
+        learning_rate: 0.1
+        max_depth: 3
+    hist_gradient_boosting:
+      enabled: true
+      parameters:
+        max_iter: 100
+        learning_rate: 0.1
+        max_leaf_nodes: 15
+    adaboost:
+      enabled: true
+      parameters:
+        n_estimators: 200
+        learning_rate: 0.05
+        random_state: 42
+    xgboost:
+      enabled: true
+      parameters:
+        n_estimators: 300
+        max_depth: 4
+        learning_rate: 0.05
+        subsample: 0.8
+        colsample_bytree: 0.8
+        objective: binary:logistic
+        eval_metric: logloss
+        tree_method: hist
+        random_state: 42
+        n_jobs: -1
+    lightgbm:
+      enabled: true
+      parameters:
+        n_estimators: 300
+        learning_rate: 0.05
+        num_leaves: 15
+        max_depth: 5
+        min_child_samples: 30
+        verbosity: -1
+        random_state: 42
+        n_jobs: -1
+    catboost:
+      enabled: true
+      parameters:
+        iterations: 300
+        depth: 5
+        learning_rate: 0.05
+        loss_function: Logloss
+        random_seed: 42
+        verbose: false
+        allow_writing_files: false
+  evaluation:
+    primary_metric: f1
+    metrics:
+    - f1
+    - precision
+    - recall
+    - pr_auc
+    - roc_auc
+    classification_threshold: 0.5
+  output:
+    save_csv: true
+    save_txt: true
+  regression_models:
+    dummy_mean:
+      enabled: true
+      parameters:
+        strategy: mean
+    dummy_median:
+      enabled: true
+      parameters:
+        strategy: median
+    ridge:
+      enabled: true
+      parameters:
+        alpha: 1.0
+    lasso:
+      enabled: true
+      parameters:
+        alpha: 1.0
+        max_iter: 10000
+    random_forest:
+      enabled: true
+      parameters:
+        n_estimators: 300
+        min_samples_leaf: 5
+        n_jobs: -1
+    hist_gradient_boosting:
+      enabled: true
+      parameters:
+        max_iter: 200
+        learning_rate: 0.05
+        max_leaf_nodes: 15
+    adaboost:
+      enabled: true
+      parameters:
+        n_estimators: 200
+        learning_rate: 0.05
+    xgboost:
+      enabled: true
+      parameters:
+        n_estimators: 300
+        learning_rate: 0.05
+        max_depth: 4
+        n_jobs: -1
+  regression_evaluation:
+    primary_metric: rmse
+    metrics:
+    - mse
+    - rmse
+    - mae
+    - r2
+    - pearson
+    target_transforms:
+    - euros
+    - log
+hyperparameter_tuning:
+  threshold_optimization:
+    enabled: true
+    metric: f1
+    min_threshold: 0.2
+    max_threshold: 0.8
+    step: 0.025
+  enabled: true
+  method: optuna
+  model: catboost
+  scoring: f1
+  random_state: 42
+  nested_cv:
+    enabled: true
+    outer:
+      strategy: expanding_window
+      use_validation_config: true
+    inner:
+      strategy: expanding_window
+      max_splits: 3
+      validation_window_days: 180
+      step_days: 180
+      target_horizon_days: 90
+      min_train_rows: 500
+      min_validation_rows: 100
+  randomized:
+    n_iter: 30
+    n_jobs: -1
+    verbose: 1
+  grid:
+    n_jobs: -1
+    verbose: 1
+  optuna:
+    n_trials: 15
+    sampler: tpe
+    n_jobs: 1
+  search_space:
+    random_forest:
+      optuna:
+        n_estimators:
+          type: int
+          low: 100
+          high: 400
+          step: 100
+        max_depth:
+          type: categorical
+          choices:
+          - 5
+          - 10
+          - 20
+          - null
+        min_samples_leaf:
+          type: int
+          low: 2
+          high: 12
+        max_features:
+          type: categorical
+          choices:
+          - sqrt
+          - log2
+          - 0.5
+    oblique_random_forest:
+      optuna:
+        n_estimators:
+          type: int
+          low: 100
+          high: 300
+          step: 100
+        estimator__project__n_components:
+          type: categorical
+          choices:
+          - 5
+          - 10
+          - 15
+        estimator__tree__max_depth:
+          type: categorical
+          choices:
+          - 5
+          - 10
+          - 20
+          - null
+        estimator__tree__min_samples_leaf:
+          type: int
+          low: 1
+          high: 12
+    catboost:
+      optuna:
+        iterations:
+          type: int
+          low: 200
+          high: 600
+          step: 100
+        depth:
+          type: int
+          low: 3
+          high: 8
+        learning_rate:
+          type: float
+          low: 0.01
+          high: 0.2
+          log: true
+        l2_leaf_reg:
+          type: float
+          low: 1.0
+          high: 10.0
+  output:
+    save_csv: true
+    save_txt: true
+    save_all_trials: true
+    save_best_parameters: true
+    save_outer_fold_results: true

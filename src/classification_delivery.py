@@ -33,20 +33,34 @@ def model_path(config):
     )
 
 
-def delivery_config(config, model_name):
-    """Apply a frozen delivery configuration without changing evaluation settings."""
+def delivery_config(config, model_name, *, profile="legacy"):
+    """Build the frozen deployment settings for the selected model."""
     selected = deepcopy(config)
     delivery = selected["classification_delivery"]
-    if model_name == delivery["model"]:
-        return selected
 
-    alternative = delivery.get("alternatives", {}).get(model_name)
-    if alternative is None:
-        raise ValueError(f"No delivery configuration for {model_name}.")
+    if profile == "finalists":
+        finalists = delivery["finalists"]
+        alternative = finalists["models"].get(model_name)
+        if alternative is None:
+            raise ValueError(f"No finalists delivery configuration for {model_name}.")
+        delivery["model_file"] = f"classification_finalists_{model_name}.joblib"
+        delivery["submission_file"] = f"kaggle_submission_finalists_{model_name}.csv"
+        selected["preprocessing"]["feature_engineering"] = {
+            "enabled": True,
+            "features": finalists["features"].copy(),
+        }
+    elif profile == "legacy":
+        if model_name == delivery["model"]:
+            return selected
+        alternative = delivery.get("alternatives", {}).get(model_name)
+        if alternative is None:
+            raise ValueError(f"No delivery configuration for {model_name}.")
+        delivery["model_file"] = alternative["model_file"]
+        delivery["submission_file"] = alternative["submission_file"]
+    else:
+        raise ValueError(f"Unknown delivery profile: {profile}.")
 
     delivery["model"] = model_name
-    delivery["model_file"] = alternative["model_file"]
-    delivery["submission_file"] = alternative["submission_file"]
     delivery["parameters"] = alternative["parameters"]
     selected["modeling"]["evaluation"]["classification_threshold"] = alternative["threshold"]
     return selected
@@ -115,12 +129,15 @@ def write_submission(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["train", "predict"])
-    parser.add_argument("--model", help="Select a configured finalist (default: Random Forest).")
+    parser.add_argument("--profile", choices=["legacy", "finalists"], default="legacy")
+    parser.add_argument("--model", help="Select a configured model (legacy default: Random Forest).")
     args = parser.parse_args()
+    if args.profile == "finalists" and args.model is None:
+        parser.error("--profile finalists requires --model.")
     config = load_config()
     if args.model:
         try:
-            config = delivery_config(config, args.model)
+            config = delivery_config(config, args.model, profile=args.profile)
         except ValueError as error:
             parser.error(str(error))
     if args.command == "train":

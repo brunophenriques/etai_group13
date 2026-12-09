@@ -1,6 +1,7 @@
 """Behavioral checks for the shared fitted feature lifecycle, without model search."""
 
 from copy import deepcopy
+import json
 import pickle
 
 import numpy as np
@@ -251,17 +252,30 @@ def test_evaluation_uses_same_training_matrix_as_reusable_pipeline(development, 
     monkeypatch.setattr(evaluation, "temporal_cv", lambda *a, **k: iter([(2020, train, val)]))
     monkeypatch.setattr(evaluation, "build_models", lambda cfg: {name: model})
     monkeypatch.setattr(evaluation, "save_results", lambda *a, **k: None)
-    evaluation.run_evaluation(config=config)
+    results, _ = evaluation.run_evaluation(config=config)
     reference = FittedTaskFeatures(config, task)
     expected = reference.fit_transform(train)
     output = capsys.readouterr().out
-    count = len(configured_engineered_features(config, task))
+    engineered = configured_engineered_features(config, task)
+    count = len(engineered)
     assert f"Feature Engineering: {count}/{count} features" in output
     assert "Anomaly score: lof" in output
     assert f"Feature Selection: {reference.n_features_before_selection_} -> {expected.shape[1]} features" in output
     assert len(captured) == 1
     pd.testing.assert_frame_equal(captured[0], expected)
     if task == "classification":
+        from sklearn.metrics import f1_score
+
+        target = config["columns"]["classification_target"]
+        y_train = train.loc[expected.index, target]
+        prediction = int(y_train.mean() >= config["modeling"]["evaluation"]["classification_threshold"])
+        row = results.iloc[0]
+        assert row["train_f1"] == pytest.approx(f1_score(y_train, [prediction] * len(y_train)))
+        assert row["f1"] == pytest.approx(f1_score(val[target], [prediction] * len(val)))
+        assert row["f1_gap"] == pytest.approx(row["train_f1"] - row["f1"])
+        assert json.loads(row["selected_engineered_features"]) == [
+            name for name in engineered if f"numeric__{name}" in expected.columns
+        ]
         tuning_train, _, _, _ = prepare_matrices(train, val, config)
         pd.testing.assert_frame_equal(tuning_train, expected)
 

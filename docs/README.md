@@ -3,7 +3,7 @@
 `config.yaml` at the repository root is the central configuration. Paths are
 resolved relative to that root by `src.data_loader`, independently of the working
 directory. Raw CSVs remain in `Project_data/` and exploration in `notebooks/`.
-The existing [EDA findings](../eda_findings.md) document the preprocessing decisions.
+The existing [EDA findings](eda_findings.md) document the preprocessing decisions.
 
 ## Source responsibilities
 
