@@ -12,6 +12,7 @@ from src.feature_transformer import (
 )
 from src.fold_preprocessing import prepare_numeric_fold
 from src.imputation import TaskPipeline
+from src.pipeline_preprocessing import remove_variables, task_variables_to_remove
 from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
 
@@ -113,15 +114,21 @@ for year, train_fold, val_fold in temporal_cv(
         ("regression", "ridge", "transport_method"),
     ):
         pipeline = TaskPipeline(config, task, model).fit(train_fold)
+        # The reference must follow the same task-specific path as the pipeline:
+        # task removals (drop_columns_by_task), task features and invalid-value cleaning.
+        task_config = remove_variables(config, task_variables_to_remove(config, task))
+        task_train, task_val, _ = prepare_numeric_fold(
+            train_fold, val_fold, task_config, task
+        )
         # Reference encoding uses the same defined eligible population as evaluation.
         mask = (train_fold[config["columns"]["classification_target"]].eq(1)
                 & train_fold[config["columns"]["regression_target"]].notna())
-        reference_train = prepared_train.loc[mask] if task == "regression" else prepared_train
-        reference, columns = fit_feature_transformer(reference_train, config, task=task)
-        expected = apply_feature_transformer(prepared_val, reference, columns, config)
+        reference_train = task_train.loc[mask] if task == "regression" else task_train
+        reference, columns = fit_feature_transformer(reference_train, task_config, task=task)
+        expected = apply_feature_transformer(task_val, reference, columns, task_config)
         actual = apply_feature_transformer(
             pipeline.features.numeric.transform(val_fold),
-            pipeline.transformer, pipeline.columns, pipeline.config,
+            pipeline.transformer, pipeline.columns, pipeline.features.config,
         )
         pd.testing.assert_frame_equal(actual, expected)
         selected = pipeline.features.transform(inputs)

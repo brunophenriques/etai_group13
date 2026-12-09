@@ -44,7 +44,7 @@ def _days_until_event(dates, event):
             return pd.Timestamp(year=year, month=12, day=25)
         # Black Friday follows the fourth Thursday of November.
         november = pd.Timestamp(year=year, month=11, day=1)
-        return november + pd.Timedelta(days=(3 - november.dayofweek) % 7 + 22)
+        return november + pd.Timedelta(days=(3 - november.day_of_week) % 7 + 22)
 
     years = dates.dt.year
     calendar = {int(year): occurrence(int(year)) for year in years.dropna().unique()}

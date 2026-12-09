@@ -118,13 +118,13 @@ def test_regression_detector_matches_evaluation_policy(development, config, monk
     columns = config["columns"]
     mask = train[columns["classification_target"]].eq(1) & train[columns["regression_target"]].notna()
     assert 0 < mask.sum() < len(train)
-    transformer, names = fit_feature_transformer(prepared.loc[mask], config, task="regression")
-    matrix = apply_feature_transformer(prepared.loc[mask], transformer, names, config)
-    scorer = build_anomaly_scorer(config)
+    transformer, names = fit_feature_transformer(prepared.loc[mask], fitted.config, task="regression")
+    matrix = apply_feature_transformer(prepared.loc[mask], transformer, names, fitted.config)
+    scorer = build_anomaly_scorer(fitted.config)
     expected = scorer.fit_transform(matrix)
     pd.testing.assert_frame_equal(actual_train, expected)
     expected_query = scorer.transform(apply_feature_transformer(
-        fitted.numeric.transform(query), transformer, names, config))
+        fitted.numeric.transform(query), transformer, names, fitted.config))
     pd.testing.assert_frame_equal(fitted.transform(query), expected_query)
 
 

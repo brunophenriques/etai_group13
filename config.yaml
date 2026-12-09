@@ -189,6 +189,7 @@ preprocessing:
       - column: prior_mean_purchase_value
         min_value: 0
         sentinel_values: [1000000000]
+        max_column: prior_max_purchase_value   # a mean can never exceed the maximum
       - column: spend_365d
         max_column: prior_total_spend
 
@@ -644,7 +645,8 @@ modeling:
         learning_rate: 0.05
         depth: 6
         random_seed: 42
-      verbose: false
+        verbose: false
+        allow_writing_files: false   # do not create catboost_info/
 
   # ----------------------------------------------------------
   # Evaluation
@@ -678,7 +680,7 @@ hyperparameter_tuning:
     step: 0.025
 
 
-  enabled: false
+  enabled: true
 
   # Options: randomized, grid, optuna
   method: optuna
