@@ -1,0 +1,466 @@
+ETAI GROUP 13
+CLASSIFICATION RESULTS
+=================================================================
+
+EXPERIMENT INFORMATION
+-----------------------------------------------------------------
+Date: 2026-12-09_02-01-56-887565
+Target: repeat_purchase_90d
+Validation: expanding_window
+CV years: [2020, 2021, 2022, 2023]
+Target horizon: 90 days
+Primary metric: f1
+Anomaly score: none
+Classification threshold: 0.5
+
+ACTIVE MODELS
+-----------------------------------------------------------------
+dummy
+  Parameters: {'strategy': 'prior'}
+logistic_regression
+  Parameters: {'solver': 'liblinear', 'max_iter': 5000, 'C': 1.0}
+decision_tree
+  Parameters: {'min_samples_leaf': 20}
+random_forest
+  Parameters: {'n_estimators': 200, 'min_samples_leaf': 5, 'n_jobs': -1}
+oblique_random_forest
+  Parameters: {'n_estimators': 100, 'n_components': 10, 'n_jobs': -1}
+gaussian_naive_bayes
+  Parameters: {}
+gradient_boosting
+  Parameters: {'n_estimators': 100, 'learning_rate': 0.1, 'max_depth': 3}
+hist_gradient_boosting
+  Parameters: {'max_iter': 100, 'learning_rate': 0.1, 'max_leaf_nodes': 15}
+adaboost
+  Parameters: {'n_estimators': 200, 'learning_rate': 0.05, 'random_state': 42}
+xgboost
+  Parameters: {'n_estimators': 300, 'max_depth': 4, 'learning_rate': 0.05, 'subsample': 0.8, 'colsample_bytree': 0.8, 'objective': 'binary:logistic', 'eval_metric': 'logloss', 'tree_method': 'hist', 'random_state': 42, 'n_jobs': -1}
+lightgbm
+  Parameters: {'n_estimators': 300, 'learning_rate': 0.05, 'num_leaves': 15, 'max_depth': 5, 'min_child_samples': 30, 'verbosity': -1, 'random_state': 42, 'n_jobs': -1}
+catboost
+  Parameters: {'iterations': 300, 'depth': 5, 'learning_rate': 0.05, 'loss_function': 'Logloss', 'random_seed': 42, 'verbose': False, 'allow_writing_files': False}
+
+CROSS-VALIDATION SUMMARY
+-----------------------------------------------------------------
+                 model  f1_mean  f1_std  precision_mean  precision_std  recall_mean  recall_std  pr_auc_mean  pr_auc_std  roc_auc_mean  roc_auc_std  train_f1_mean  train_f1_std  f1_gap_mean  f1_gap_std
+         random_forest   0.7366  0.0215          0.7325         0.0610       0.7447      0.0273       0.8388      0.0297        0.7841       0.0340         0.9182        0.0089       0.1815      0.0254
+ oblique_random_forest   0.7297  0.0134          0.7065         0.0464       0.7575      0.0279       0.8218      0.0299        0.7709       0.0342         1.0000        0.0000       0.2703      0.0134
+              catboost   0.7259  0.0129          0.7553         0.0779       0.7067      0.0523       0.8360      0.0318        0.7797       0.0326         0.8441        0.0155       0.1182      0.0222
+     gradient_boosting   0.7257  0.0284          0.7450         0.0716       0.7114      0.0253       0.8309      0.0322        0.7756       0.0371         0.8062        0.0127       0.0805      0.0331
+   logistic_regression   0.7153  0.0087          0.7850         0.0572       0.6610      0.0420       0.8399      0.0255        0.7850       0.0348         0.7371        0.0028       0.0218      0.0078
+               xgboost   0.7149  0.0242          0.7436         0.0823       0.6953      0.0406       0.8370      0.0298        0.7806       0.0319         0.8778        0.0178       0.1629      0.0273
+              adaboost   0.7131  0.0113          0.7647         0.0660       0.6725      0.0348       0.8275      0.0226        0.7759       0.0295         0.7113        0.0032      -0.0018      0.0141
+              lightgbm   0.7124  0.0231          0.7455         0.0735       0.6889      0.0512       0.8310      0.0264        0.7701       0.0281         0.8879        0.0154       0.1755      0.0270
+hist_gradient_boosting   0.7118  0.0256          0.7380         0.0831       0.6945      0.0381       0.8270      0.0272        0.7674       0.0307         0.8745        0.0180       0.1626      0.0260
+                 dummy   0.7097  0.0430          0.5513         0.0507       1.0000      0.0000       0.5513      0.0507        0.5000       0.0000         0.7156        0.0039       0.0059      0.0452
+         decision_tree   0.6859  0.0354          0.6591         0.0498       0.7170      0.0385       0.7665      0.0383        0.7072       0.0303         0.8069        0.0028       0.1210      0.0337
+  gaussian_naive_bayes   0.6560  0.0411          0.8182         0.0289       0.5510      0.0633       0.8027      0.0202        0.7630       0.0231         0.5825        0.0175      -0.0735      0.0241
+
+DETAILED RESULTS BY FOLD
+-----------------------------------------------------------------
+ fold                  model  train_rows  validation_rows  features  train_positive_rate  val_positive_rate     f1  precision  recall  pr_auc  roc_auc  train_f1  f1_gap                                                                                                                                                        selected_engineered_features
+ 2020                  dummy        2578              670        28               0.5597             0.5940 0.7453     0.5940  1.0000  0.5940   0.5000    0.7177 -0.0276                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020    logistic_regression        2578              670        28               0.5597             0.5940 0.7064     0.7654  0.6558  0.8240   0.7350    0.7349  0.0285                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020          decision_tree        2578              670        28               0.5597             0.5940 0.6650     0.6667  0.6633  0.7671   0.6678    0.8028  0.1378                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020          random_forest        2578              670        28               0.5597             0.5940 0.7314     0.7342  0.7286  0.8253   0.7369    0.9133  0.1819                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020  oblique_random_forest        2578              670        28               0.5597             0.5940 0.7293     0.7085  0.7513  0.8120   0.7246    1.0000  0.2707                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020   gaussian_naive_bayes        2578              670        28               0.5597             0.5940 0.6647     0.7965  0.5704  0.8048   0.7298    0.5831 -0.0816                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020      gradient_boosting        2578              670        28               0.5597             0.5940 0.7249     0.7421  0.7085  0.8120   0.7263    0.8237  0.0988                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020 hist_gradient_boosting        2578              670        28               0.5597             0.5940 0.7282     0.7435  0.7136  0.8146   0.7256    0.8999  0.1717                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020               adaboost        2578              670        28               0.5597             0.5940 0.7134     0.7373  0.6910  0.8210   0.7347    0.7135  0.0002                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020                xgboost        2578              670        28               0.5597             0.5940 0.7165     0.7500  0.6859  0.8301   0.7396    0.9009  0.1844                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020               lightgbm        2578              670        28               0.5597             0.5940 0.7031     0.7479  0.6633  0.8252   0.7332    0.9076  0.2046                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2020               catboost        2578              670        28               0.5597             0.5940 0.7245     0.7467  0.7035  0.8268   0.7367    0.8632  0.1387                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021                  dummy        3234              782        33               0.5529             0.5486 0.7085     0.5486  1.0000  0.5486   0.5000    0.7121  0.0036                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021    logistic_regression        3234              782        33               0.5529             0.5486 0.7261     0.8452  0.6364  0.8616   0.8149    0.7366  0.0106                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021          decision_tree        3234              782        33               0.5529             0.5486 0.7138     0.6786  0.7529  0.7949   0.7340    0.8090  0.0952                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021          random_forest        3234              782        33               0.5529             0.5486 0.7557     0.7732  0.7389  0.8624   0.8157    0.9084  0.1528                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021  oblique_random_forest        3234              782        33               0.5529             0.5486 0.7403     0.7464  0.7343  0.8549   0.8054    1.0000  0.2597                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021   gaussian_naive_bayes        3234              782        33               0.5529             0.5486 0.6831     0.8300  0.5804  0.8152   0.7826    0.5985 -0.0846                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021      gradient_boosting        3234              782        33               0.5529             0.5486 0.7549     0.7873  0.7249  0.8552   0.8112    0.8028  0.0479                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021 hist_gradient_boosting        3234              782        33               0.5529             0.5486 0.7220     0.7842  0.6690  0.8503   0.7957    0.8720  0.1500                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021               adaboost        3234              782        33               0.5529             0.5486 0.7234     0.7811  0.6737  0.8437   0.8038    0.7077 -0.0157                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021                xgboost        3234              782        33               0.5529             0.5486 0.7373     0.7631  0.7133  0.8595   0.8100    0.8814  0.1440                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021               lightgbm        3234              782        33               0.5529             0.5486 0.7454     0.7891  0.7063  0.8542   0.7971    0.8904  0.1450                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2021               catboost        3234              782        33               0.5529             0.5486 0.7389     0.8146  0.6760  0.8580   0.8085    0.8440  0.1051                         ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_black_friday"]
+ 2022                  dummy        4004              628        37               0.5624             0.4809 0.6495     0.4809  1.0000  0.4809   0.5000    0.7199  0.0705 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022    logistic_regression        4004              628        37               0.5624             0.4809 0.7183     0.7148  0.7219  0.8124   0.7910    0.7413  0.0230 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022          decision_tree        4004              628        37               0.5624             0.4809 0.6468     0.5881  0.7185  0.7121   0.6995    0.8070  0.1602 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022          random_forest        4004              628        37               0.5624             0.4809 0.7085     0.6458  0.7848  0.8033   0.7841    0.9230  0.2145 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022  oblique_random_forest        4004              628        37               0.5624             0.4809 0.7109     0.6410  0.7980  0.7855   0.7844    1.0000  0.2891 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022   gaussian_naive_bayes        4004              628        37               0.5624             0.4809 0.6805     0.7930  0.5960  0.7735   0.7735    0.5905 -0.0901 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022      gradient_boosting        4004              628        37               0.5624             0.4809 0.6873     0.6453  0.7351  0.7954   0.7694    0.8049  0.1176 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022 hist_gradient_boosting        4004              628        37               0.5624             0.4809 0.6737     0.6194  0.7384  0.7944   0.7643    0.8680  0.1943 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022               adaboost        4004              628        37               0.5624             0.4809 0.6974     0.6928  0.7020  0.7984   0.7871    0.7144  0.0170 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022                xgboost        4004              628        37               0.5624             0.4809 0.6809     0.6317  0.7384  0.7978   0.7715    0.8692  0.1883 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022               lightgbm        4004              628        37               0.5624             0.4809 0.6921     0.6412  0.7517  0.7961   0.7643    0.8827  0.1906 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2022               catboost        4004              628        37               0.5624             0.4809 0.7087     0.6484  0.7815  0.7950   0.7723    0.8438  0.1351 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023                  dummy        4705              767        37               0.5535             0.5815 0.7354     0.5815  1.0000  0.5815   0.5000    0.7125 -0.0228 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023    logistic_regression        4705              767        37               0.5535             0.5815 0.7105     0.8145  0.6300  0.8616   0.7991    0.7357  0.0252 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023          decision_tree        4705              767        37               0.5535             0.5815 0.7179     0.7032  0.7332  0.7917   0.7276    0.8087  0.0908 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023          random_forest        4705              767        37               0.5535             0.5815 0.7509     0.7770  0.7265  0.8641   0.7996    0.9278  0.1770 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023  oblique_random_forest        4705              767        37               0.5535             0.5815 0.7384     0.7303  0.7466  0.8347   0.7691    1.0000  0.2616 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023   gaussian_naive_bayes        4705              767        37               0.5535             0.5815 0.5956     0.8536  0.4574  0.8172   0.7660    0.5580 -0.0377 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023      gradient_boosting        4705              767        37               0.5535             0.5815 0.7357     0.8053  0.6771  0.8610   0.7955    0.7933  0.0576 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023 hist_gradient_boosting        4705              767        37               0.5535             0.5815 0.7235     0.8049  0.6570  0.8486   0.7840    0.8579  0.1345 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023               adaboost        4705              767        37               0.5535             0.5815 0.7183     0.8476  0.6233  0.8471   0.7780    0.7095 -0.0089 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023                xgboost        4705              767        37               0.5535             0.5815 0.7247     0.8295  0.6435  0.8608   0.8012    0.8598  0.1350 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023               lightgbm        4705              767        37               0.5535             0.5815 0.7093     0.8040  0.6345  0.8486   0.7858    0.8710  0.1617 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+ 2023               catboost        4705              767        37               0.5535             0.5815 0.7315     0.8115  0.6659  0.8641   0.8012    0.8253  0.0937 ["recency_ratio", "purchases_per_year", "recent_count_share", "discount_pct", "value_per_line", "value_cv", "days_until_easter", "days_until_christmas", "days_until_black_friday"]
+
+EXPERIMENT CONFIGURATION
+-----------------------------------------------------------------
+{'paths': {'train': 'Project_data/train.csv',
+           'test': 'Project_data/test.csv',
+           'customers': 'Project_data/clientes.csv',
+           'processed': 'data/processed/',
+           'models': 'models/',
+           'results': 'results\\rolling_calendar_2026-12-09_01-52-21\\calendar'},
+ 'classification_delivery': {'model': 'random_forest',
+                             'prediction_start': '2025-05-24',
+                             'model_file': 'classification_random_forest.joblib',
+                             'sample_submission': 'Project_data/sample_submission.csv',
+                             'submission_file': 'kaggle_submission.csv',
+                             'alternatives': {'oblique_random_forest': {'model_file': 'classification_oblique_random_forest.joblib',
+                                                                        'submission_file': 'kaggle_submission_oblique_random_forest.csv',
+                                                                        'threshold': 0.5,
+                                                                        'parameters': {'n_estimators': 300,
+                                                                                       'estimator__project__n_components': 15,
+                                                                                       'estimator__tree__max_depth': 10,
+                                                                                       'estimator__tree__min_samples_leaf': 9}},
+                                              'catboost': {'model_file': 'classification_catboost.joblib',
+                                                           'submission_file': 'kaggle_submission_catboost.csv',
+                                                           'threshold': 0.425,
+                                                           'parameters': {'iterations': 200,
+                                                                          'depth': 4,
+                                                                          'learning_rate': 0.015589279822217241,
+                                                                          'l2_leaf_reg': 9.459987908409909}}}},
+ 'columns': {'customer_id': 'customer_id',
+             'classification_target': 'repeat_purchase_90d',
+             'regression_target': 'spend_next_90d'},
+ 'validation': {'strategy': 'expanding_window',
+                'target_horizon_days': 90,
+                'cv_years': [2020, 2021, 2022, 2023],
+                'holdout_year': 2024,
+                'sliding_window': {'train_years': 3}},
+ 'random_state': 42,
+ 'preprocessing': {'feature_engineering': {'enabled': True,
+                                           'features': {'recency_ratio': True,
+                                                        'purchases_per_year': True,
+                                                        'value_vs_usual': True,
+                                                        'recent_count_share': True,
+                                                        'discount_pct': True,
+                                                        'value_per_line': True,
+                                                        'value_cv': True,
+                                                        'avg_purchase_value_90d': False,
+                                                        'avg_purchase_value_365d': False,
+                                                        'avg_purchase_value_ratio': False,
+                                                        'days_until_easter': True,
+                                                        'days_until_christmas': True,
+                                                        'days_until_black_friday': True}},
+                   'drop_rows_without_purchase_date': True,
+                   'date_features': {'source_column': 'purchase_date',
+                                     'extract': ['year', 'month', 'day_of_week'],
+                                     'drop_original_from_model': True},
+                   'historical_gaps': {'negative_values_strategy': 'treat_as_missing',
+                                       'add_correction_indicator': True,
+                                       'insufficient_history_value': 0,
+                                       'add_missing_indicator': True,
+                                       'unexpected_missing_strategy': 'median',
+                                       'mean_gap': {'minimum_prior_purchases': 2},
+                                       'std_gap': {'minimum_prior_purchases': 3,
+                                                   'insufficient_history_value': 0}},
+                   'historical_purchase_values': {'mean': {'minimum_prior_purchases': 1,
+                                                           'insufficient_history_value': 0,
+                                                           'unexpected_missing_strategy': 'formula',
+                                                           'correct_inconsistent_values': False,
+                                                           'consistency_tolerance': 0.01,
+                                                           'add_missing_indicator': True,
+                                                           'add_correction_indicator': True},
+                                                  'std': {'minimum_prior_purchases': 2,
+                                                          'insufficient_history_value': 0},
+                                                  'min_max': {'minimum_prior_purchases': 1,
+                                                              'insufficient_history_value': 0},
+                                                  'max_consistency': {'check_against_total_spend': True,
+                                                                      'inconsistent_strategy': 'median',
+                                                                      'add_correction_indicator': True}},
+                   'recency': {'insufficient_history_value': 0,
+                               'recover_from_previous_date': True,
+                               'fallback_strategy': 'median',
+                               'add_missing_indicator': True,
+                               'add_recovery_indicator': True},
+                   'spend_365d': {'zero_when_no_purchases': True,
+                                  'unexpected_missing_strategy': 'median',
+                                  'add_missing_indicator': True,
+                                  'sentinel_value': 1000000000,
+                                  'sentinel_strategy': 'treat_as_missing',
+                                  'negative_values_strategy': 'treat_as_missing',
+                                  'add_correction_indicator': True},
+                   'numeric_imputation': {'strategy': 'median',
+                                          'columns': ['prior_mean_gap_days',
+                                                      'days_since_previous_purchase',
+                                                      'spend_365d',
+                                                      'prior_max_purchase_value'],
+                                          'fit_on': 'train_fold_only',
+                                          'knn': {'n_neighbors': 5,
+                                                  'weights': 'distance',
+                                                  'reference_columns': ['prior_purchase_count',
+                                                                        'customer_tenure_days',
+                                                                        'purchase_count_90d',
+                                                                        'spend_90d']}},
+                   'categorical_missing': {'strategy': 'unknown',
+                                           'fallback_value': 'Unknown',
+                                           'add_missing_indicator': True,
+                                           'recover_from_customer_history': ['payment_type',
+                                                                             'warehouse',
+                                                                             'salesperson'],
+                                           'keep_unknown': ['transport_method']},
+                   'encoding': {'strategy': 'one_hot',
+                                'drop_first': False,
+                                'handle_unknown': 'ignore',
+                                'frequency_columns_by_task': {'classification': ['payment_type'],
+                                                              'regression': ['transport_method']},
+                                'categorical_columns': ['payment_type',
+                                                        'warehouse',
+                                                        'salesperson',
+                                                        'commercial_zone',
+                                                        'document_series',
+                                                        'transport_method',
+                                                        'purchase_month',
+                                                        'purchase_day_of_week'],
+                                'rare_categories': {'enabled': True,
+                                                    'min_frequency_by_column': {'transport_method': 20,
+                                                                                'payment_type': 20,
+                                                                                'salesperson': 30,
+                                                                                'commercial_zone': 60}}},
+                   'scaling': {'enabled': True,
+                               'candidates': ['standard', 'robust', 'passthrough'],
+                               'default': 'robust',
+                               'apply_to': 'numeric_features',
+                               'fit_on': 'train_fold_only'},
+                   'customer_metadata': {'enabled': False},
+                   'feature_selection': {'enabled': True,
+                                         'include_imputation_indicators': False,
+                                         'drop_columns': ['ID', 'customer_id', 'random_noise'],
+                                         'consensus': {'enabled': True,
+                                                       'rejection_threshold': 2,
+                                                       'apply_threshold': 2,
+                                                       'evaluation_thresholds': [4, 3, 2],
+                                                       'evaluation_models': ['random_forest',
+                                                                             'xgboost',
+                                                                             'catboost',
+                                                                             'logistic_regression',
+                                                                             'lightgbm']},
+                                         'methods': {'mrmr': {'enabled': True, 'n_features': 30},
+                                                     'rfecv': {'enabled': True,
+                                                               'step': 0.15,
+                                                               'min_features_to_select': 10,
+                                                               'inner_splits': 3,
+                                                               'min_train_rows': 500,
+                                                               'min_validation_rows': 100,
+                                                               'n_estimators': 150,
+                                                               'min_samples_leaf': 5,
+                                                               'scoring': 'f1',
+                                                               'score_tolerance': 0.005,
+                                                               'selection_rule': 'conservative'},
+                                                     'boruta': {'enabled': True,
+                                                                'max_iter': 100,
+                                                                'n_estimators': 'auto',
+                                                                'max_depth': 5,
+                                                                'perc': 100},
+                                                     'logistic_l1': {'enabled': True,
+                                                                     'C': 0.1,
+                                                                     'max_iter': 5000,
+                                                                     'tolerance': 1e-06}}},
+                   'feature_importance': {'model': 'random_forest', 'n_repeats': 10, 'top_n': 20},
+                   'monthly_drift': {'predictions_file': None, 'min_monthly_rows': 20},
+                   'threshold_diagnostics': {'model': 'random_forest',
+                                             'thresholds': [0.3,
+                                                            0.35,
+                                                            0.4,
+                                                            0.45,
+                                                            0.5,
+                                                            0.55,
+                                                            0.6,
+                                                            0.65,
+                                                            0.7],
+                                             'probability_bins': 10}},
+ 'anomaly': {'method': 'none',
+             'n_estimators': 100,
+             'n_neighbors': 20,
+             'columns': 'all',
+             'exclude_columns': ['purchase_year'],
+             'experiment': {'methods': ['none', 'isolation_forest', 'lof'],
+                            'models': {'classification': ['logistic_regression',
+                                                          'random_forest',
+                                                          'hist_gradient_boosting'],
+                                       'regression': ['ridge',
+                                                      'random_forest',
+                                                      'hist_gradient_boosting']}}},
+ 'modeling': {'task': 'classification',
+              'models': {'dummy': {'enabled': True, 'parameters': {'strategy': 'prior'}},
+                         'logistic_regression': {'enabled': True,
+                                                 'parameters': {'solver': 'liblinear',
+                                                                'max_iter': 5000,
+                                                                'C': 1.0}},
+                         'decision_tree': {'enabled': True, 'parameters': {'min_samples_leaf': 20}},
+                         'random_forest': {'enabled': True,
+                                           'parameters': {'n_estimators': 200,
+                                                          'min_samples_leaf': 5,
+                                                          'n_jobs': -1}},
+                         'oblique_random_forest': {'enabled': True,
+                                                   'parameters': {'n_estimators': 100,
+                                                                  'n_components': 10,
+                                                                  'n_jobs': -1}},
+                         'gaussian_naive_bayes': {'enabled': True},
+                         'gradient_boosting': {'enabled': True,
+                                               'parameters': {'n_estimators': 100,
+                                                              'learning_rate': 0.1,
+                                                              'max_depth': 3}},
+                         'hist_gradient_boosting': {'enabled': True,
+                                                    'parameters': {'max_iter': 100,
+                                                                   'learning_rate': 0.1,
+                                                                   'max_leaf_nodes': 15}},
+                         'adaboost': {'enabled': True,
+                                      'parameters': {'n_estimators': 200,
+                                                     'learning_rate': 0.05,
+                                                     'random_state': 42}},
+                         'xgboost': {'enabled': True,
+                                     'parameters': {'n_estimators': 300,
+                                                    'max_depth': 4,
+                                                    'learning_rate': 0.05,
+                                                    'subsample': 0.8,
+                                                    'colsample_bytree': 0.8,
+                                                    'objective': 'binary:logistic',
+                                                    'eval_metric': 'logloss',
+                                                    'tree_method': 'hist',
+                                                    'random_state': 42,
+                                                    'n_jobs': -1}},
+                         'lightgbm': {'enabled': True,
+                                      'parameters': {'n_estimators': 300,
+                                                     'learning_rate': 0.05,
+                                                     'num_leaves': 15,
+                                                     'max_depth': 5,
+                                                     'min_child_samples': 30,
+                                                     'verbosity': -1,
+                                                     'random_state': 42,
+                                                     'n_jobs': -1}},
+                         'catboost': {'enabled': True,
+                                      'parameters': {'iterations': 300,
+                                                     'depth': 5,
+                                                     'learning_rate': 0.05,
+                                                     'loss_function': 'Logloss',
+                                                     'random_seed': 42,
+                                                     'verbose': False,
+                                                     'allow_writing_files': False}}},
+              'evaluation': {'primary_metric': 'f1',
+                             'metrics': ['f1', 'precision', 'recall', 'pr_auc', 'roc_auc'],
+                             'classification_threshold': 0.5},
+              'output': {'save_csv': True, 'save_txt': True},
+              'regression_models': {'dummy_mean': {'enabled': True,
+                                                   'parameters': {'strategy': 'mean'}},
+                                    'dummy_median': {'enabled': True,
+                                                     'parameters': {'strategy': 'median'}},
+                                    'ridge': {'enabled': True, 'parameters': {'alpha': 1.0}},
+                                    'lasso': {'enabled': True,
+                                              'parameters': {'alpha': 1.0, 'max_iter': 10000}},
+                                    'random_forest': {'enabled': True,
+                                                      'parameters': {'n_estimators': 300,
+                                                                     'min_samples_leaf': 5,
+                                                                     'n_jobs': -1}},
+                                    'hist_gradient_boosting': {'enabled': True,
+                                                               'parameters': {'max_iter': 200,
+                                                                              'learning_rate': 0.05,
+                                                                              'max_leaf_nodes': 15}},
+                                    'adaboost': {'enabled': True,
+                                                 'parameters': {'n_estimators': 200,
+                                                                'learning_rate': 0.05}},
+                                    'xgboost': {'enabled': True,
+                                                'parameters': {'n_estimators': 300,
+                                                               'learning_rate': 0.05,
+                                                               'max_depth': 4,
+                                                               'n_jobs': -1}}},
+              'regression_evaluation': {'primary_metric': 'rmse',
+                                        'metrics': ['mse', 'rmse', 'mae', 'r2', 'pearson'],
+                                        'target_transforms': ['euros', 'log']}},
+ 'hyperparameter_tuning': {'threshold_optimization': {'enabled': True,
+                                                      'metric': 'f1',
+                                                      'min_threshold': 0.2,
+                                                      'max_threshold': 0.8,
+                                                      'step': 0.025},
+                           'enabled': True,
+                           'method': 'optuna',
+                           'model': 'catboost',
+                           'scoring': 'f1',
+                           'random_state': 42,
+                           'nested_cv': {'enabled': True,
+                                         'outer': {'strategy': 'expanding_window',
+                                                   'use_validation_config': True},
+                                         'inner': {'strategy': 'expanding_window',
+                                                   'max_splits': 3,
+                                                   'validation_window_days': 180,
+                                                   'step_days': 180,
+                                                   'target_horizon_days': 90,
+                                                   'min_train_rows': 500,
+                                                   'min_validation_rows': 100}},
+                           'randomized': {'n_iter': 30, 'n_jobs': -1, 'verbose': 1},
+                           'grid': {'n_jobs': -1, 'verbose': 1},
+                           'optuna': {'n_trials': 15, 'sampler': 'tpe', 'n_jobs': 1},
+                           'search_space': {'random_forest': {'optuna': {'n_estimators': {'type': 'int',
+                                                                                          'low': 100,
+                                                                                          'high': 400,
+                                                                                          'step': 100},
+                                                                         'max_depth': {'type': 'categorical',
+                                                                                       'choices': [5,
+                                                                                                   10,
+                                                                                                   20,
+                                                                                                   None]},
+                                                                         'min_samples_leaf': {'type': 'int',
+                                                                                              'low': 2,
+                                                                                              'high': 12},
+                                                                         'max_features': {'type': 'categorical',
+                                                                                          'choices': ['sqrt',
+                                                                                                      'log2',
+                                                                                                      0.5]}}},
+                                            'oblique_random_forest': {'optuna': {'n_estimators': {'type': 'int',
+                                                                                                  'low': 100,
+                                                                                                  'high': 300,
+                                                                                                  'step': 100},
+                                                                                 'estimator__project__n_components': {'type': 'categorical',
+                                                                                                                      'choices': [5,
+                                                                                                                                  10,
+                                                                                                                                  15]},
+                                                                                 'estimator__tree__max_depth': {'type': 'categorical',
+                                                                                                                'choices': [5,
+                                                                                                                            10,
+                                                                                                                            20,
+                                                                                                                            None]},
+                                                                                 'estimator__tree__min_samples_leaf': {'type': 'int',
+                                                                                                                       'low': 1,
+                                                                                                                       'high': 12}}},
+                                            'catboost': {'optuna': {'iterations': {'type': 'int',
+                                                                                   'low': 200,
+                                                                                   'high': 600,
+                                                                                   'step': 100},
+                                                                    'depth': {'type': 'int',
+                                                                              'low': 3,
+                                                                              'high': 8},
+                                                                    'learning_rate': {'type': 'float',
+                                                                                      'low': 0.01,
+                                                                                      'high': 0.2,
+                                                                                      'log': True},
+                                                                    'l2_leaf_reg': {'type': 'float',
+                                                                                    'low': 1.0,
+                                                                                    'high': 10.0}}}},
+                           'output': {'save_csv': True,
+                                      'save_txt': True,
+                                      'save_all_trials': True,
+                                      'save_best_parameters': True,
+                                      'save_outer_fold_results': True}}}
+
+NOTES
+-----------------------------------------------------------------
+Preprocessing is fitted separately on each training fold.
+Validation data is transformed without refitting learned imputers, encoders, or scalers.
+The 2024 holdout is excluded from cross-validation.
+Feature availability and leakage verification are not fully completed.

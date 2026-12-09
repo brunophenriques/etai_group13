@@ -43,6 +43,40 @@ classification_delivery:
         learning_rate: 0.015589279822217241
         l2_leaf_reg: 9.459987908409909
 
+  finalists:
+    # Frozen settings from the 2024 comparison, refitted for Kaggle.
+    features: [recency_ratio, purchases_per_year, value_vs_usual, recent_count_share,
+               discount_pct, value_per_line, value_cv, avg_purchase_value_90d,
+               avg_purchase_value_365d, avg_purchase_value_ratio, days_until_easter,
+               days_until_christmas, days_until_black_friday]
+    models:
+      hist_gradient_boosting:
+        threshold: 0.450
+        parameters:
+          max_leaf_nodes: 4
+          min_samples_leaf: 60
+          max_iter: 50
+      logistic_regression:
+        threshold: 0.425
+        parameters:
+          C: 0.0010286911464514252
+      catboost:
+        threshold: 0.450
+        parameters:
+          depth: 4
+          iterations: 100
+          l2_leaf_reg: 13.572064879302673
+      random_forest:
+        threshold: 0.425
+        parameters:
+          max_depth: 3
+          min_samples_leaf: 37
+      oblique_random_forest:
+        threshold: 0.500
+        parameters:
+          estimator__tree__max_depth: 3
+          estimator__tree__min_samples_leaf: 25
+
 
 # ============================================================
 # 2. TARGET COLUMNS
@@ -93,12 +127,12 @@ preprocessing:
       discount_pct: true
       value_per_line: true
       value_cv: true
-      avg_purchase_value_90d: true
-      avg_purchase_value_365d: true
-      avg_purchase_value_ratio: true
-      days_until_easter: true
-      days_until_christmas: true
-      days_until_black_friday: true
+      avg_purchase_value_90d: false
+      avg_purchase_value_365d: false
+      avg_purchase_value_ratio: false
+      days_until_easter: false
+      days_until_christmas: false
+      days_until_black_friday: false
 
   drop_rows_without_purchase_date: true
 
@@ -682,6 +716,51 @@ hyperparameter_tuning:
     n_trials: 15
     sampler: tpe
     n_jobs: 1
+
+  regularization:
+    train_f1_ceiling: 0.80
+    validation_f1_tolerance: 0.005
+    features: [recency_ratio, purchases_per_year, value_vs_usual, recent_count_share,
+               discount_pct, value_per_line, value_cv]
+    additional_features: [avg_purchase_value_90d, avg_purchase_value_365d, avg_purchase_value_ratio,
+                          days_until_easter, days_until_christmas, days_until_black_friday]
+    models:
+      random_forest:
+        search_space:
+          max_depth: {type: int, low: 3, high: 8}
+          min_samples_leaf: {type: int, low: 15, high: 40}
+        starting_trials:
+          - {max_depth: 5, min_samples_leaf: 25}
+          - {max_depth: 7, min_samples_leaf: 15}
+      oblique_random_forest:
+        search_space:
+          estimator__tree__max_depth: {type: int, low: 3, high: 8}
+          estimator__tree__min_samples_leaf: {type: int, low: 15, high: 40}
+        starting_trials:
+          - {estimator__tree__max_depth: 5, estimator__tree__min_samples_leaf: 25}
+          - {estimator__tree__max_depth: 7, estimator__tree__min_samples_leaf: 15}
+      catboost:
+        search_space:
+          depth: {type: int, low: 2, high: 5}
+          iterations: {type: int, low: 100, high: 300, step: 50}
+          l2_leaf_reg: {type: float, low: 3.0, high: 20.0}
+        starting_trials:
+          - {depth: 2, iterations: 100, l2_leaf_reg: 10.0}
+          - {depth: 3, iterations: 150, l2_leaf_reg: 10.0}
+      hist_gradient_boosting:
+        search_space:
+          max_leaf_nodes: {type: categorical, choices: [4, 8, 12, 15]}
+          min_samples_leaf: {type: int, low: 20, high: 80, step: 5}
+          max_iter: {type: categorical, choices: [50, 100, 150]}
+        starting_trials:
+          - {max_leaf_nodes: 8, min_samples_leaf: 45, max_iter: 100}
+          - {max_leaf_nodes: 4, min_samples_leaf: 60, max_iter: 50}
+      logistic_regression:
+        search_space:
+          C: {type: float, low: 0.001, high: 10.0, log: true}
+        starting_trials:
+          - {C: 1.0}
+          - {C: 0.1}
 
   # ----------------------------------------------------------
   # Search spaces

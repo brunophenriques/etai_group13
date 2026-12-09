@@ -48,8 +48,9 @@ def test_switches_control_generation_and_fold_imputation(mode):
     from src.preprocessing import prepare_rows
 
     config = load_config()
-    original = configured_engineered_features(config)
     settings = config["preprocessing"]["feature_engineering"]
+    settings["features"]["days_until_christmas"] = True
+    original = configured_engineered_features(config)
     if mode == "individual":
         settings["features"]["days_until_christmas"] = False
         disabled = ["days_until_christmas"]
