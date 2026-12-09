@@ -598,6 +598,20 @@ modeling:
         alpha: 1.0
         max_iter: 10000
 
+    # Same models, alpha chosen by cross-validation in each training fold
+    ridge_cv:
+      enabled: true
+      parameters:
+        alphas: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]
+        cv: 5
+
+    lasso_cv:
+      enabled: true
+      parameters:
+        alphas: 50          # size of the automatic alpha grid (scikit-learn >= 1.9)
+        cv: 5
+        max_iter: 10000
+
     # Tree ensembles
     random_forest:
       enabled: true
@@ -663,7 +677,9 @@ modeling:
       - pearson                 # correlation between predictions and actual spend
 
     # euros = predict spend | log = predict log1p(spend), converted back to euros
-    target_transforms: [euros, log]
+    # euros | log (plain expm1) | log_clipped (clipped to the training range) |
+    # log_smeared (clipped and bias-corrected; tested, did not help)
+    target_transforms: [euros, log_clipped]
 
 
 # ============================================================

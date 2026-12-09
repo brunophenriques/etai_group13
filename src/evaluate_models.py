@@ -506,7 +506,7 @@ def run_regression_evaluation(config):
         for name, base_model in models.items():
             for form in target_forms:
                 # A constant reference makes no sense on the log scale
-                if form == "log" and name.startswith("dummy"):
+                if form.startswith("log") and name.startswith("dummy"):
                     continue
 
                 model = with_target_transform(clone(base_model), form)

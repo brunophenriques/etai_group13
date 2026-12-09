@@ -1,15 +1,15 @@
 # ETAI Group 13 --- Regression: Initial Results and Next Steps
 
 **Experiments:** Initial regression \
-**Runs:** '2026-11-28_19-25-14-665234' (initial, 28 November 2026), '2026-11-30_11-16-25-401046' (Experiment A) and '2026-11-30_11-17-33-769682' (Experiment B)\
-**Last update:** 30 November 2026\
+**Runs:** '2026-11-28_19-25-14-665234' (initial, 28 November 2026), '2026-11-30_11-16-25-401046' (Experiment A) and '2026-11-30_11-17-33-769682' (Experiment B) and '2026-12-09_11-46-22-668398' (baseline v2, 9 December 2026)\
+**Last update:** 9 December 2026\
 **Target:** `spend_next_90d`\
 **Prediction horizon:** 90 days\
 **Validation strategy:** Expanding window\
 **CV years:** 2020, 2021, 2022, 2023\
 **Holdout year:** 2024 (excluded from cross-validation)\
 **Primary metric:** RMSE\
-**Target forms evaluated:** Original euros and `log1p` transformation
+**Target forms evaluated:** Original euros and `log1p` transformation (plain, clipped and bias-corrected back-transformation; see Section 13)
 
 ------------------------------------------------------------------------
 
@@ -50,6 +50,26 @@ Since the first version of this document the following was done:
 -   Two problems that affect how the results must be read were identified
     (Sections 4.6 and 9.5): the linear models on the log target are not valid
     results, and `purchase_year` is still being created.
+
+------------------------------------------------------------------------
+
+## Update of 9 December 2026
+
+Since the update of 30 November the following was done (details in Section 13):
+
+-   **Data cleaning for regression:** 46 values of `prior_mean_purchase_value` that were 8.5 to 24.8 times above the
+    correct value (total spend divided by purchase count) are now detected (a mean can never exceed the historical
+    maximum) and recomputed. The rule applies to regression only. Classification is unchanged.
+-   **Baseline v2:** `alpha` of Ridge and Lasso is now chosen by cross-validation inside each training fold
+    (`ridge_cv`, `lasso_cv`), and the log back-transformation can be clipped to the training range (`log_clipped`) and
+    bias-corrected (`log_smeared`).
+-   **Ablation of the nine regression-only engineered features:** `spend_per_year` and `expected_spend_90d` carry
+    almost all the gain; the other seven are neutral within the fold-to-fold noise.
+-   **Result:** the best mean RMSE is now **Lasso with `alpha` by cross-validation (EUR 2,064.54)**, followed by
+    Ridge with `alpha` by cross-validation (EUR 2,069.76), CatBoost (EUR 2,098.35) and Random Forest (EUR 2,105.93). The
+    differences between these four are smaller than the variation between folds.
+-   **Decision:** the target stays in **euros**. The log target did not improve the RMSE for any model, and the
+    bias correction made it worse.
 
 ------------------------------------------------------------------------
 
@@ -422,6 +442,8 @@ tree-based models (standard deviation 0.05).
 These two rows must not be used to conclude that linear models are worse on the log target. They show that the
 target back-transformation and the regularization strength need to be handled properly (Section 10, Step 5).
 
+**Status (9 December 2026):** addressed in baseline v2 (Section 13). Choosing `alpha` by cross-validation and clipping the back-transformation improved Ridge and Lasso, but they remain worse on the log target than in euros, and the bias correction made it worse. The target stays in euros.
+
 ------------------------------------------------------------------------
 
 ## 5. Fold-level results for selected models
@@ -706,24 +728,19 @@ inadvertently.
 -   **CatBoost `verbose: False` is placed outside `parameters`** in the configuration, so it is ignored (CatBoost
     prints its training log). It should be moved inside `parameters`.
 
+**Status (9 December 2026):** the `alpha`, back-transformation and CatBoost items are resolved (Section 13). `purchase_year` was kept for now and will be evaluated with the feature selection (Section 13.5). Regression feature selection is still to do.
+
 ------------------------------------------------------------------------
 
 ## 10. Proposed next steps
 
 The sequence below reflects what has been completed since the first version of this document.
 
-### Step 1 --- Extend the target and predictor EDA (partially completed)
+### Step 1 --- Feature selection for regression (to do)
 
-The first EDA pass is documented in Section 2.5. The remaining checks are:
-
--   Compare the target distribution separately across the 2020–2023 validation folds and the 2024 holdout.
--   Quantify the number and proportion of very high-spending observations, without automatically removing genuine
-    customers.
--   Examine whether the largest target values disproportionately influence fold-level RMSE and model residuals.
--   Confirm the number of eligible customers in each fold (already available: 393, 419, 295 and 430 validation
-    customers).
--   Explore engineered ratios between recent and longer-term spending windows, using only information available at
-    the prediction point.
+Regression currently has no feature selection. Evaluate regression-specific methods inside each training fold
+(for example, coefficients of a regularized linear model, importance by permutation, and the regression versions of
+the selectors used in classification), and compare them with the full feature set.
 
 ### Step 2 --- Audit feature availability and leakage (to do)
 
@@ -734,7 +751,7 @@ The first EDA pass is documented in Section 2.5. The remaining checks are:
 
 **This step should be completed before interpreting tuning results as reliable.**
 
-### Step 3 --- Fix the target back-transformation and the linear models (to do, next)
+### Step 3 --- Fix the target back-transformation and the linear models (completed on 9 December 2026, see Section 13)
 
 Goal: a second baseline in which the results are valid for all models.
 
@@ -746,8 +763,6 @@ Goal: a second baseline in which the results are valid for all models.
 -   **Evaluate a bias correction for the log target** (smearing factor estimated on cross-validated residuals of the
     training fold), because converting a log prediction back with `expm1` systematically underestimates the mean spend
     and the best correction depends on the main metric.
--   **Remove `purchase_year`** from the regression features, and move CatBoost `verbose` inside `parameters`.
--   Keep all changes specific to regression: the classification settings and results must not change.
 
 ### Step 4 --- Error analysis for promising models (to do)
 
@@ -761,13 +776,7 @@ For a shortlist of models, analyze:
 -   Fold/year-specific errors
 -   Performance on high-spending customers
 
-### Step 5 --- Feature selection for regression (to do)
-
-Regression currently has no feature selection. Evaluate regression-specific methods inside each training fold
-(for example, coefficients of a regularized linear model, importance by permutation, and the regression versions of
-the selectors used in classification), and compare them with the full feature set.
-
-### Step 6 --- Hyperparameter tuning (to do)
+### Step 5 --- Hyperparameter tuning (to do)
 
 Tune only the promising models. Candidate models currently include:
 
@@ -781,7 +790,7 @@ Tune only the promising models. Candidate models currently include:
 
 Use the temporal validation strategy. Tuning must not use the 2024 holdout.
 
-### Step 7 --- Final model selection (to do)
+### Step 6 --- Final model selection (to do)
 
 Choose the final model using the agreed primary metric (RMSE), while also considering MAE, R², fold stability, model
 complexity and interpretability. The differences between the leading models are smaller than the variation between
@@ -790,7 +799,7 @@ folds, so compare them fold by fold and not only through the mean.
 Do not choose solely on one fold or one metric. A model with slightly better average performance but unstable
 results may not be the best practical choice.
 
-### Step 8 --- Evaluate on the 2024 holdout (to do)
+### Step 7 --- Evaluate on the 2024 holdout (to do)
 
 Once model choices, features and tuning are finalized, evaluate the selected model on the holdout year 2024. This
 should be a final evaluation and should not be used repeatedly to make model decisions.
@@ -803,21 +812,24 @@ should be a final evaluation and should not be used repeatedly to make model dec
 | Stage | Experiment / task | Main purpose | Status |
 | ---: | --- | --- | --- |
 | 1 | Initial model benchmark | Establish baseline performance | Completed |
-| 2 | Target distribution and temporal analysis | Understand target variability and outliers | Partially completed (first EDA done; fold-level diagnostics to do) |
-| 3 | Leakage and feature availability audit | Confirm validity of features | To do |
-| 4 | Feature ablation (`warehouse`, `commercial_zone`, `document_series`) | Measure feature contribution | **Completed** (no measurable impact; features removed) |
-| 5 | Add CatBoost and LightGBM | Expand model comparison | **Completed** |
-| 6 | Baseline v2: back-transformation, `alpha` by cross-validation, remove `purchase_year` | Valid results for all models | To do (next) |
-| 7 | Feature selection for regression | Reduce noise with few training rows | To do |
-| 8 | Error analysis | Understand failure patterns | To do |
-| 9 | Hyperparameter tuning | Improve promising models | To do |
-| 10 | Final model selection | Select model using CV evidence | To do |
-| 11 | 2024 holdout evaluation | Final out-of-sample assessment | To do |
+| 2 | Leakage and feature availability audit | Confirm validity of features | To do |
+| 3 | Feature ablation (`warehouse`, `commercial_zone`, `document_series`) | Measure feature contribution | **Completed** (no measurable impact; features removed) |
+| 4 | Add CatBoost and LightGBM | Expand model comparison | **Completed** |
+| 5 | Baseline v2: back-transformation, `alpha` by cross-validation | Valid results for all models | **Completed** (Section 13; `purchase_year` kept, to be evaluated in stage 7) |
+| 6 | Feature selection for regression (including `purchase_year` and the nine regression-only features) | Reduce noise with few training rows | To do (assigned) |
+| 7 | Error analysis | Understand failure patterns | To do |
+| 8 | Hyperparameter tuning | Improve promising models | To do |
+| 9 | Final model selection | Select model using CV evidence | To do |
+| 10 | 2024 holdout evaluation | Final out-of-sample assessment | To do |
+| 11 | Regression delivery (train, save model, batch prediction file `ID, repeat_purchase_90d, spend_next_90d`) | Deployment and coherence with the classifier | To do |
+| 12 | Client interface, SHAP/LIME for both models, README (Mac and Windows) | Deliverables of the project brief | To do |
 
 
 ------------------------------------------------------------------------
 
 ## 12. Current conclusion
+
+> **Note (9 December 2026):** the text of this section describes the state of 30 November. For the current results and decisions see Section 13.
 
 The regression benchmark provides a useful starting point. In Experiment B (without `warehouse`, `commercial_zone`
 and `document_series`), Lasso and Ridge trained directly on euros have the lowest mean RMSE (€2,177.77 and
@@ -843,3 +855,116 @@ High-spending observations should not be removed without evidence that they are 
 
 **Current leading candidates for further investigation:** Lasso (euros), Ridge (euros), Random Forest (euros and log),
 HistGradientBoosting (log) and CatBoost (log).
+
+
+------------------------------------------------------------------------
+
+## 13. Baseline v2 and results of 9 December 2026
+
+### 13.1 What was changed
+
+All changes are specific to regression. The classification code and results are not changed.
+
+| Change | Where | Purpose |
+| --- | --- | --- |
+| Rule for inflated `prior_mean_purchase_value` (mean above `prior_max_purchase_value` becomes missing and is recomputed as total spend divided by purchase count) | `preprocessing.invalid_values` in `config.yaml` (applies to regression only) | In the training file, 46 rows have a mean 8.5 to 24.8 times too high; 7 rows in the test set |
+| `ridge_cv` and `lasso_cv` | `src/models.py`, `modeling.regression_models` | Choose `alpha` by cross-validation inside each training fold (5 contiguous folds) |
+| `LogTargetRegressor` and target forms `log_clipped`, `log_smeared` | `src/models.py` | Safe conversion of a log target back to euros |
+| `hyperparameter_tuning.enabled: true` | `config.yaml` | It had been set to `false` by mistake; it would have disabled the classification tuning |
+| CatBoost `verbose: false` and `allow_writing_files: false` inside `parameters` | `config.yaml` | `verbose` was ignored; the folder `catboost_info/` was being created |
+| Tests `test_target_transform.py` and `test_invalid_prior_mean.py`; `test_full_temporal_preprocessing.py` and `test_pipeline_integration.py` updated | `tests/` | The reference of two tests did not use the configuration reduced for regression |
+
+The rule for `prior_mean_purchase_value` flagged 63 development rows in total (negative values, the 1e9 sentinel and the
+inflated means); in all of them the corrected value equals total spend divided by purchase count. Three of the rows are false
+positives (the mean was correct but `prior_max_purchase_value` had been replaced by a median); the recomputed value is the
+same, so only the correction indicator is affected. For classification this column is not treated (52 rows with a mean above
+the maximum remain); this is documented, not changed.
+
+### 13.2 Results of the baseline v2 run
+
+Run `2026-12-09_11-46-22-668398`. Mean of the four folds, metrics in euros, target in euros.
+
+| Model | RMSE | RMSE std | MAE | R² |
+| --- | ---: | ---: | ---: | ---: |
+| **Lasso, `alpha` by CV** | **2,064.54** | 338.9 | 1,323.20 | 0.3685 |
+| Ridge, `alpha` by CV | 2,069.76 | 299.4 | 1,335.94 | 0.3646 |
+| CatBoost | 2,098.35 | 510.3 | **1,295.23** | **0.3814** |
+| Random Forest | 2,105.93 | 522.7 | 1,301.30 | 0.3627 |
+| Lasso, `alpha` = 1.0 | 2,121.03 | 289.2 | 1,379.93 | 0.3172 |
+| Ridge, `alpha` = 1.0 | 2,131.46 | 284.1 | 1,391.19 | 0.3090 |
+| HistGradientBoosting | 2,147.52 | 492.6 | 1,335.95 | 0.3449 |
+| LightGBM | 2,199.57 | 471.3 | 1,387.77 | 0.3117 |
+| XGBoost | 2,199.84 | 495.5 | 1,361.47 | 0.3159 |
+| AdaBoost | 2,219.21 | 512.1 | 1,524.84 | 0.3003 |
+| Dummy (mean) | 2,694.66 | 658.5 | 1,759.02 | -0.0158 |
+
+Observations:
+
+-   **Choosing `alpha` by cross-validation helped the linear models.** Lasso improved from EUR 2,121.03 to EUR 2,064.54 in
+    RMSE and from EUR 1,379.93 to EUR 1,323.20 in MAE. Compared fold by fold, the RMSE improved in 3 of the 4 folds for both models
+    and the MAE in all 4 for both models.
+-   **The leading models are tied.** The difference between the first four models is about EUR 40, against fold-to-fold standard
+    deviations of EUR 300 to 520. The best model changes with the fold: Lasso and Ridge with `alpha` by CV are better in 2021
+    and 2023 (in 2023: EUR 2,477 against EUR 2,737 for CatBoost and EUR 2,760 for Random Forest), and the tree models in 2020
+    (CatBoost EUR 1,623 against EUR 1,947 for Lasso with `alpha` by CV) and in 2022 (Random Forest EUR 1,537 against EUR 1,675).
+-   **The linear models are the most stable** (RMSE standard deviation EUR 299 to 339, against EUR 510 to 523 for CatBoost and
+    Random Forest). CatBoost has the highest R² and the lowest MAE in euros.
+-   All real models beat the dummy baseline (CatBoost reduces the RMSE of the mean predictor by 22%).
+-   Compared with the results of 30 November (best RMSE about EUR 2,178), the best RMSE is about EUR 113 lower. The gain cannot
+    be attributed to a single change, because the cleaning, the engineered features and the choice of `alpha` changed together.
+
+### 13.3 Target transformation: the log target does not help
+
+The log target was re-evaluated with a safer back-transformation.
+
+| Model | RMSE euros | RMSE log (clipped) | MAE euros | MAE log (clipped) |
+| --- | ---: | ---: | ---: | ---: |
+| Lasso, `alpha` by CV | **2,064.54** | 2,496.85 | **1,323.20** | 1,408.62 |
+| Ridge, `alpha` by CV | **2,069.76** | 2,496.22 | **1,335.94** | 1,417.80 |
+| CatBoost | **2,098.35** | 2,247.85 | 1,295.23 | **1,260.83** |
+| Random Forest | **2,105.93** | 2,262.96 | 1,301.30 | **1,248.69** |
+| HistGradientBoosting | **2,147.52** | 2,198.07 | 1,335.95 | **1,264.31** |
+
+-   **Clipping avoids absurd predictions but does not make the linear models good on the log scale.** Ridge with `alpha` = 1.0
+    improved from RMSE EUR 3,211.56 to EUR 2,809.97, still above EUR 2,131.46 in euros. For the linear models trained on the
+    log target the R² is close to 0.
+-   **For the tree models clipping changes nothing**, because their predictions never leave the training range.
+-   **The bias correction (smearing) made the results worse.** With `log_smeared` (single script run, not part of the pipeline
+    run): Ridge EUR 5,061.28, Ridge with `alpha` by CV EUR 4,206.94, Lasso with `alpha` by CV EUR 4,075.88, CatBoost
+    EUR 2,260.96, Random Forest EUR 2,242.03 and HistGradientBoosting EUR 2,489.40 (RMSE). The correction factor is dominated by the large errors and
+    inflates the high predictions.
+-   **For the tree models the log target only trades RMSE for MAE.** Random Forest improves the MAE from EUR 1,301.30 to
+    EUR 1,248.69 but its RMSE worsens from EUR 2,105.93 to EUR 2,262.96, and the R² drops. The log target predicts something closer
+    to the median, which lowers the absolute error and raises the squared error on high spenders.
+
+**Decision:** the target stays in **euros**, consistent with the primary metric (RMSE). `log_clipped` stays available in the
+configuration for MAE-oriented experiments with tree models; `log_smeared` is kept in the code but is not used.
+
+### 13.4 Verification
+
+-   36 development tests pass (`test_pipeline_integration`, `test_task_feature_removal`, `test_invalid_prior_mean`,
+    `test_target_transform`, `test_tuning_cache`). `test_full_temporal_preprocessing` and `test_imputation_contract` completed without
+    errors in the run before baseline v2 and should be repeated before the final delivery.
+-   The results of the pipeline run match those of the independent script used during development
+    (Lasso with `alpha` by CV: RMSE EUR 2,064.54; Ridge with `alpha` by CV: EUR 2,069.76).
+
+### 13.5 Current candidates and next steps
+
+**Candidates for tuning and final selection:** Lasso with `alpha` by CV (stable, simple, easy to explain with its coefficients
+and SHAP), CatBoost and Random Forest (lowest MAE and highest R²). Because the leading models are tied within the noise, the final
+choice must be made fold by fold and on the 2024 holdout, with interpretability and stability as tie-breakers.
+
+Pending, in order of priority:
+
+1.  **Regression delivery** (`regression_delivery.py`): training with a saved model, and batch prediction that writes
+    `ID, repeat_purchase_90d, spend_next_90d` for the rows predicted to return, reusing the saved classifier without retraining
+    or changing it. This is also how the coherence between classification and regression is ensured.
+2.  **Feature selection for regression** (assigned): including `purchase_year` and the nine regression-only features.
+3.  **Error analysis** of the finalists (residuals by spending range, high spenders, by fold).
+4.  **Hyperparameter tuning** of CatBoost and Random Forest with the temporal validation (Lasso and Ridge already choose `alpha`
+    by cross-validation); never on the 2024 holdout.
+5.  **Leakage and feature availability audit** (Step 2), to be completed before the final results are reported.
+6.  **Final model selection and 2024 holdout evaluation** (RMSE, MAE and R² for returning customers), plus a comparison of
+    spending only for predicted returners and the expected value `P(return) x spend`.
+7.  **Client interface** (probability and decision of a repeat purchase, and expected spend), **SHAP and LIME** for both models
+    (globally and for individual customers), and the **README** with instructions for Mac and Windows.
