@@ -1,3 +1,9 @@
+"""Experiment E10.4 - Saved-score and feature inspection.
+
+Preserves historical result-path assumptions; this is not the final training entry
+point.
+"""
+
 
 from pathlib import Path
 
@@ -14,6 +20,16 @@ from src.validation import temporal_cv
 
 
 def run_audit():
+    """Print historical classification scores and original/encoded feature counts.
+
+    Returns:
+        None; reads saved scores/data and prints inspection tables.
+
+    Notes:
+        Expects results/classification_cv.csv under the configured results path, not
+        automatic timestamp discovery. Uses the full-data loader and the first
+        configured fold; does not retrain the complete final pipeline.
+    """
     config = load_config()
 
     results_path = (

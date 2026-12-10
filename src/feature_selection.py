@@ -1,5 +1,10 @@
 
-"""Feature selection methods and consensus analysis — ETAI Group 13."""
+"""Stage 08 - Classification feature selection.
+
+RFECV repeats temporal partitioning and stages 04-07 inside outer training data.
+
+Feature selection methods and consensus analysis — ETAI Group 13.
+"""
 
 import numpy as np
 import pandas as pd
@@ -23,7 +28,20 @@ from src.feature_transformer import (
 
 
 def temporal_inner_splits(dates, config, settings):
-    """Build chronological inner splits with a target-horizon embargo."""
+    """Construct embargoed RFECV cutoffs within chronologically ordered rows.
+
+    Parameters:
+        dates: Dates already sorted in training-row order.
+        config: Target-horizon setting.
+        settings: RFECV split count and minimum training/validation row counts.
+
+    Returns:
+        list[tuple]: Positional training/validation index arrays.
+
+    Notes:
+        Uses cutoffs between 45% and 80% of rows, not tuning fixed-day windows.
+        Requires at least two valid splits rather than weakening the embargo.
+    """
 
     dates = pd.to_datetime(pd.Series(dates)).reset_index(drop=True)
     horizon = pd.Timedelta(days=config["validation"]["target_horizon_days"])
@@ -68,7 +86,21 @@ def temporal_inner_splits(dates, config, settings):
 
 
 def select_mrmr(X, y, settings, random_state):
-    """Select features using minimum redundancy maximum relevance."""
+    """Select nonconstant encoded predictors by relevance and redundancy.
+
+    Parameters:
+        X: Finite numeric training DataFrame.
+        y: Aligned classification labels.
+        settings: Requested n_features.
+        random_state: Retained API argument; not passed to mrmr_classif here.
+
+    Returns:
+        Series[bool]: Selection mask indexed by every original X column.
+
+    Notes:
+        Constant columns are excluded before mRMR; raises when none vary. Operates on
+        encoded columns, not whole original variables.
+    """
 
     # Constant columns cannot contribute useful information.
     variable_columns = X.columns[X.nunique(dropna=False) > 1]
@@ -97,10 +129,26 @@ def select_mrmr(X, y, settings, random_state):
 def select_rfecv(
     X, y, dates, raw_train_fold, config, settings, random_state
 ):
-    """Temporal RFECV with fold-fitted preprocessing.
+    """Choose a feature count with independently prepared temporal inner folds.
 
-    Internal validation periods never participate in fitting
-    imputation, feature engineering statistics, encoders or scalers.
+    Parameters:
+        X: Encoded outer training matrix defining the output column universe.
+        y: Aligned binary training labels.
+        dates: Chronological dates aligned with X.
+        raw_train_fold: Original rows aligned with X for inner preprocessing.
+        config: Shared preprocessing, horizon, and anomaly settings.
+        settings: RFE step/minimum, forest, split, tolerance, and selection rule
+            settings.
+        random_state: Forest seed.
+
+    Returns:
+        Series[bool]: Final outer-trained RFE support mask indexed by X columns.
+
+    Notes:
+        Refits imputation, engineering medians, encoding/scaling, and optional anomaly
+        scoring per inner training set. Conservative ties keep the largest near-best
+        feature count; outer column names still define alignment. Missing raw rows or
+        insufficient valid splits raise.
     """
 
     if raw_train_fold is None:
@@ -326,7 +374,21 @@ def select_rfecv(
 
 
 def select_boruta(X, y, settings, random_state):
-    """Boruta with Random Forest importance and shadow features."""
+    """Compare encoded predictors with randomized shadow-feature importance.
+
+    Parameters:
+        X: Numeric training DataFrame.
+        y: Aligned binary labels.
+        settings: Boruta iterations, forest depth/tree count, and percentile.
+        random_state: Forest/Boruta seed.
+
+    Returns:
+        Series[nullable bool]: Confirmed True, rejected False, tentative NA.
+
+    Notes:
+        Tentative outcomes must remain inconclusive rather than being counted as
+        rejections.
+    """
 
     estimator = RandomForestClassifier(
         n_estimators=200,
@@ -358,7 +420,21 @@ def select_boruta(X, y, settings, random_state):
 
 
 def select_logistic_l1(X, y, settings, random_state):
-    """L1-regularized logistic regression."""
+    """Select encoded columns with non-negligible L1 logistic coefficients.
+
+    Parameters:
+        X: Prepared numeric training matrix.
+        y: Aligned binary labels.
+        settings: C, maximum iterations, and coefficient tolerance.
+        random_state: Logistic estimator seed.
+
+    Returns:
+        Series[bool]: Coefficient-threshold mask indexed by X columns.
+
+    Notes:
+        Uses liblinear with l1_ratio=1. The mask is predictive selection, not causal
+        importance.
+    """
 
     estimator = LogisticRegression(
         l1_ratio=1,
@@ -380,7 +456,24 @@ def select_logistic_l1(X, y, settings, random_state):
 
 
 def run_feature_selection(X, y, dates, config, raw_train_fold=None):
-    """Run configured selectors and return one decision per feature."""
+    """Fit enabled classification selectors and combine their rejection votes.
+
+    Parameters:
+        X: Finite numeric training DataFrame with unique feature names.
+        y: Training labels aligned to X.
+        dates: Purchase dates aligned to training rows.
+        config: Method settings, seed, and consensus rejection threshold.
+        raw_train_fold: Aligned original rows, required when RFECV is enabled.
+
+    Returns:
+        DataFrame: feature, method decisions, selected/rejected/tentative votes, and
+        remove_candidate.
+
+    Notes:
+        Stably sorts rows chronologically before selector fitting. Vote counts use
+        only method columns; Boruta tentative decisions are not rejections. This
+        routine is classification-specific.
+    """
 
     settings = config["preprocessing"]["feature_selection"]
     methods = settings["methods"]
@@ -439,8 +532,8 @@ def run_feature_selection(X, y, dates, config, raw_train_fold=None):
     if results.shape[1] == 0:
         raise ValueError("No feature selection methods are enabled.")
 
-    # FIX: Capture only the selection method columns BEFORE adding
-    # vote columns. Otherwise selected_votes=0 is counted as False.
+    # Count only method decisions: a numeric vote total of zero would otherwise
+    # look like another False decision and inflate rejection counts.
     method_columns = list(results.columns)
 
     decisions = results[method_columns].astype("boolean")
@@ -484,10 +577,22 @@ def run_feature_selection(X, y, dates, config, raw_train_fold=None):
 
 
 def apply_consensus_selection(X_train, X_val, selection, config):
-    """Apply configured consensus decisions to train and validation.
+    """Apply training-fitted rejection votes to both matrices without selection refitting.
 
-    The selection decisions must have been fitted on training data only.
-    No selectors are fitted here.
+    Parameters:
+        X_train: Training matrix with unique ordered columns.
+        X_val: Query matrix with the same ordered columns.
+        selection: Training vote table covering every feature.
+        config: Selection-enabled flag and consensus apply_threshold.
+
+    Returns:
+        tuple[DataFrame, DataFrame]: Matrices restricted to columns below the
+        rejection threshold.
+
+    Notes:
+        Disabled selection returns the input objects. Otherwise validates schema/votes
+        and preserves column order; the application threshold is distinct from the
+        report removal-candidate threshold.
     """
 
     settings = config["preprocessing"]["feature_selection"]

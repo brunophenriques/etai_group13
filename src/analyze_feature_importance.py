@@ -1,5 +1,8 @@
 
-"""Analyze feature importance across temporal folds — ETAI Group 13."""
+"""Experiment E10.1 - Historical permutation/native importance.
+
+Analyze feature importance across temporal folds — ETAI Group 13.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +30,21 @@ from src.models import build_models
 
 
 def importance_f1(estimator, X, y, threshold):
-    """F1 using the configured probability threshold."""
+    """Score a fitted classifier for threshold-specific permutation importance.
+
+    Parameters:
+        estimator: Fitted classifier exposing classes_ and predict_proba.
+        X: Prepared validation predictors.
+        y: Aligned binary validation labels.
+        threshold: Inclusive positive-decision cutoff.
+
+    Returns:
+        float: F1 with zero_division=0.
+
+    Notes:
+        Uses the configured threshold; importance is predictive dependence, not causal
+        effect.
+    """
     probabilities = estimator.predict_proba(X)[
         :, list(estimator.classes_).index(1)
     ]
@@ -39,7 +56,19 @@ def importance_f1(estimator, X, y, threshold):
 
 
 def importance_pr_auc(estimator, X, y):
-    """Average precision, equivalent to our configured PR-AUC metric."""
+    """Score a fitted classifier by average precision for permutation importance.
+
+    Parameters:
+        estimator: Fitted probabilistic classifier.
+        X: Prepared validation predictors.
+        y: Aligned binary validation labels.
+
+    Returns:
+        float: Average precision, matching the project pr_auc implementation.
+
+    Notes:
+        Does not integrate the precision-recall curve with a trapezoidal rule.
+    """
     probabilities = estimator.predict_proba(X)[
         :, list(estimator.classes_).index(1)
     ]
@@ -47,6 +76,16 @@ def importance_pr_auc(estimator, X, y):
 
 
 def main():
+    """Run the preserved fold-wise permutation/native-importance experiment.
+
+    Returns:
+        None; writes per-fold importances, stability, and fold performance CSVs.
+
+    Notes:
+        Reads config and the full-data loader, restricts configured evaluation years,
+        and requires classification/expanding validation. Uses the historical manual
+        matrix path; it is not a completed final-model explainability product.
+    """
     config = load_config()
 
     settings = config["preprocessing"]["feature_importance"]

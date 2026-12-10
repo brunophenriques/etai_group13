@@ -1,4 +1,9 @@
-"""Training-only imputation, persisted task pipelines, and imputation experiments.
+"""Stage 04 - Fitted imputation and historical recovery.
+
+Also owns TaskPipeline orchestration across stages 04-09 and stage-12 use, plus the
+preserved imputation experiment.
+
+Training-only imputation, persisted task pipelines, and imputation experiments.
 
 ImputationPreprocessor stores predictor donors and available customer history.
 TaskPipeline delegates full feature fitting to FittedTaskFeatures using local imports
@@ -41,7 +46,18 @@ from src.preprocessing import (
 
 
 def structural_masks(df):
-    """Eligibility concerns history, not the numerical placeholder value."""
+    """Identify insufficient-history rows that must not donate numeric values.
+
+    Parameters:
+        df: Frame with prior_purchase_count and purchase_count_365d.
+
+    Returns:
+        dict[str, Series]: Boolean structural masks aligned with input rows.
+
+    Notes:
+        Eligibility is defined by history counts, not by whether a placeholder happens
+        to equal zero. Thresholds here are fixed implementation rules.
+    """
     count = df["prior_purchase_count"]
     limits = {
         "prior_mean_gap_days": 2, "prior_std_gap_days": 3,
@@ -55,16 +71,41 @@ def structural_masks(df):
 
 
 class ImputationPreprocessor:
-    """Fit predictors only; transform queries independently of other queries.
+    """Fit serializable donor statistics and available customer history.
 
-    Targets are never consulted. Structural placeholders cannot donate values
-    to an unknown history. A saved instance contains training-only history.
+    Parameters:
+        config: Configuration deep-copied for the predictor and cleaning contract.
+        task: Accepted for interface compatibility; currently does not alter
+            imputation.
+
+    Attributes:
+        history_: Training-only customer/date/category records. medians_/modes_:
+        Fallback statistics. numeric_/categorical_: Predictor schema.
+        imputer_/scaler_: Optional multivariate state.
+
+    Notes:
+        Prediction targets are excluded from donors. Structural placeholders cannot
+        donate to unknown histories; query rows never donate to one another.
     """
 
     def __init__(self, config, task=None):
         self.config = deepcopy(config)
 
     def _deterministic(self, frame):
+        """Apply domain rules and recovery using an initialized training schema/history.
+
+        Parameters:
+            frame: Raw rows containing fitted predictor and required history columns.
+
+        Returns:
+            DataFrame: Cleaned/recovered rows with temporary positional indexing and
+            flags.
+
+        Notes:
+            Requires fit to initialize schema and history. Although it learns no new
+            statistics, this step reads saved history; transform later restores the caller
+            index.
+        """
         data = frame.copy().reset_index(drop=True)
         data[self.date_] = pd.to_datetime(data[self.date_], errors="coerce").astype("datetime64[ns]")
         original_missing = {c: data[c].isna() for c in self.feature_columns_}
@@ -87,6 +128,19 @@ class ImputationPreprocessor:
         return data
 
     def fit(self, frame):
+        """Learn donor statistics without using either prediction target.
+
+        Parameters:
+            frame: Training purchases with required predictors and customer/date columns.
+
+        Returns:
+            ImputationPreprocessor: This fitted instance.
+
+        Notes:
+            Stores available training history, excludes structural donors, and fits
+            optional scaled KNN/BayesianRidge imputation. Completely empty donor columns
+            use zero; fit_on must be train_fold_only.
+        """
         prep = self.config["preprocessing"]
         if prep["numeric_imputation"]["fit_on"] != "train_fold_only":
             raise ValueError("Imputers must be fitted on train folds only")
@@ -147,6 +201,20 @@ class ImputationPreprocessor:
         return self
 
     def transform(self, frame):
+        """Fill query gaps using saved domain rules, donors, and category policy.
+
+        Parameters:
+            frame: Raw query frame matching the fitted predictor schema; targets are
+                optional.
+
+        Returns:
+            DataFrame: Prepared copy with retained input index and missing/recovery flags.
+
+        Notes:
+            No state is refitted. Multivariate estimates fill only missing configured
+            predictor destinations, followed by numeric fallbacks; category history
+            excludes same-date matches. Query batch composition cannot add history.
+        """
         data = self._deterministic(frame)
         data[self.numeric_] = data[self.numeric_].replace([np.inf, -np.inf], np.nan)
         if self.imputer_ is not None and len(data):
@@ -181,6 +249,18 @@ class ImputationPreprocessor:
         return data
 
     def fit_transform(self, frame):
+        """Fit on the supplied training rows and return their prepared representation.
+
+        Parameters:
+            frame: Training frame satisfying fit requirements.
+
+        Returns:
+            DataFrame: Result of fitting this instance and transforming frame.
+
+        Notes:
+            Use transform alone for held-out/query rows to avoid learning their
+            statistics.
+        """
         return self.fit(frame).transform(frame)
 
 
@@ -196,7 +276,21 @@ COMPARISON = {
 
 
 def candidates(config=None):
-    """Five readable comparisons, including Unknown versus mode."""
+    """Yield the five preserved teaching-comparison imputation settings.
+
+    Parameters:
+        config: Unused compatibility argument; candidates are fixed in this
+            experiment.
+
+    Yields:
+        generator[dict]: Numeric method, k, weights, category policy, label, and
+        candidate ID.
+
+    Notes:
+        KNN candidates use uniform weights; this differs from the operational
+        distance-weight default. This is not a search over production model
+        parameters.
+    """
     choices = [
         ("median", 0, "unknown", "Median + Unknown"),
         ("median", 0, "mode", "Median + mode"),
@@ -211,6 +305,18 @@ def candidates(config=None):
 
 
 def candidate_config(config, candidate):
+    """Copy configuration and apply one experimental imputation candidate.
+
+    Parameters:
+        config: Base configuration left unchanged.
+        candidate: Dictionary with numeric, k, weights, and categorical choices.
+
+    Returns:
+        dict: Candidate configuration, including fixed iterative max_iter=10.
+
+    Notes:
+        Keeps the comparison reproducible without rewriting config.yaml.
+    """
     cfg = deepcopy(config)
     settings = cfg["preprocessing"]["numeric_imputation"]
     settings["strategy"] = candidate["numeric"]
@@ -221,6 +327,18 @@ def candidate_config(config, candidate):
 
 
 def estimators(config):
+    """Construct the fixed estimators used by the imputation comparison.
+
+    Parameters:
+        config: Classification baseline parameters and random seed.
+
+    Returns:
+        dict: Task-to-model mappings of unfitted estimators.
+
+    Notes:
+        Regression comparison settings come from COMPARISON, not the operational
+        regression registry; this preserves the original study.
+    """
     seed = config["random_state"]
     params = config["modeling"]["models"]
     logistic = dict(params["logistic_regression"]["parameters"], random_state=seed)
@@ -235,18 +353,60 @@ def estimators(config):
 
 
 def regression_mask(frame, config):
+    """Identify the conditional spending population for the experiment.
+
+    Parameters:
+        frame: Rows containing both target columns.
+        config: Target-column definitions.
+
+    Returns:
+        Series[bool]: Returners with observed spending, aligned to input rows.
+
+    Notes:
+        Unknown spending labels are excluded rather than imputed or assigned zero.
+    """
     columns = config["columns"]
     return (frame[columns["classification_target"]].eq(1)
             & frame[columns["regression_target"]].notna())
 
 
 def regression_scores(truth, predicted):
+    """Score supplied monetary predictions for the historical comparison.
+
+    Parameters:
+        truth: Observed spending in euros.
+        predicted: Aligned spending estimates in euros.
+
+    Returns:
+        dict: MAE, RMSE, and R2.
+
+    Notes:
+        Does not clip predictions itself; the comparison caller applies its
+        nonnegative prediction policy.
+    """
     return {"mae": mean_absolute_error(truth, predicted),
             "rmse": np.sqrt(mean_squared_error(truth, predicted)),
             "r2": r2_score(truth, predicted)}
 
 
 def encode(preprocessor, train, validation, config):
+    """Fit a taskless comparison encoder after applying a fitted imputer.
+
+    Parameters:
+        preprocessor: ImputationPreprocessor already fitted on train.
+        train: Training rows used to fit encoding/scaling.
+        validation: Query rows transformed without fitting.
+        config: Encoding/scaling settings for the comparison.
+
+    Returns:
+        tuple: Encoded train, encoded validation, fitted transformer, and input column
+        list.
+
+    Notes:
+        No task is passed to the encoder: this retains the historical one-hot
+        baseline, not task-specific frequency encoding or the full feature-selection
+        lifecycle.
+    """
     prepared = preprocessor.transform(train)
     transformer, columns = fit_feature_transformer(prepared, config)
     return (apply_feature_transformer(prepared, transformer, columns, config),
@@ -255,12 +415,43 @@ def encode(preprocessor, train, validation, config):
 
 
 class TaskPipeline:
-    """Serializable configured features and estimator for a single task."""
+    """Persist configured feature state and one task estimator together.
+
+    Parameters:
+        config: Configuration copied for this model instance.
+        task: classification or regression.
+        model_name: Enabled model registry key for the task.
+
+    Attributes:
+        features: FittedTaskFeatures. model: Fitted estimator. selected_features_:
+        Saved ordered predictor names; legacy public preparation attributes are also
+        retained.
+
+    Notes:
+        Keeping preparation with the estimator prevents training/inference schema
+        drift. This class supports regression infrastructure but does not choose a
+        final regression model.
+    """
     def __init__(self, config, task, model_name):
         self.config, self.task, self.model_name = deepcopy(config), task, model_name
 
     def fit(self, train, *, model_parameters=None):
         # Local imports avoid the imputation/feature-selection dependency cycle.
+        """Fit the shared feature lifecycle and configured estimator on eligible rows.
+
+        Parameters:
+            train: Raw training purchases containing the task labels and predictors.
+            model_parameters: Optional estimator overrides applied after configured
+                construction.
+
+        Returns:
+            TaskPipeline: This fitted instance.
+
+        Notes:
+            Eligibility comes from FittedTaskFeatures. Local imports avoid the
+            imputation/selection cycle. Regression target-transform evaluation wrappers
+            are not added implicitly.
+        """
         from src.pipeline_preprocessing import FittedTaskFeatures
         from src.models import build_models
 
@@ -280,6 +471,20 @@ class TaskPipeline:
         return self
 
     def predict(self, frame):
+        """Predict every query row without labels or refitting feature stages.
+
+        Parameters:
+            frame: Raw query predictors matching the saved training contract.
+
+        Returns:
+            ndarray: One-dimensional class-1 probabilities, or nonnegative regression
+            estimates.
+
+        Notes:
+            Classification labels require an explicit threshold outside this method.
+            Incomplete/incompatible fitted layouts raise RuntimeError instead of silently
+            reconstructing missing state.
+        """
         fitted = getattr(self, "features", None)
         if (fitted is None or not hasattr(fitted, "selected_features_")
                 or not hasattr(self, "model")):
@@ -294,7 +499,20 @@ class TaskPipeline:
 
 
 def audit(frame, config):
-    """Development data only; counts distinguish raw absence and domain errors."""
+    """Describe missingness and domain corrections on development predictors.
+
+    Parameters:
+        frame: Development transaction frame.
+        config: Base configuration used with the first fixed comparison candidate.
+
+    Returns:
+        DataFrame: Per-column raw/structural/unexpected missingness and correction
+        counts.
+
+    Notes:
+        Fits a temporary preprocessing instance for the audit; never use holdout data
+        to select recovery rules.
+    """
     prep = ImputationPreprocessor(candidate_config(config, next(candidates(config))))
     prep.fit(frame)
     cleaned = prep._deterministic(frame)
@@ -314,6 +532,22 @@ def audit(frame, config):
 
 
 def select(results, catalog, config):
+    """Choose the simplest imputation candidate within declared performance tolerances.
+
+    Parameters:
+        results: Fold/model scores with task and candidate identifiers.
+        catalog: Candidate definitions keyed by candidate.
+        config: Preserved API argument; selection tolerances come from COMPARISON.
+
+    Returns:
+        tuple: Winning candidate dictionaries by task and a concatenated summary
+        table.
+
+    Notes:
+        Averages over each task models/folds. Classification eligibility uses best F1
+        minus tolerance; regression uses relative MAE tolerance. These are selection
+        scores, not independent final performance.
+    """
     selected, summaries = {}, []
     settings = COMPARISON
     for task, metric in [("classification", "f1"), ("regression", "mae")]:
@@ -336,6 +570,20 @@ def select(results, catalog, config):
 
 
 def run(output):
+    """Execute the preserved development-only imputation comparison.
+
+    Parameters:
+        output: Path to an output directory without existing result files.
+
+    Returns:
+        None; writes audit, candidate/fold scores, selection, combined-prediction, and
+        report artifacts.
+
+    Notes:
+        Uses configured CV years and excludes later purchases before preparation.
+        Combined spend uses a 0.5 hard gate, not probability-weighted expected spend.
+        Does not rewrite operational configuration.
+    """
     config = load_config()
     output.mkdir(parents=True, exist_ok=True)
     if any(p.is_file() for p in output.iterdir()):
@@ -422,7 +670,25 @@ def run(output):
 
 
 def write_summary(output, config, catalog, scores, summary, winners, end_to_end, metadata):
-    """Baseline-style TXT containing results and the actual parameter values."""
+    """Write the comparison narrative with its actual settings and scores.
+
+    Parameters:
+        output: Destination directory.
+        config: Base run configuration.
+        catalog: Candidate table.
+        scores: Detailed fold/model scores.
+        summary: Aggregated selection table.
+        winners: Selected candidates by task.
+        end_to_end: Hard-gated combined monetary scores.
+        metadata: Population, provenance, and dependency details.
+
+    Returns:
+        None; writes imputation_summary.txt.
+
+    Notes:
+        Records selection assumptions and candidate overrides so results are not
+        mistaken for unbiased final evaluation.
+    """
     sections = ["ETAI GROUP 13", "IMPUTATION COMPARISON", "=" * 75,
                 "EXPERIMENT INFORMATION", datetime.now().isoformat(timespec="seconds"),
                 pformat(metadata, sort_dicts=False),
@@ -450,6 +716,15 @@ def write_summary(output, config, catalog, scores, summary, winners, end_to_end,
 
 
 def main():
+    """Parse the imputation experiment output path and run with limited numerical threads.
+
+    Returns:
+        None; invokes run and writes its experiment artifacts.
+
+    Notes:
+        CLI entry point reads sys.argv and root-relative configuration; use a new
+        output directory to preserve previous experiments.
+    """
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--output", type=Path, default=Path("results/imputation_selection"))
     args = parser.parse_args()

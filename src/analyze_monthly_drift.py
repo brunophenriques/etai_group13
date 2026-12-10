@@ -1,5 +1,8 @@
 
-"""Analyze monthly classification drift from saved validation predictions."""
+"""Experiment E10.3 - Monthly saved-prediction diagnostics.
+
+Analyze monthly classification drift from saved validation predictions.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +21,18 @@ from src.data_loader import load_config
 
 
 def find_predictions_file(config):
-    """Use the configured CSV or the latest threshold diagnostic."""
+    """Resolve the requested prediction CSV or the latest threshold diagnostic.
+
+    Parameters:
+        config: Monthly-drift predictions_file and results-path settings.
+
+    Returns:
+        Path: Existing validation-prediction file.
+
+    Notes:
+        Relative paths resolve from project root. Latest means modification time, not
+        guaranteed scientific comparability; missing files raise.
+    """
 
     settings = config["preprocessing"]["monthly_drift"]
     configured_path = settings["predictions_file"]
@@ -54,7 +68,21 @@ def find_predictions_file(config):
 
 
 def analyze_monthly_predictions(predictions, config):
-    """Calculate monthly performance and calibration diagnostics."""
+    """Summarize saved development predictions by fold and calendar month.
+
+    Parameters:
+        predictions: Frame with fold, date, actual, and probability columns.
+        config: Holdout year, classification threshold, and minimum monthly row count.
+
+    Returns:
+        DataFrame: Monthly scores, prevalence/calibration gaps, counts, and low-sample
+        flags.
+
+    Notes:
+        Rejects holdout years, invalid dates/labels/probabilities, and inconsistent
+        fold years. Low-sample groups are flagged, not dropped. Single-class ranking
+        metrics are NaN; no calibration model is fitted.
+    """
 
     required_columns = {
         "fold", "date", "actual", "probability"
@@ -167,6 +195,15 @@ def analyze_monthly_predictions(predictions, config):
 
 
 def main():
+    """Read saved predictions and write the monthly drift diagnostic.
+
+    Returns:
+        None; writes monthly_drift.csv in a new results directory.
+
+    Notes:
+        Uses find_predictions_file rather than training a classifier; comparisons
+        depend on the selected source prediction file.
+    """
     config = load_config()
 
     input_file = find_predictions_file(config)

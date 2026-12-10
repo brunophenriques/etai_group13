@@ -1,5 +1,9 @@
 
-"""Classification-only nested temporal search and its prepared-matrix cache.
+"""Stage 11 - Nested tuning, thresholds, and matrix caching.
+
+An execution controller that repeatedly invokes stages 03-10; not a single final step.
+
+Classification-only nested temporal search and its prepared-matrix cache.
 
 Ordinary tuning selects parameters and thresholds inside each outer training fold.
 Opt-in constrained and finalist profiles have different trial-selection policies;
@@ -55,7 +59,19 @@ PREPROCESSING_FILES = [
 
 
 class TuningCache:
-    """Store and reuse prepared temporal-fold data."""
+    """Persist reusable prepared fold matrices for classification search.
+
+    Parameters:
+        cache_dir: Cache directory; relative paths use the current working directory.
+
+    Attributes:
+        cache_dir: Created directory containing keyed joblib payloads.
+
+    Notes:
+        Constructing an instance creates its directory. The cache stores computed
+        payloads, not the manager in delivered pipelines; source versions separate
+        incompatible preparations.
+    """
 
     def __init__(self, cache_dir="data/cache/tuning"):
         self.cache_dir = Path(cache_dir)
@@ -70,7 +86,23 @@ class TuningCache:
         val_df,
         code_version,
     ):
-        """Hash fold data, preprocessing settings and code version."""
+        """Fingerprint a particular split and its feature-preparation contract.
+
+        Parameters:
+            outer_year: Outer fold identifier.
+            inner_index: Inner fold identifier; zero is used for outer matrices.
+            config: Preparation, column, anomaly, validation, and seed settings.
+            train_df: Actual training rows, including indices/content.
+            val_df: Actual query rows.
+            code_version: Caller-supplied source/dependency fingerprint.
+
+        Returns:
+            str: SHA-256 cache key.
+
+        Notes:
+            Data and settings prevent cross-fold/configuration reuse. Estimator
+            hyperparameters need not invalidate matrices when preparation is identical.
+        """
 
         fingerprint = {
             "outer_year": outer_year,
@@ -96,7 +128,19 @@ class TuningCache:
         ).hexdigest()
 
     def get_or_compute(self, key, compute_fn):
-        """Load cached data or compute and save it."""
+        """Load a prepared payload or compute and save it atomically.
+
+        Parameters:
+            key: Cache fingerprint returned by make_key.
+            compute_fn: Zero-argument callable returning a joblib-serializable payload.
+
+        Returns:
+            object: Cached or newly computed payload.
+
+        Notes:
+            Prints hit/miss status. Writes via a temporary sibling before replacement;
+            does not validate or refit a loaded payload.
+        """
 
         cache_path = self.cache_dir / f"{key}.joblib"
 
@@ -119,7 +163,16 @@ class TuningCache:
 
 
 def preprocessing_version():
-    """Hash preprocessing source code to invalidate old caches."""
+    """Hash preparation source owners and sklearn version for cache invalidation.
+
+    Returns:
+        str: SHA-256 source/dependency fingerprint.
+
+    Notes:
+        Reads PREPROCESSING_FILES relative to the working directory. Documentation
+        edits also change hashes; this is not a complete fingerprint of every
+        dependency.
+    """
 
     digest = hashlib.sha256()
 
@@ -136,7 +189,21 @@ def preprocessing_version():
 
 
 def prepare_matrices(train, val, config):
-    """Fit the full preprocessing exclusively on training data."""
+    """Fit full classification features exclusively on one training portion.
+
+    Parameters:
+        train: Raw classification training rows with labels.
+        val: Raw validation rows with labels for scoring.
+        config: Shared feature and target settings.
+
+    Returns:
+        tuple: X_train, X_val, y_train, y_val; labels are NumPy arrays.
+
+    Notes:
+        Training features/labels use the fitted eligibility mask. Validation
+        transforms without fitting; its labels are returned for scoring, never
+        selection fitting.
+    """
 
     fitted = FittedTaskFeatures(config, "classification")
     x_train = fitted.fit_transform(train)
@@ -154,7 +221,24 @@ def get_cached_matrices(
     cache, outer_year, inner_index,
     train, val, config, version
 ):
-    """Reuse preprocessing when fold data and settings are unchanged."""
+    """Reuse preparation only when split data, settings, and code match.
+
+    Parameters:
+        cache: TuningCache instance.
+        outer_year: Outer fold identifier.
+        inner_index: Inner fold identifier or zero for outer preparation.
+        train: Training rows.
+        val: Validation rows.
+        config: Preparation/target configuration.
+        version: Source fingerprint from preprocessing_version.
+
+    Returns:
+        tuple: X_train, X_val, y_train, y_val from cache or prepare_matrices.
+
+    Notes:
+        Caching avoids repeated expensive selector fits across parameter trials
+        without sharing state across different data splits.
+    """
 
     key = cache.make_key(
         outer_year=outer_year,
@@ -172,7 +256,21 @@ def get_cached_matrices(
 
 
 def score_candidate(base_model, params, prepared_folds, threshold):
-    """Evaluate one parameter combination on all inner folds."""
+    """Fit one candidate per prepared inner fold and collect paired F1 values.
+
+    Parameters:
+        base_model: Unfitted template to clone.
+        params: Estimator parameter overrides.
+        prepared_folds: Tuples of X_train, X_val, y_train, y_val.
+        threshold: Inclusive positive-class decision cutoff.
+
+    Returns:
+        tuple[list, list]: Training F1 scores and validation F1 scores, in fold order.
+
+    Notes:
+        Each clone sees inner training labels only. Returning paired scores supports
+        gap/ceiling diagnostics; the function does not aggregate or select trials.
+    """
 
     scores = []
     train_scores = []
@@ -203,7 +301,19 @@ def score_candidate(base_model, params, prepared_folds, threshold):
 
 
 def make_candidates(settings, seed):
-    """Generate candidates for randomized or grid search."""
+    """Generate settings for the custom temporal grid/randomized loop.
+
+    Parameters:
+        settings: Tuning method, model-specific search space, and iteration budget.
+        seed: ParameterSampler seed.
+
+    Returns:
+        list[dict]: Candidate parameter dictionaries.
+
+    Notes:
+        This generates candidates, not an ordinary random-CV
+        GridSearchCV/RandomizedSearchCV fit.
+    """
 
     method = settings["method"]
     model_name = settings["model"]
@@ -226,7 +336,19 @@ def make_candidates(settings, seed):
 
 
 def suggest_optuna_parameters(trial, space):
-    """Generate parameters using an Optuna trial."""
+    """Translate the configured parameter schema into Optuna suggestions.
+
+    Parameters:
+        trial: Optuna trial providing suggest methods.
+        space: Parameter-to-spec mapping with categorical, int, or float types.
+
+    Returns:
+        dict: Suggested estimator parameters.
+
+    Notes:
+        Preserves configured integer steps and float log ranges; unknown parameter-
+        spec types raise.
+    """
 
     params = {}
 
@@ -263,7 +385,20 @@ def suggest_optuna_parameters(trial, space):
 
 
 def select_regularized_trial(trials, tolerance):
-    """Prefer a small paired gap among near-best eligible trials."""
+    """Choose a low-gap trial among near-best eligible validation scores.
+
+    Parameters:
+        trials: Trial dictionaries with eligibility, mean F1, absolute gap, and trial
+            ID.
+        tolerance: Allowed validation-F1 distance below the eligible best.
+
+    Returns:
+        dict or None: Original selected trial object, or None when none is eligible.
+
+    Notes:
+        Minimizes absolute paired gap, then prefers higher F1 and earlier trial; does
+        not enforce the training ceiling itself.
+    """
     eligible = [trial for trial in trials if trial["eligible"]]
     if not eligible:
         return None
@@ -275,7 +410,22 @@ def select_regularized_trial(trials, tolerance):
 
 
 def configure_regularization(config, *, finalist_analysis=False, exploratory_holdout=False):
-    """Build the opt-in search profile without changing ordinary tuning."""
+    """Copy configuration into the constrained or finalist-analysis search profile.
+
+    Parameters:
+        config: Base configuration left unchanged.
+        finalist_analysis: Offer extra features and use validation-only trial
+            selection.
+        exploratory_holdout: Mark explicit holdout follow-up instead of development-
+            only folds.
+
+    Returns:
+        dict: Modified copy with model-specific Optuna space and fixed threshold 0.50.
+
+    Notes:
+        Disables threshold optimization for these runs. Constrained and finalist
+        policies differ; CLI requires finalist analysis for exploratory holdout.
+    """
     config = deepcopy(config)
     settings = config["hyperparameter_tuning"]
     regularization = settings["regularization"]
@@ -300,7 +450,23 @@ def configure_regularization(config, *, finalist_analysis=False, exploratory_hol
 def search_parameters(
     base_model, prepared_folds, config, outer_year
 ):
-    """Optimize F1 on inner folds only."""
+    """Select classifier parameters using prepared inner folds only.
+
+    Parameters:
+        base_model: Estimator template.
+        prepared_folds: Inner train/validation feature-label tuples.
+        config: Search space, method, seed, threshold, and optional profile.
+        outer_year: Fold identifier recorded with trials.
+
+    Returns:
+        tuple: Best parameter dict, inner score, and trial records; constrained
+        failure returns None, NaN, records.
+
+    Notes:
+        Ordinary/finalist modes maximize validation F1. Constrained mode rejects
+        trials exceeding any training-F1 ceiling and applies near-best low-gap
+        selection. Never receives outer validation matrices.
+    """
 
     settings = config["hyperparameter_tuning"]
     method = settings["method"]
@@ -418,7 +584,19 @@ def search_parameters(
 
 
 def validate_search_space(base_model, settings):
-    """Reject invalid tuning configuration before computing any fold matrices."""
+    """Reject invalid classifier search settings before preparing expensive matrices.
+
+    Parameters:
+        base_model: Estimator whose supported parameter names/types are inspected.
+        settings: Selected method/model and its search-space schema.
+
+    Returns:
+        None on success; raises ValueError for unsupported or invalid settings.
+
+    Notes:
+        Checks configuration before trial work rather than silently accepting unused
+        parameter names; no estimator is trained.
+    """
     method = settings["method"]
     model_name = settings["model"]
     if method not in {"optuna", "randomized", "grid"}:
@@ -458,7 +636,18 @@ def validate_search_space(base_model, settings):
 
 
 def positive_probabilities(model, x):
-    """Return probabilities for the positive class."""
+    """Extract class-1 probabilities by fitted class labels.
+
+    Parameters:
+        model: Fitted classifier exposing classes_ and predict_proba.
+        x: Compatible prepared predictor matrix.
+
+    Returns:
+        ndarray: One class-1 probability per row.
+
+    Notes:
+        Raises when class 1 is absent instead of assuming probability-column order.
+    """
 
     classes = list(model.classes_)
 
@@ -471,7 +660,20 @@ def positive_probabilities(model, x):
 
 
 def classification_metrics(y_true, probabilities, threshold):
-    """Evaluate classification at a specified threshold."""
+    """Calculate all tuning classification scores at the given threshold.
+
+    Parameters:
+        y_true: Aligned binary labels.
+        probabilities: Class-1 probabilities.
+        threshold: Inclusive positive cutoff.
+
+    Returns:
+        dict[str, float]: F1, precision, recall, average precision, and ROC-AUC.
+
+    Notes:
+        Returns NaN ROC-AUC for a single observed class. pr_auc is average precision;
+        differs from the configurable evaluation helper in edge-case handling.
+    """
 
     predictions = (probabilities >= threshold).astype(int)
 
@@ -507,11 +709,22 @@ def optimize_threshold(
     prepared_folds,
     config,
 ):
-    """
-    Select threshold using inner validation folds only.
+    """Choose a decision threshold using only inner validation predictions.
 
-    Hyperparameters are already selected.
-    The outer validation set is never accessed.
+    Parameters:
+        base_model: Classifier template.
+        best_params: Parameters already selected by inner search.
+        prepared_folds: Inner train/validation feature-label tuples.
+        config: Threshold grid, default threshold, and enable/metric settings.
+
+    Returns:
+        tuple[float, float]: Selected threshold and mean inner F1; disabled returns
+        default and NaN.
+
+    Notes:
+        Fits once per fold and reuses probabilities across thresholds. Ties prefer
+        closeness to default. Reuses parameter-selection folds, so the returned score
+        is a selection score, not unbiased performance.
     """
 
     settings = config["hyperparameter_tuning"][
@@ -587,7 +800,21 @@ def optimize_threshold(
 
 
 def run_tuning(config=None):
-    """Run nested temporal CV with baseline and threshold comparison."""
+    """Evaluate the configured classification selection procedure on outer folds.
+
+    Parameters:
+        config: Optional loaded configuration; omitted reads the root YAML.
+
+    Returns:
+        DataFrame: Baseline/tuned outer results; also writes trials, summaries, and
+        checkpoints.
+
+    Notes:
+        Validates before preparation, caches each inner/outer split, and preserves
+        distinct ordinary/constrained/finalist policies. Only explicit
+        exploratory_holdout loads the holdout population. Regression and non-F1 search
+        are rejected.
+    """
     if config is None:
         config = load_config()
     settings = config["hyperparameter_tuning"]
@@ -910,7 +1137,15 @@ def run_tuning(config=None):
 
 
 def run_all_tuning():
-    """Run Optuna for multiple models and sliding windows."""
+    """Run the preserved explicit multi-model sliding-window experiment batch.
+
+    Returns:
+        None; invokes run_tuning for eight models and two window lengths.
+
+    Notes:
+        Deep-copies configuration per run and uses 15 Optuna trials. This historical
+        helper is not the default CLI action and writes separate experiment artifacts.
+    """
 
     import copy
 

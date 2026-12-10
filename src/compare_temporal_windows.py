@@ -1,5 +1,8 @@
 
-"""Compare expanding and sliding temporal training windows."""
+"""Experiment E03.2 - Expanding/sliding window comparison.
+
+Compare expanding and sliding temporal training windows.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -26,7 +29,22 @@ from src.evaluate_models import evaluate_predictions
 
 
 def evaluate_strategy(data, config, strategy, model_name):
-    """Evaluate one strategy, fitting everything inside each train fold."""
+    """Evaluate a training-window policy with training-fitted feature preparation.
+
+    Parameters:
+        data: Dated transaction population containing labels.
+        config: Model, feature-selection, metric, and temporal settings.
+        strategy: expanding_window or sliding_window.
+        model_name: Enabled classification model key.
+
+    Returns:
+        tuple: Fold score DataFrame and year-to-validation-index-set mapping.
+
+    Notes:
+        Retains the manual historical pipeline, including its enabled selection
+        policy. The returned indices let callers verify identical evaluation
+        populations across window strategies.
+    """
 
     validation = config["validation"]
     target = config["columns"]["classification_target"]
@@ -141,6 +159,16 @@ def evaluate_strategy(data, config, strategy, model_name):
 
 
 def main():
+    """Compare expanding/sliding windows on the same configured validation years.
+
+    Returns:
+        None; writes strategy scores, summaries, and fold comparisons.
+
+    Notes:
+        Requires classification and enabled selection; rejects configured holdout
+        evaluation years. Uses the full-data loader, then chronological folds; this is
+        not the development-loader entry point.
+    """
     config = load_config()
 
     if config["modeling"]["task"] != "classification":

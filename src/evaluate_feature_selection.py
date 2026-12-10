@@ -1,5 +1,8 @@
 
-"""Compare consensus feature selection across classification models."""
+"""Experiment E08.2 - Consensus threshold/model comparison.
+
+Compare consensus feature selection across classification models.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +24,17 @@ from src.evaluate_models import evaluate_predictions
 
 
 def main():
+    """Compare consensus rejection thresholds over configured classifiers.
+
+    Returns:
+        None; writes fold/model summaries, removed features, and selector votes.
+
+    Notes:
+        Fits selectors on each training fold, then evaluates alternative rejection
+        thresholds on the same development periods. This is exploratory strategy
+        selection, not an independent final performance estimate; retains the manual
+        historical matrix path.
+    """
     config = load_config()
 
     settings = config["preprocessing"]["feature_selection"]

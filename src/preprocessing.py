@@ -1,4 +1,8 @@
-"""Shared domain cleaning, historical recovery, and deterministic feature framing.
+"""Stage 02 - Deterministic preparation and domain rules.
+
+Recovery helpers recur in stage 04; model framing recurs in stage 06.
+
+Shared domain cleaning, historical recovery, and deterministic feature framing.
 
 prepare_rows is safe before temporal splitting because it learns no statistics.
 Recovery helpers require caller-supplied available history. Fitted imputation lives
@@ -13,11 +17,18 @@ from sklearn.preprocessing import RobustScaler
 
 
 def prepare_rows(df: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """
-    Prepare training rows before temporal splitting.
+    """Normalize purchase dates before chronological splitting.
 
-    Only performs deterministic operations.
-    Does not learn statistics from the dataset.
+    Parameters:
+        df: Raw transaction DataFrame.
+        config: Preprocessing settings naming the date column and missing-date policy.
+
+    Returns:
+        DataFrame: Copy with parsed dates and optionally undated rows removed.
+
+    Notes:
+        Learns no statistics, so this preparation is safe before splitting. Inference
+        uses the fitted transform path to retain query rows.
     """
     data = df.copy()
     prep_config = config["preprocessing"]
@@ -38,11 +49,18 @@ def create_date_features(
     df: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Create features from the purchase date.
+    """Express the current purchase date as configured model predictors.
 
-    Safe because these features depend only
-    on the current observation's date.
+    Parameters:
+        df: Frame containing the configured purchase-date column.
+        config: Date extraction and original-date removal settings.
+
+    Returns:
+        DataFrame: Copy with requested year/month/weekday columns.
+
+    Notes:
+        Features use the observation date only. Missing dates receive calendar
+        placeholders; no validation distribution is learned.
     """
     data = df.copy()
 
@@ -72,8 +90,18 @@ def select_features(
     df: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Remove identifiers and targets from model features.
+    """Exclude identifiers and both prediction labels from model inputs.
+
+    Parameters:
+        df: Prepared transaction DataFrame.
+        config: Target names and configured feature-selection drop columns.
+
+    Returns:
+        DataFrame: Copy without configured exclusions or either target.
+
+    Notes:
+        Dropping labels is required for label-free inference and guards against direct
+        target leakage; it is not supervised feature selection.
     """
     data = df.copy()
 
@@ -98,10 +126,18 @@ def prepare_model_features(
     df: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Apply deterministic feature preparation.
+    """Apply deterministic date extraction and predictor exclusions.
 
-    Does not perform imputation, encoding, or scaling.
+    Parameters:
+        df: Frame after domain preparation.
+        config: Date-feature and exclusion settings.
+
+    Returns:
+        DataFrame: Candidate predictors before encoding/scaling.
+
+    Notes:
+        No imputer, encoder, or scaler is fitted here; learned stages must remain
+        inside training folds.
     """
     data = create_date_features(df, config)
     data = select_features(data, config)
@@ -113,11 +149,18 @@ def fill_structural_missing(
     df: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Fill missing values caused by insufficient purchase history.
+    """Fill absent historical statistics only when insufficient history explains them.
 
-    No statistics are learned from the data.
-    Unexpected missing values are left unchanged.
+    Parameters:
+        df: Frame with prior counts, historical statistics, and rolling counts.
+        config: Structural-history thresholds and replacement settings.
+
+    Returns:
+        DataFrame: Copy with structural fills and missingness indicators.
+
+    Notes:
+        Unexpected missing values and observed values are preserved. These
+        placeholders must not donate to fitted numerical imputation.
     """
     data = df.copy()
     prep = config["preprocessing"]
@@ -196,11 +239,18 @@ def recover_historical_mean(
     df: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Recover missing historical mean purchase values
-    using historical total spend and purchase count.
+    """Recover a missing historical mean from the available total and count.
 
-    Does not modify existing non-missing values.
+    Parameters:
+        df: Frame with prior purchase count, total spend, and historical mean.
+        config: Historical mean recovery settings.
+
+    Returns:
+        DataFrame: Copy with recoverable means and recovery indicators.
+
+    Notes:
+        Uses a row-local formula, not a population statistic, and preserves existing
+        nonmissing means.
     """
     data = df.copy()
 
@@ -238,11 +288,20 @@ def recover_recency(
     history: pd.DataFrame,
     config: dict
 ) -> pd.DataFrame:
-    """
-    Recover missing recency using strictly earlier purchases.
+    """Recover missing recency from strictly earlier available customer purchases.
 
-    history must contain only transactions available
-    at prediction time.
+    Parameters:
+        df: Query purchases with customer/date and recency/history-count columns.
+        history: Available reference transactions containing customer IDs and dates.
+        config: Customer/date names and recency recovery switch.
+
+    Returns:
+        DataFrame: Copy with recovered recencies and flags in original row order.
+
+    Notes:
+        Caller must supply training-only available history. Backward as-of matching
+        excludes same-date transactions; the latest available earlier purchase is
+        assumed to be the previous one.
     """
     data = df.copy()
 
@@ -308,7 +367,18 @@ def recover_recency(
 
 
 def fit_recency_imputer(train_df: pd.DataFrame):
-    """Fit a recency imputer using training rows only."""
+    """Fit the legacy median recency imputer on a training population.
+
+    Parameters:
+        train_df: Training DataFrame with days_since_previous_purchase.
+
+    Returns:
+        SimpleImputer: Fitted one-column median imputer.
+
+    Notes:
+        Retained for historical diagnostics. The operational ImputationPreprocessor
+        additionally excludes structural donors.
+    """
     imputer = SimpleImputer(strategy="median")
 
     imputer.fit(
@@ -322,7 +392,18 @@ def apply_recency_imputer(
     df: pd.DataFrame,
     imputer
 ) -> pd.DataFrame:
-    """Apply an already fitted imputer without refitting."""
+    """Fill recency with an already fitted legacy imputer.
+
+    Parameters:
+        df: Query DataFrame containing days_since_previous_purchase.
+        imputer: Fitted compatible one-column imputer.
+
+    Returns:
+        DataFrame: Copy with transformed recency values.
+
+    Notes:
+        Does not refit; the caller owns the training-only fitting boundary.
+    """
     data = df.copy()
 
     data["days_since_previous_purchase"] = (
@@ -342,7 +423,24 @@ def fit_numeric_imputers(
     strategy: str = "median",
     knn_settings: dict | None = None,
 ) -> dict:
-    """Fit numeric imputers using training-fold data only."""
+    """Fit legacy per-column or scaled multivariate numerical imputers.
+
+    Parameters:
+        train_df: Training DataFrame containing all requested/reference columns.
+        columns: Numeric predictor columns whose missing values will be filled.
+        strategy: mean, median, or knn.
+        knn_settings: Neighbor/weight settings and reference columns; required for
+            knn.
+
+    Returns:
+        dict: Column-to-imputer mapping, or __knn__ state with scaler and column
+        schema.
+
+    Notes:
+        KNN needs comparable distance scales, so RobustScaler is fitted on training
+        too. Here target_columns names imputation destinations, never prediction
+        labels; donor policy differs from ImputationPreprocessor.
+    """
 
     if strategy in {"mean", "median"}:
         imputers = {}
@@ -362,7 +460,8 @@ def fit_numeric_imputers(
             "reference_columns", []
         )
 
-        # Include targets for imputation and reference features.
+        # These targets are predictor gaps to fill, not outcome labels;
+        # callers must keep classification/spending labels out of this API.
         feature_columns = list(
             dict.fromkeys(columns + reference_columns)
         )
@@ -417,7 +516,19 @@ def apply_numeric_imputers(
     df: pd.DataFrame,
     imputers: dict,
 ) -> pd.DataFrame:
-    """Apply previously fitted numeric imputers."""
+    """Apply legacy numerical imputation without learning query statistics.
+
+    Parameters:
+        df: Query DataFrame matching the fitted column schema.
+        imputers: State returned by fit_numeric_imputers.
+
+    Returns:
+        DataFrame: Copy with the requested numerical gaps filled.
+
+    Notes:
+        The KNN path fills only missing configured destinations and preserves observed
+        values.
+    """
 
     data = df.copy()
 
@@ -471,10 +582,18 @@ def clean_spend_365d(
     df: pd.DataFrame,
     config: dict,
 ) -> pd.DataFrame:
-    """
-    Convert configured suspicious spend_365d values to NaN.
+    """Mark configured invalid rolling-spend values before donor fitting.
 
-    Does not fit an imputer or change valid values.
+    Parameters:
+        df: Frame containing spend_365d.
+        config: Sentinel and negative-value cleaning policies.
+
+    Returns:
+        DataFrame: Copy with invalid values changed to NaN and a correction flag.
+
+    Notes:
+        Treating corrupt amounts as ordinary donors would distort learned
+        replacements; valid spending is not clipped or rescaled.
     """
     data = df.copy()
     settings = config["preprocessing"]["spend_365d"]
@@ -507,14 +626,18 @@ def clean_prior_max_purchase_value(
     df: pd.DataFrame,
     config: dict,
 ) -> pd.DataFrame:
-    """
-    Flag historical maximum purchase values that exceed
-    the historical total spend.
+    """Mark historical maxima inconsistent with nonnegative historical total spend.
 
-    Assumes historical purchases are nonnegative and
-    both columns use the same monetary definition.
+    Parameters:
+        df: Frame with historical count, maximum, and total spend.
+        config: Maximum-consistency checking and indicator settings.
 
-    Does not fit an imputer.
+    Returns:
+        DataFrame: Copy with inconsistent maxima set to NaN and optional flags.
+
+    Notes:
+        Assumes comparable monetary definitions and nonnegative history; uses a 0.01
+        allowance. No replacement statistic is fitted here.
     """
     data = df.copy()
 
@@ -555,7 +678,21 @@ def recover_categorical_missing(
     history: pd.DataFrame,
     config: dict,
 ) -> pd.DataFrame:
-    """Recover missing categories from earlier customer records."""
+    """Use earlier known customer categories, then the configured fallback.
+
+    Parameters:
+        df: Query purchases with customer/date and configured category columns.
+        history: Available training history, including reference category values.
+        config: Recovery/unknown column lists, indicator flags, and fallback label.
+
+    Returns:
+        DataFrame: Copy with recovered or fallback categories and configured
+        indicators.
+
+    Notes:
+        Backward matching excludes exact dates. Callers must not use validation/test
+        purchases as reference history.
+    """
     data = df.copy()
 
     settings = config["preprocessing"]["categorical_missing"]
@@ -635,7 +772,19 @@ def recover_categorical_missing(
     return data
 
 def clean_historical_gaps(df: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """Replace negative historical gaps with missing values."""
+    """Convert negative historical intervals to missing before imputation.
+
+    Parameters:
+        df: Frame with prior mean and standard-deviation gap columns.
+        config: Negative-gap strategy and correction-indicator switch.
+
+    Returns:
+        DataFrame: Copy with invalid gaps set to NaN and optional flags.
+
+    Notes:
+        Rejects unsupported cleaning strategies rather than silently changing the
+        domain policy.
+    """
 
     data = df.copy()
     settings = config["preprocessing"]["historical_gaps"]

@@ -1,4 +1,8 @@
-"""Engineer predictors and retain training-fitted numeric preparation state.
+"""Stage 05 - Engineering and fitted numeric preparation.
+
+Runs after stage 04 inside each training portion, including RFECV inner fits.
+
+Engineer predictors and retain training-fitted numeric preparation state.
 
 Feature formulas (developed by Joana) are deterministic. NumericFeaturePreprocessor
 fits imputation and replacement medians only on the supplied training portion;
@@ -15,7 +19,19 @@ from src.imputation import ImputationPreprocessor
 
 
 def configured_engineered_features(config):
-    """Resolve boolean feature switches, retaining legacy list configurations."""
+    """Resolve enabled engineered names while preserving configured order.
+
+    Parameters:
+        config: Configuration containing the feature-engineering master switch and
+            features.
+
+    Returns:
+        list[str]: Enabled names, or an empty list when disabled.
+
+    Notes:
+        Boolean mappings must contain actual booleans. Legacy lists remain supported;
+        formula-name validation occurs during generation.
+    """
     settings = config["preprocessing"].get("feature_engineering", {})
     if not settings.get("enabled", False):
         return []
@@ -28,7 +44,19 @@ def configured_engineered_features(config):
 
 
 def _days_until_event(dates, event):
-    """Calendar days to the next occurrence, including today (distance zero)."""
+    """Calculate nonnegative calendar distance to the next annual event.
+
+    Parameters:
+        dates: Purchase-date values convertible to a pandas datetime Series.
+        event: Internal event key: easter, christmas, or black_friday.
+
+    Returns:
+        Series: Days to the next occurrence, retaining missing dates.
+
+    Notes:
+        Normalizes time-of-day, includes the event day as zero, and advances to next
+        year after the event. Uses known calendar facts, not future observed behavior.
+    """
     dates = pd.to_datetime(dates, errors="raise").dt.normalize()
 
     def occurrence(year):
@@ -52,7 +80,21 @@ def _days_until_event(dates, event):
 
 
 def add_engineered_features(df, config):
-    """Create only the features enabled in config.yaml."""
+    """Derive only the configured features from prepared predictors.
+
+    Parameters:
+        df: Imputed transaction frame with inputs required by the enabled formulas.
+        config: Feature-engineering switch and selected names.
+
+    Returns:
+        DataFrame: Copy with requested formulas; infinite engineered values become
+        NaN.
+
+    Notes:
+        Zero/invalid denominators remain missing rather than inventing ratios.
+        Training-fitted replacement belongs to NumericFeaturePreprocessor, not this
+        row-wise calculation.
+    """
 
     settings = config["preprocessing"].get("feature_engineering", {})
 
@@ -157,18 +199,56 @@ def add_engineered_features(df, config):
 
 
 def apply_configured_feature_engineering(df, config):
-    """Compatibility wrapper for the existing fold preprocessing."""
+    """Expose the preserved engineering API used by fold preparation.
+
+    Parameters:
+        df: Prepared predictor DataFrame.
+        config: Feature-engineering configuration.
+
+    Returns:
+        DataFrame: Result of add_engineered_features.
+
+    Notes:
+        Retains the existing callable without introducing a second implementation.
+    """
     return add_engineered_features(df, config)
 
 
 class NumericFeaturePreprocessor:
-    """Retain training-only imputation and engineered-feature replacement state."""
+    """Keep engineering formulas and their training-only replacement state together.
+
+    Parameters:
+        config: Configuration copied for fitted imputation and engineering.
+        task: Optional task identifier passed through to the imputation interface.
+
+    Attributes:
+        preprocessor: Fitted ImputationPreprocessor. features_: Configured engineered
+        names. medians_: Training replacement values, with zero for empty engineered
+        columns.
+
+    Notes:
+        Both tasks fit this stage on the supplied training predictors before
+        supervised eligibility filtering.
+    """
 
     def __init__(self, config, task=None):
         self.config = deepcopy(config)
         self.task = task
 
     def _engineer(self, prepared):
+        """Evaluate formulas without fitting their missing-value replacements.
+
+        Parameters:
+            prepared: Frame returned by the fitted imputer.
+
+        Returns:
+            DataFrame: Engineered predictors with nonfinite enabled features changed to
+            NaN.
+
+        Notes:
+            Requires features_ initialized by fit; the separate fit/transform lifecycle
+            prevents query-fitted medians.
+        """
         result = apply_configured_feature_engineering(prepared, self.config)
         if self.features_:
             result[self.features_] = result[self.features_].replace(
@@ -177,6 +257,18 @@ class NumericFeaturePreprocessor:
         return result
 
     def fit(self, train):
+        """Fit imputation and engineered-feature medians on training rows.
+
+        Parameters:
+            train: Raw training frame containing the configured predictor schema.
+
+        Returns:
+            NumericFeaturePreprocessor: This fitted instance.
+
+        Notes:
+            Fits replacement medians after imputation and formula evaluation; does not
+            filter to regression returners at this stage.
+        """
         self.preprocessor = ImputationPreprocessor(self.config, self.task).fit(train)
         self.features_ = configured_engineered_features(self.config)
         prepared = self._engineer(self.preprocessor.transform(train))
@@ -184,6 +276,20 @@ class NumericFeaturePreprocessor:
         return self
 
     def transform(self, frame):
+        """Prepare queries using saved imputation and engineering replacements.
+
+        Parameters:
+            frame: Raw rows matching the training predictor schema; labels are
+                unnecessary.
+
+        Returns:
+            DataFrame: Prepared rows with original indices and fitted engineered
+            replacements.
+
+        Notes:
+            Never recomputes medians from query rows; transform requires a fitted
+            instance.
+        """
         prepared = self._engineer(self.preprocessor.transform(frame))
         if self.features_:
             prepared[self.features_] = prepared[self.features_].fillna(self.medians_)
@@ -191,7 +297,22 @@ class NumericFeaturePreprocessor:
 
 
 def prepare_numeric_fold(train_fold, val_fold, config, task=None):
-    """Fit on training rows only and reuse the complete state for validation."""
+    """Prepare one train/validation pair with shared training-fitted state.
+
+    Parameters:
+        train_fold: Raw training rows.
+        val_fold: Raw validation/query rows.
+        config: Imputation and engineering configuration.
+        task: Optional task passed to NumericFeaturePreprocessor.
+
+    Returns:
+        tuple: Prepared train, prepared validation, and fitted-state dictionary.
+
+    Notes:
+        State contains __preprocessor__ and __numeric_features__, plus
+        __feature_engineering_medians__ when enabled. Despite its legacy name this
+        also prepares categories; it does not encode or scale them.
+    """
     fitted = NumericFeaturePreprocessor(config, task).fit(train_fold)
     state = {"__preprocessor__": fitted.preprocessor,
              "__numeric_features__": fitted}

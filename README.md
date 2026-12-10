@@ -28,6 +28,12 @@ numeric preparation live together in `src/fold_preprocessing.py`; inner and oute
 temporal validation in `src/validation.py`; tuning and its matrix cache in
 `src/tune_models.py`. Existing CLI module locations are unchanged.
 
+Source headers use conceptual stage IDs **00-12**, shared orchestrator **O1**, and
+experimental IDs such as **E08.1**. These are navigation labels, not import order
+or instructions to run files sequentially. The [numbered map and actual execution
+paths](docs/README.md#numbered-navigation-responsibilities-not-execution-order)
+show repeated calls and the separate comparison, tuning, refit, and prediction paths.
+
 Run development verification with the explicit pytest and module commands in
 [tests/README.md](tests/README.md). The pytest command executes the new integration
 and cache tests. The legacy `python -m tests` command includes holdout checks and

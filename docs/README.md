@@ -7,23 +7,30 @@ recommendation or delivery product is asserted here. Local classification batch
 prediction exists; a production application and complete explainability component
 are not implemented in the inspected source tree.
 
-## Shared infrastructure and workflow ownership
+## Numbered navigation: responsibilities, not execution order
 
-| Module in `src/` | Responsibility / first symbol to inspect |
-| --- | --- |
-| `data_loader.py` | Root-relative YAML/data loading; `load_development_data` excludes holdout years before preparation. |
-| `preprocessing.py` | Domain corrections, historical recovery, dates, predictor exclusion; `prepare_rows` learns no statistics. |
-| `imputation.py` | `ImputationPreprocessor`, serializable `TaskPipeline`, and preserved imputation comparison. |
-| `fold_preprocessing.py` | All configured engineering formulas plus `NumericFeaturePreprocessor` and `prepare_numeric_fold`; learned replacement medians stay beside formulas. |
-| `feature_transformer.py` | One-hot/rare/frequency encoding, scaling, and feature-schema checks. |
-| `feature_selection.py` | Four classification selectors, RFECV inner preparation, and rejection-based consensus. |
-| `outliers.py` | Optional learned anomaly feature and preserved comparison; currently disabled. |
-| `pipeline_preprocessing.py` | `FittedTaskFeatures`: shared fitted lifecycle and task-specific row policies. |
-| `validation.py` | `temporal_split`, `temporal_cv`, and tuning's `make_inner_folds`; distinct boundary policies. |
-| `models.py` | Both task registries, estimator construction, oblique ensemble, and regression target wrappers. |
-| `evaluate_models.py` | Development temporal evaluation for classification and conditional regression; metrics and artifact writing. |
-| `tune_models.py` | Classification search, regularization/finalist profiles, threshold selection, `TuningCache`, and source fingerprints. |
-| `classification_delivery.py` | Legacy/finalist refit and persisted-model prediction/submission CLI. |
+**Stage IDs are conceptual responsibilities, not import order, CLI steps, or
+instructions to execute every file once.** The active controller determines which
+functions run, in what order, and how often. Numbers in this map match source module
+headers; they do not rename modules or change imports. `00` is an overview, `O1`
+is an orchestrator, and `E` identifies an experiment rather than a production step.
+
+| ID | Module in `src/` | Responsibility and entry points | Reuse / execution caveat |
+| --- | --- | --- | --- |
+| **00** | `__init__.py` | Package/navigation overview; root `config.yaml` remains the configuration source. | Not a pipeline command. |
+| **01** | `data_loader.py` | `load_config`, `load_development_data`, `load_data`. | Full loader opens test/customer files; ordinary development uses the restricted loader. Delivery also reads CSVs directly. |
+| **02** | `preprocessing.py` | `prepare_rows`, domain cleaning/recovery, dates, predictor exclusion. | Initial dates are prepared before splitting; domain helpers recur in 04 and predictor framing in 06. |
+| **03** | `validation.py` | `temporal_split`, `temporal_cv`, `make_inner_folds`. | Repeated for outer/tuning-inner fits; inclusive outer versus half-open tuning-inner windows. RFECV has a distinct splitter in 08. |
+| **04** | `imputation.py` | `ImputationPreprocessor`, donor masks, preserved comparison. | Also owns `TaskPipeline`, which orchestrates 04-09 and is used by 12; this file is not limited to one execution position. |
+| **05** | `fold_preprocessing.py` | Engineering formulas, `NumericFeaturePreprocessor`, `prepare_numeric_fold`. | Imputation plus engineering/replacement state is refitted per training portion, including RFECV inner fits. |
+| **06** | `feature_transformer.py` | One-hot/rare/frequency encoding, scaling, and schema checks. | Fits training-only maps/statistics; transform reuses them. |
+| **07** | `outliers.py` | Optional `AnomalyScore`, builders, and preserved comparison. | Currently disabled; enabled scoring follows 06 and precedes 08. No rows are removed. |
+| **08** | `feature_selection.py` | Four classification selectors and rejection-based consensus. | RFECV internally splits again and rebuilds 04-07. Inference applies saved names, not fresh selectors. |
+| **O1: 04-08** | `pipeline_preprocessing.py` | `FittedTaskFeatures` owns the shared fitted lifecycle and task masks. | An orchestrator, not a thirteenth sequential step. Regression skips classification selection. |
+| **09** | `models.py` | Both registries, estimator construction, oblique ensemble, and regression target wrappers. | The factory can run before loading; fitting/prediction is invoked later by workflow callers. |
+| **10** | `evaluate_models.py` | Comparison controllers, metrics, and report writing. | Invokes earlier stages for each fold; also performs scoring after fitting. |
+| **11** | `tune_models.py` | Nested classification search, profile/threshold policies, `TuningCache`, and fingerprints. | Repeats 03-10; expensive fold matrices can be cached across candidate parameters. |
+| **12** | `classification_delivery.py` | Profile selection, final refit, persistence, and submission generation. | Separate train/predict branches; a refit does not automatically rerun CV. Local batch delivery is not a production service. |
 
 The structural consolidation removed three source files without removing their
 definitions: `feature_engineering.py` moved into `fold_preprocessing.py`,
@@ -35,18 +42,22 @@ The project now has **24 source Python files and 50 Python files overall**
 
 ## Experiments and diagnostics (existing CLI locations retained)
 
-| Module | Investigation |
-| --- | --- |
-| `run_feature_selection.py` | Selector decisions and stability across folds. |
-| `evaluate_feature_selection.py` | Consensus thresholds and model comparisons. |
-| `diagnose_rfecv.py` | Historical sklearn RFECV diagnostic; not the current independently preprocessed inner-fold selector. |
-| `analyze_feature_importance.py` | Historical permutation/native importance and stability. |
-| `diagnose_temporal_folds.py` | Fold composition, drift, and embargo checks. |
-| `diagnose_classification_threshold.py` | Threshold sweeps and calibration diagnostics. |
-| `analyze_monthly_drift.py` | Monthly analysis of saved validation predictions. |
-| `compare_temporal_windows.py` | Expanding versus sliding windows. |
-| `compare_rolling_calendar.py` | Original/average/calendar/combined feature comparisons; resume support. |
-| `audit_models.py` | Saved-score and feature-count inspection; expects its historical result path. |
+Experimental IDs group investigations by their primary responsibility, not their
+chronological execution. They may invoke several other stages. Embedded imputation
+and anomaly comparisons remain documented under 04 and 07 respectively.
+
+| ID | Module | Investigation |
+| --- | --- | --- |
+| **E03.1** | `diagnose_temporal_folds.py` | Fold composition, drift, and embargo checks. |
+| **E03.2** | `compare_temporal_windows.py` | Expanding versus sliding windows. |
+| **E05.1** | `compare_rolling_calendar.py` | Original/average/calendar/combined candidates; resume support. |
+| **E08.1** | `run_feature_selection.py` | Selector decisions and stability across folds. |
+| **E08.2** | `evaluate_feature_selection.py` | Consensus thresholds and model comparisons. |
+| **E08.3** | `diagnose_rfecv.py` | Historical outer-prepared sklearn RFECV diagnostic; not current inner-refitted selection. |
+| **E10.1** | `analyze_feature_importance.py` | Historical permutation/native importance and stability. |
+| **E10.2** | `diagnose_classification_threshold.py` | Threshold sweeps and calibration diagnostics. |
+| **E10.3** | `analyze_monthly_drift.py` | Monthly analysis of saved validation predictions. |
+| **E10.4** | `audit_models.py` | Saved-score and feature-count inspection; expects its historical result path. |
 
 These are preserved academic experiments, not interchangeable implementations of
 the final pipeline. Some use the full-data loader or taskless encoding. Read their
@@ -54,19 +65,59 @@ specific assumptions before rerunning; moving to the shared lifecycle could chan
 their historical methodology. `imputation.py` and `outliers.py` also contain explicit
 experiment runners beside their reusable classes.
 
-## Data flow and repository conventions
+## Actual execution paths
 
 Run module commands from the repository root. Loading paths are resolved relative
 to that root; some experiment output/cache paths still depend on the working directory.
 
-1. Read `config.yaml`; load development transactions without competition test data.
-2. `prepare_rows` converts dates and optionally drops undated training rows.
-3. Split chronologically; require training purchase date + 90 days < validation start.
-4. Fit `FittedTaskFeatures` on each training portion: imputation, engineering,
-   encoding/scaling, optional anomaly scoring, and classification selection.
-5. Transform validation without learning from it; fit/evaluate the estimator.
-6. Classification delivery separately refits an eligible population, saves a complete
-   pipeline, and predicts using the stored preprocessing and threshold.
+### Comparison: controller 10
+
+`run_evaluation` loads/accepts configuration and builds the **09** estimators before
+loading development transactions (**01**). It prepares dates (**02**), generates
+outer folds (**03**), and for each fold invokes **O1**:
+
+```text
+04 imputation -> 05 engineering -> task eligibility -> 06 encoding/scaling
+  -> 07 optional training score -> 08 classification selection
+  -> 09 estimator fit/predict -> 10 metrics and reporting
+```
+
+This is the fit-time path. Imputation and engineered medians use the supplied
+training portion; regression encoding/model fitting use known-spend returners.
+Regression skips 08's classification selectors. Validation transforms with fitted
+state and uses the eligible evaluation population; it does not fit preprocessing.
+
+### Nested search: controller 11
+
+After configuration/model validation and data preparation, tuning creates outer
+and inner folds (**03**). Each inner training set fits **04-08**, a candidate model
+fits in **09**, and **10** scores the inner predictions. Search chooses parameters
+and, in ordinary enabled tuning, thresholds. Outer training then fits the complete
+chosen procedure, followed by outer scoring. Cached matrices replace repeated
+preparation for identical split/settings, not the training/validation boundary.
+
+RFECV inside **08** has its own cutoff-based splits and repeats **04-07** plus
+RFE fitting/scoring. It does not recursively invoke consensus selection. Its splits
+are different from tuning's fixed-day windows in `make_inner_folds`.
+
+### Final refit: controller 12, train branch
+
+The CLI reads configuration (**01**), applies the selected profile, reads the full
+training CSV directly, and calls `prepare_rows` (**02**). It filters to labels
+available strictly before the prediction start. `TaskPipeline` then fits **04-09**
+and saves the complete state. This is eligibility filtering and refitting, not a
+new temporal-CV evaluation. Former holdout rows may be eligible after selection.
+
+### Batch prediction: controller 12, predict branch
+
+The CLI loads the persisted pipeline, reads test/sample CSVs directly, validates
+and orders IDs, applies frozen **04-08** state, and calls the **09** fitted estimator.
+It then thresholds the returned probabilities using the saved configuration and
+writes the ordered CSV. **08** here means applying stored selected names, not
+running selectors. Neither labels nor any fitting are required.
+
+Stage IDs describe responsibilities even when a controller reads data directly or
+a lower-stage helper is called again. Python import order is a separate mechanism.
 
 `Project_data/` holds configured raw CSVs; `notebooks/` preserves exploration;
 `results/` preserves artifacts; `tests/` mixes automated contracts and legacy manual

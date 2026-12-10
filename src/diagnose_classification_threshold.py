@@ -1,5 +1,8 @@
 
-"""Diagnose classification probabilities and thresholds by temporal fold."""
+"""Experiment E10.2 - Threshold and calibration diagnostics.
+
+Diagnose classification probabilities and thresholds by temporal fold.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -33,7 +36,21 @@ from src.models import build_models
 
 
 def classification_metrics(y, probabilities, threshold):
-    """Evaluate probability and classification quality."""
+    """Calculate confusion counts and threshold-dependent diagnostic scores.
+
+    Parameters:
+        y: Binary observed labels.
+        probabilities: Aligned class-1 probabilities.
+        threshold: Inclusive positive cutoff.
+
+    Returns:
+        dict: Threshold, F1/precision/recall, positive prediction rate, and
+        TN/FP/FN/TP.
+
+    Notes:
+        Unlike other similarly named helpers, this function does not return ranking or
+        fitted calibration metrics.
+    """
     predictions = (probabilities >= threshold).astype(int)
 
     tn, fp, fn, tp = confusion_matrix(
@@ -56,7 +73,21 @@ def classification_metrics(y, probabilities, threshold):
 
 
 def probability_calibration(y, probabilities, n_bins):
-    """Observed positive rate versus predicted probability."""
+    """Tabulate observed rates within fixed probability bins.
+
+    Parameters:
+        y: Binary label array aligned with probabilities.
+        probabilities: Valid probabilities in [0, 1].
+        n_bins: Number of equally spaced probability bins.
+
+    Returns:
+        DataFrame: Nonempty bins with boundaries, counts, predicted mean, and observed
+        rate.
+
+    Notes:
+        The final bin includes probability 1. This describes calibration; it does not
+        fit a probability-calibration model.
+    """
     edges = np.linspace(0, 1, n_bins + 1)
 
     # Rightmost edge includes probability 1.0.
@@ -88,6 +119,17 @@ def probability_calibration(y, probabilities, n_bins):
 
 
 def main():
+    """Fit historical fold models and inspect thresholds/calibration.
+
+    Returns:
+        None; writes fold metrics, sensitivity, calibration, and validation-prediction
+        CSVs.
+
+    Notes:
+        Uses configured diagnostic thresholds and manual feature preparation; excludes
+        holdout years from the requested folds. Diagnostic threshold sweeps are not
+        the nested tuning selection procedure.
+    """
     config = load_config()
 
     if config["modeling"]["task"] != "classification":

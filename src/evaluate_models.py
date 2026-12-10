@@ -1,4 +1,9 @@
-"""Compare configured estimators on development-only temporal outer folds.
+"""Stage 10 - Model comparison, metrics, and reporting.
+
+An execution controller: invokes earlier responsibilities rather than running only after
+them.
+
+Compare configured estimators on development-only temporal outer folds.
 
 Both tasks use FittedTaskFeatures. Classification reports probability and threshold
 metrics; regression evaluates known-spend returners in euros, including configured
@@ -45,13 +50,34 @@ PROBABILITY_METRICS = {"pr_auc", "roc_auc"}
 
 
 def _rmse(y_true, predictions):
+    """Calculate monetary root mean squared error.
+
+    Parameters:
+        y_true: Observed spending in euros.
+        predictions: Aligned estimates in euros.
+
+    Returns:
+        float: Square root of mean squared error.
+
+    Notes:
+        Nonnegative prediction clipping belongs to evaluate_regression_predictions.
+    """
     return float(np.sqrt(mean_squared_error(y_true, predictions)))
 
 
 def _pearson(y_true, predictions):
-    """Pearson correlation between predictions and actual values.
+    """Measure linear association while handling constant reference predictions.
 
-    Undefined (NaN) when the predictions are constant, as in the dummy models.
+    Parameters:
+        y_true: Observed numeric target values.
+        predictions: Aligned numeric predictions.
+
+    Returns:
+        float: Pearson correlation, or NaN for constant predictions.
+
+    Notes:
+        A constant dummy has no defined prediction correlation; this is not treated as
+        zero skill on other metrics.
     """
     if np.std(predictions) == 0:
         return float("nan")
@@ -76,7 +102,22 @@ def evaluate_predictions(
     metric_names,
     threshold,
 ):
-    """Calculate the configured classification metrics"""
+    """Calculate configured classification metrics at an explicit threshold.
+
+    Parameters:
+        y_true: Aligned binary observed labels.
+        probabilities: One class-1 probability per row.
+        metric_names: Supported metric keys to return.
+        threshold: Inclusive positive-decision cutoff.
+
+    Returns:
+        dict[str, number]: Scores keyed by requested metric names.
+
+    Notes:
+        pr_auc calls average_precision_score, not trapezoidal integration. Ranking
+        metrics use probabilities; F1/precision/recall use >= threshold and
+        zero_division=0.
+    """
 
     predictions = (probabilities >= threshold).astype(int)
     results = {}
@@ -100,7 +141,22 @@ def evaluate_predictions(
 
 
 def evaluate_regression_predictions(y_true, predictions, metric_names):
-    """Calculate the configured regression metrics, in euros"""
+    """Score monetary estimates after enforcing nonnegative spending.
+
+    Parameters:
+        y_true: Known observed spending in euros.
+        predictions: Aligned euro estimates, including inverse-transformed log
+            predictions.
+        metric_names: Supported regression metric keys.
+
+    Returns:
+        dict[str, number]: Configured monetary/correlation scores.
+
+    Notes:
+        Clips negative predictions to zero before every metric. Pearson may be NaN for
+        constant estimates; this helper does not define the eligible returner
+        population.
+    """
 
     predictions = np.maximum(predictions, 0)  # spend is never negative
     results = {}
@@ -115,7 +171,21 @@ def evaluate_regression_predictions(y_true, predictions, metric_names):
 
 
 def save_results(results_df, summary, config, task="classification"):
-    """Save each evaluation in a timestamped experiment folder"""
+    """Persist fold scores and a configuration-backed summary for one evaluation.
+
+    Parameters:
+        results_df: Detailed fold/model score table.
+        summary: Aggregated task-specific score table.
+        config: Paths, output flags, model, preparation, and validation settings.
+        task: classification or regression, controlling names and reported settings.
+
+    Returns:
+        None; creates a unique timestamped directory and enabled CSV/TXT artifacts.
+
+    Notes:
+        Uses the configured output path relative to the working directory when
+        relative. Saves evidence, not deployable fitted models.
+    """
 
     output_settings = config["modeling"]["output"]
     base_dir = Path(config["paths"]["results"])
@@ -247,7 +317,18 @@ def save_results(results_df, summary, config, task="classification"):
 
 
 def log_feature_pipeline(fitted):
-    """Report fitted stages without fitting or changing model features."""
+    """Print fitted feature-stage decisions without modifying them.
+
+    Parameters:
+        fitted: FittedTaskFeatures after fit_transform.
+
+    Returns:
+        None; prints engineering, anomaly, and before/after selection counts.
+
+    Notes:
+        Reports the actual fitted state rather than rerunning selectors or assuming
+        every offered feature survived.
+    """
     engineering = fitted.config["preprocessing"].get("feature_engineering", {})
     if engineering.get("enabled", False):
         features = configured_engineered_features(fitted.config)
@@ -268,18 +349,22 @@ def log_feature_pipeline(fitted):
 
 
 def run_evaluation(task=None, config=None):
-    """Entry point: evaluate the configured models using temporal CV
+    """Compare configured models across development-only temporal outer folds.
 
-    The task comes from modeling.task in config.yaml, unless overridden by
-    the `task` argument (or --task on the command line). A loaded `config`
-    can be passed in instead of reading config.yaml (src/outliers.py uses it
-    to compare anomaly methods)
+    Parameters:
+        task: Optional task override; otherwise modeling.task is used.
+        config: Optional configuration mapping; omitted loads config.yaml.
 
-    - "regression": hands over to run_regression_evaluation
-    - "classification": runs the classification evaluation below, which
-      predicts whether a customer buys again within 90 days. It uses every
-      row, predicts probabilities and reports threshold-based and
-      probability-based metrics (F1, PR-AUC, ROC-AUC, ...)
+    Returns:
+        tuple[DataFrame, DataFrame]: Detailed fold scores and aggregated model
+        summary.
+
+    Notes:
+        A task override mutates the supplied config task. Builds estimators before
+        data loading, then fits features inside each fold. Classification supervised
+        fitting uses valid labels; numeric state may use all training predictors.
+        Delegates regression to its separate eligibility/evaluation path and writes
+        reports.
     """
 
     if config is None:
@@ -453,18 +538,20 @@ def run_evaluation(task=None, config=None):
 
 
 def run_regression_evaluation(config):
-    """Evaluate regression models using temporal CV (called by run_evaluation)
+    """Evaluate conditional spending with the shared feature-population policy.
 
-    Predicts how much a customer spends (EUR) in the 90 days after the
-    current purchase. Differences from the classification evaluation:
+    Parameters:
+        config: Regression task configuration including metrics, model registry, and
+            target forms.
 
-    - Only customers who returned and have a known spend are used, both
-      for training and for validation
-    - Models predict spend in euros ("euros") or log1p(spend) converted
-      back to euros ("log"), as set in regression_evaluation.target_transforms
-    - Metrics (MSE, RMSE, MAE, R2, Pearson correlation) are always
-      computed in euros; there is no probability or threshold
-    - The summary is sorted so that the best model comes first
+    Returns:
+        tuple[DataFrame, DataFrame]: Fold/model/target-form scores and sorted summary.
+
+    Notes:
+        Numeric state uses the whole training portion; encoding, detector, and
+        estimator fitting use known-spend returners. Validation is conditional too.
+        Compares euros/log forms in euros, skips log dummy variants, and writes
+        reports; no final regression recommendation is implied.
     """
 
     evaluation = config["modeling"]["regression_evaluation"]

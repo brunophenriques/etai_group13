@@ -1,4 +1,6 @@
-"""Compare only the requested purchase averages and calendar distances.
+"""Experiment E05.1 - Average/calendar feature comparison.
+
+Compare only the requested purchase averages and calendar distances.
 
 Run with: python -m src.compare_rolling_calendar
 Uses the configured classification models and unchanged temporal preprocessing.
@@ -27,6 +29,24 @@ DIAGNOSTIC_COLUMNS = {"train_f1", "f1_gap", "selected_engineered_features"}
 
 
 def evaluate_variant(config, root, variant, additions):
+    """Evaluate or safely resume one engineered-feature variant.
+
+    Parameters:
+        config: Base configuration, copied before changes.
+        root: Experiment root Path containing snapshots and variant outputs.
+        variant: Variant label used for output paths.
+        additions: Average/calendar candidate names offered alongside original
+            features.
+
+    Returns:
+        DataFrame: Fold/model scores with a variant column.
+
+    Notes:
+        Intentionally overrides offered feature switches for this experiment. Resume
+        requires an identical saved configuration and a single result table; writes
+        snapshot/log/output artifacts otherwise. Nested joblib work uses threads under
+        the process-level comparison.
+    """
     cfg = deepcopy(config)
     baseline = [name for name in configured_engineered_features(cfg)
                 if name not in AVERAGES + CALENDAR]
@@ -60,6 +80,17 @@ def evaluate_variant(config, root, variant, additions):
 
 
 def main():
+    """Compare original, average, calendar, and combined feature offers.
+
+    Returns:
+        None; writes combined folds, score comparisons, and retained-new-feature
+        tables.
+
+    Notes:
+        Parses --resume/--workers, requires the engineering master switch, and uses
+        process workers. This is an explicit experiment, not an ordinary evaluation
+        that ignores configured switches.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resume", type=Path, help="Resume an interrupted comparison with identical settings")
     parser.add_argument("--workers", type=int, default=3)

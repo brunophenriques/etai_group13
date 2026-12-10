@@ -1,4 +1,7 @@
-"""Fit encoders and scalers on training folds; apply without refitting."""
+"""Stage 06 - Encoding, scaling, and feature schemas.
+
+Fit encoders and scalers on training folds; apply without refitting.
+"""
 
 import numpy as np
 import pandas as pd
@@ -20,19 +23,55 @@ IMPUTATION_INDICATOR_SUFFIXES = (
 
 
 def categorical_columns(encoding):
-    """Include legacy configs that declared grouped features separately."""
+    """Resolve configured and legacy categorical column names in stable order.
+
+    Parameters:
+        encoding: Encoding configuration, including optional legacy rare-category
+            columns.
+
+    Returns:
+        list[str]: Deduplicated categorical predictor names.
+
+    Notes:
+        Legacy schema support keeps earlier experiment configurations readable.
+    """
     legacy_columns = encoding["rare_categories"].get("columns", [])
     return list(dict.fromkeys(encoding["categorical_columns"] + legacy_columns))
 
 
 class _GroupedCategories(TransformerMixin, BaseEstimator):
-    """Share train-fitted category grouping between encoders."""
+    """Learn category grouping shared by rare and frequency encoders.
+
+    Parameters:
+        min_frequency_by_column: Mapping of column names to count/fraction thresholds.
+        missing_label: Label protected from rare-category pooling.
+
+    Attributes:
+        kept_categories_: Retained training levels. other_labels_: Collision-safe
+        grouped labels.
+
+    Notes:
+        This internal base learns from training counts only; a frequent real Other
+        level is not overwritten.
+    """
 
     def __init__(self, min_frequency_by_column, missing_label):
         self.min_frequency_by_column = min_frequency_by_column
         self.missing_label = missing_label
 
     def _fit_groups(self, X):
+        """Learn retained levels and safe pooled labels from training counts.
+
+        Parameters:
+            X: Categorical training DataFrame.
+
+        Returns:
+            None; sets kept_categories_ and other_labels_.
+
+        Notes:
+            Missing-label levels are retained independently of frequency, so missingness
+            is not conflated with rare observations.
+        """
         self.kept_categories_ = {}
         self.other_labels_ = {}
         for column, minimum in self.min_frequency_by_column.items():
@@ -48,7 +87,18 @@ class _GroupedCategories(TransformerMixin, BaseEstimator):
                 self.other_labels_[column] = other
 
     def group_categories(self, X):
-        """Apply the fitted grouping before any numerical encoding."""
+        """Apply learned category groups without counting query levels.
+
+        Parameters:
+            X: DataFrame containing the fitted categorical columns.
+
+        Returns:
+            DataFrame: Copy with pooled categories replaced by their saved labels.
+
+        Notes:
+            Requires fitted groups; unseen levels use a pooled label only where that group
+            was learned.
+        """
         check_is_fitted(self, ("kept_categories_", "other_labels_"))
         grouped = X.copy()
         for column, other in self.other_labels_.items():
@@ -59,27 +109,96 @@ class _GroupedCategories(TransformerMixin, BaseEstimator):
 
 
 class RareCategoryEncoder(_GroupedCategories):
-    """Group rare levels using fitted training counts, then one-hot encode."""
+    """Pool rare training levels before dense one-hot encoding.
+
+    Parameters:
+        min_frequency_by_column: Inherited column-to-frequency-threshold mapping.
+        missing_label: Inherited protected missing-category label.
+
+    Attributes:
+        encoder_: Fitted OneHotEncoder, plus learned grouping attributes.
+
+    Notes:
+        Grouping uses training counts; remaining unknown levels are ignored during
+        one-hot transformation.
+    """
 
     def fit(self, X, y=None):
+        """Fit category pooling and one-hot levels on training inputs.
+
+        Parameters:
+            X: Categorical training DataFrame.
+            y: Ignored sklearn-compatible argument.
+
+        Returns:
+            RareCategoryEncoder: This fitted instance.
+
+        Notes:
+            No labels influence grouping or encoding.
+        """
         self._fit_groups(X)
         self.encoder_ = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
         self.encoder_.fit(self.group_categories(X))
         return self
 
     def transform(self, X):
+        """Encode queries using frozen groups and one-hot levels.
+
+        Parameters:
+            X: Query DataFrame with the fitted categorical columns.
+
+        Returns:
+            ndarray: Dense encoded values with one row per query.
+
+        Notes:
+            Does not learn categories from validation or inference rows.
+        """
         check_is_fitted(self, "encoder_")
         return self.encoder_.transform(self.group_categories(X))
 
     def get_feature_names_out(self, input_features=None):
+        """Expose encoded names for selection and estimator-schema checks.
+
+        Parameters:
+            input_features: Optional input names passed to the fitted one-hot encoder.
+
+        Returns:
+            ndarray: Output feature names in transformed order.
+        """
         check_is_fitted(self, "encoder_")
         return self.encoder_.get_feature_names_out(input_features)
 
 
 class FrequencyEncoder(_GroupedCategories):
-    """Encode each grouped category by its relative training frequency."""
+    """Represent each grouped category by its relative training frequency.
+
+    Parameters:
+        min_frequency_by_column: Inherited grouping-threshold mapping.
+        missing_label: Inherited protected missing-category label.
+
+    Attributes:
+        frequencies_: Per-column training frequency maps. feature_names_in_: Ordered
+        names.
+
+    Notes:
+        This is unsupervised frequency encoding, not target encoding; unmatched levels
+        map to zero.
+    """
 
     def fit(self, X, y=None):
+        """Fit grouping and relative frequency maps on training categories.
+
+        Parameters:
+            X: Categorical training DataFrame.
+            y: Ignored sklearn-compatible argument.
+
+        Returns:
+            FrequencyEncoder: This fitted instance.
+
+        Notes:
+            Training-only counts avoid adapting the representation to query batch
+            composition.
+        """
         self._fit_groups(X)
         grouped = self.group_categories(X)
         self.feature_names_in_ = grouped.columns.to_numpy(dtype=object)
@@ -90,6 +209,17 @@ class FrequencyEncoder(_GroupedCategories):
         return self
 
     def transform(self, X):
+        """Apply frozen category frequencies to query rows.
+
+        Parameters:
+            X: Query DataFrame containing fitted category columns.
+
+        Returns:
+            ndarray: One numeric column per input feature in fitted order.
+
+        Notes:
+            Unknown unmatched levels receive zero; no query frequencies are learned.
+        """
         check_is_fitted(self, "frequencies_")
         grouped = self.group_categories(X)
         return np.column_stack([
@@ -98,12 +228,35 @@ class FrequencyEncoder(_GroupedCategories):
         ])
 
     def get_feature_names_out(self, input_features=None):
+        """Return the fitted frequency-column names.
+
+        Parameters:
+            input_features: Accepted for sklearn compatibility; fitted names remain
+                authoritative.
+
+        Returns:
+            ndarray: Copy of fitted feature names in output order.
+        """
         check_is_fitted(self, "frequencies_")
         return self.feature_names_in_.copy()
 
 
 def prepare_feature_frame(df, config):
-    """Select and prepare features for model encoding."""
+    """Create the predictor schema before learned encoding/scaling.
+
+    Parameters:
+        df: Domain-prepared frame, optionally including labels.
+        config: Date, identifier, indicator, and categorical-column settings.
+
+    Returns:
+        DataFrame: Deterministic predictors with configured categories cast to
+        strings.
+
+    Notes:
+        Drops both targets, IDs, raw date, and configured exclusions; explicit
+        forbidden-column checks guard the model boundary. This does not certify
+        upstream feature provenance.
+    """
 
     X = prepare_model_features(df, config).copy()
 
@@ -141,7 +294,22 @@ def prepare_feature_frame(df, config):
 
 
 def fit_feature_transformer(train_df, config, *, task=None):
-    """Fit preprocessing on training data, with one-hot as the taskless baseline."""
+    """Fit a named encoding/scaling transformer on one training population.
+
+    Parameters:
+        train_df: Domain-prepared eligible training rows.
+        config: Encoding, rare-group, indicator, and scaler settings.
+        task: Optional task selecting frequency columns; None preserves taskless one-
+            hot behavior.
+
+    Returns:
+        tuple: Fitted ColumnTransformer and ordered pre-encoding input-column list.
+
+    Notes:
+        Requires complete numeric/categorical inputs. Both learned category counts and
+        scaling statistics stay inside the caller training boundary; returns no
+        transformed matrix.
+    """
 
     X_train = prepare_feature_frame(train_df, config)
 
@@ -280,8 +448,21 @@ def apply_feature_transformer(
     expected_columns,
     config,
 ):
-    """
-    Apply a fitted transformer without refitting.
+    """Apply fitted encoding/scaling with strict predictor-schema alignment.
+
+    Parameters:
+        df: Domain-prepared query frame.
+        transformer: Previously fitted ColumnTransformer.
+        expected_columns: Ordered pre-encoding input names returned during fit.
+        config: Same framing configuration used at fit time.
+
+    Returns:
+        DataFrame: Finite numeric encoded values, named columns, and original row
+        indices.
+
+    Notes:
+        Checks the input-column set, restores training order, and rejects remaining
+        missing/nonfinite values. Never refits.
     """
 
     X = prepare_feature_frame(df, config)

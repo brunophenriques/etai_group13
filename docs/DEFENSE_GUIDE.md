@@ -54,22 +54,39 @@ The three consolidations leave 24 source Python files, 25 test Python files, and
 `results/organize_results.py`: **50 Python files total**, down from 53. No forwarding
 modules were added. Existing command modules remain in place.
 
-| Responsibility | Important implementation | Interaction / retained fitted state |
-| --- | --- | --- |
-| Read configuration and data | [`data_loader.py`](../src/data_loader.py): `PROJECT_ROOT`, `load_config`, `load_development_data`, `load_data` | Configuration and raw DataFrames enter the lifecycle. Development loader excludes years >= holdout year; full loader also opens test/customer files. |
-| Domain preparation | [`preprocessing.py`](../src/preprocessing.py): `prepare_rows`, `prepare_model_features`, recovery/cleaning helpers | Deterministic dates, forbidden-feature exclusion, domain rules, and caller-supplied historical recovery. |
-| Fitted imputation | [`imputation.py`](../src/imputation.py): `ImputationPreprocessor`, `structural_masks` | Stores training history, donor medians/modes, optional multivariate imputer/scaler, and feature schema. |
-| Engineering and numeric fold state | [`fold_preprocessing.py`](../src/fold_preprocessing.py): `configured_engineered_features`, `add_engineered_features`, `NumericFeaturePreprocessor`, `prepare_numeric_fold` | Applies formulas after imputation and learns engineered replacement medians on training only. |
-| Encoding/scaling | [`feature_transformer.py`](../src/feature_transformer.py): `RareCategoryEncoder`, `FrequencyEncoder`, `fit_feature_transformer`, `apply_feature_transformer` | Retains category groups, frequency maps, scaler statistics, input columns, and encoded output names. |
-| Selection | [`feature_selection.py`](../src/feature_selection.py): `run_feature_selection`, `select_rfecv`, `apply_consensus_selection` | Produces votes on training columns; applies a frozen subset without refitting. |
-| Optional anomaly feature | [`outliers.py`](../src/outliers.py): `AnomalyScore`, `build_anomaly_scorer` | Stores a training-fitted detector; appends one score, removes no rows. |
-| Complete feature lifecycle | [`pipeline_preprocessing.py`](../src/pipeline_preprocessing.py): `FittedTaskFeatures` | Owns numeric preparation, transformer, detector, training mask, selection table, and selected names. |
-| Complete model lifecycle | [`imputation.py`](../src/imputation.py): `TaskPipeline.fit`, `predict` | Owns copied configuration, fitted features, and estimator. Classification `predict` returns probabilities. |
-| Time splits | [`validation.py`](../src/validation.py): `temporal_split`, `temporal_cv`, `make_inner_folds` | Outer/yearly and tuning-inner folds share embargo rules but retain different window construction. |
-| Estimators | [`models.py`](../src/models.py): `build_models`, `build_regression_models`, `oblique_random_forest`, `with_target_transform` | Constructs configured models; does not fit preprocessing. |
-| Model comparison | [`evaluate_models.py`](../src/evaluate_models.py): `run_evaluation`, `run_regression_evaluation`, metric helpers, `save_results` | Fits per-fold models, aggregates metrics, and saves timestamped reports. |
-| Search | [`tune_models.py`](../src/tune_models.py): `prepare_matrices`, `search_parameters`, `optimize_threshold`, `configure_regularization`, `run_tuning`, `TuningCache` | Separates fitting/search from outer evaluation; stores reusable prepared matrices. |
-| Local delivery | [`classification_delivery.py`](../src/classification_delivery.py): `delivery_config`, `train_classifier`, `write_submission` | Final eligibility filter, persisted pipeline, saved threshold, sample-ID ordering. |
+### Stage IDs versus guide chapters
+
+The guide's chapter numbers **1-19** organize study material. Source headers use a
+separate conceptual responsibility system: **00-12**, shared orchestrator **O1**,
+and experiment IDs such as **E08.1**. Neither numbering is Python import order or
+an instruction to execute every file sequentially. The [numbered repository map](README.md#numbered-navigation-responsibilities-not-execution-order)
+assigns every source module and shows actual controller-specific call paths.
+
+Read **01** as loading, **02** as deterministic/domain preparation, **03** as time
+partitioning, **04** as fitted imputation, **05** as engineering/numeric state,
+**06** as encoding/scaling, **07** as anomaly scoring, **08** as classification
+selection, **09** as estimators, **10** as comparison/reporting, **11** as tuning,
+and **12** as final refit/batch prediction. **00** is package navigation. **O1**
+owns shared fitted stages **04-08**; `TaskPipeline` in 04 additionally orchestrates
+model fitting/prediction. This deliberate overlap reflects the code rather than
+forcing one module into one execution position.
+
+| Stage role | Responsibility | Important implementation | Interaction / retained fitted state |
+| --- | --- | --- | --- |
+| **01** | Read configuration and data | [`data_loader.py`](../src/data_loader.py): `PROJECT_ROOT`, `load_config`, `load_development_data`, `load_data` | Configuration and raw DataFrames enter the lifecycle. Development loader excludes years >= holdout year; full loader also opens test/customer files. |
+| **02; reused in 04/06** | Domain preparation | [`preprocessing.py`](../src/preprocessing.py): `prepare_rows`, `prepare_model_features`, recovery/cleaning helpers | Deterministic dates, forbidden-feature exclusion, domain rules, and caller-supplied historical recovery. |
+| **03** | Time splits | [`validation.py`](../src/validation.py): `temporal_split`, `temporal_cv`, `make_inner_folds` | Outer/yearly and tuning-inner folds share embargo rules but retain different window construction. |
+| **04** | Fitted imputation | [`imputation.py`](../src/imputation.py): `ImputationPreprocessor`, `structural_masks` | Stores training history, donor medians/modes, optional multivariate imputer/scaler, and feature schema. |
+| **05** | Engineering and numeric fold state | [`fold_preprocessing.py`](../src/fold_preprocessing.py): `configured_engineered_features`, `add_engineered_features`, `NumericFeaturePreprocessor`, `prepare_numeric_fold` | Applies formulas after imputation and learns engineered replacement medians on training only. |
+| **06** | Encoding/scaling | [`feature_transformer.py`](../src/feature_transformer.py): `RareCategoryEncoder`, `FrequencyEncoder`, `fit_feature_transformer`, `apply_feature_transformer` | Retains category groups, frequency maps, scaler statistics, input columns, and encoded output names. |
+| **07** | Optional anomaly feature | [`outliers.py`](../src/outliers.py): `AnomalyScore`, `build_anomaly_scorer` | Stores a training-fitted detector; appends one score, removes no rows. |
+| **08** | Selection | [`feature_selection.py`](../src/feature_selection.py): `run_feature_selection`, `select_rfecv`, `apply_consensus_selection` | Produces votes on training columns; applies a frozen subset without refitting. |
+| **O1: 04-08** | Complete feature lifecycle | [`pipeline_preprocessing.py`](../src/pipeline_preprocessing.py): `FittedTaskFeatures` | Owns numeric preparation, transformer, detector, training mask, selection table, and selected names. |
+| **04-09; used by 12** | Complete model lifecycle | [`imputation.py`](../src/imputation.py): `TaskPipeline.fit`, `predict` | Owns copied configuration, fitted features, and estimator. Classification `predict` returns probabilities. |
+| **09** | Estimators | [`models.py`](../src/models.py): `build_models`, `build_regression_models`, `oblique_random_forest`, `with_target_transform` | Constructs configured models; does not fit preprocessing. |
+| **10** | Model comparison | [`evaluate_models.py`](../src/evaluate_models.py): `run_evaluation`, `run_regression_evaluation`, metric helpers, `save_results` | Fits per-fold models, aggregates metrics, and saves timestamped reports. |
+| **11** | Search | [`tune_models.py`](../src/tune_models.py): `prepare_matrices`, `search_parameters`, `optimize_threshold`, `configure_regularization`, `run_tuning`, `TuningCache` | Separates fitting/search from outer evaluation; stores reusable prepared matrices. |
+| **12** | Local delivery | [`classification_delivery.py`](../src/classification_delivery.py): `delivery_config`, `train_classifier`, `write_submission` | Final eligibility filter, persisted pipeline, saved threshold, sample-ID ordering. |
 
 [`docs/README.md`](README.md) lists all ten standalone experiment/diagnostic modules.
 They remain separate academic experiments. Some manually assemble an older model
@@ -81,6 +98,24 @@ particular, `diagnose_rfecv.py` is not the current `select_rfecv` implementation
 classes. These are preserved work, not new competing production implementations.
 
 ## 3. End-to-end lifecycle
+
+The diagram below orders data preparation and model fitting, not every function
+call. In actual classification comparison, controller **10** constructs unfitted
+**09** estimators *before* loading data, then loads/prepares/splits (**01-03**),
+invokes **O1** per fold, fits/predicts (**09**), and scores (**10**). That does not
+contradict the stage IDs: construction and fitting are different operations.
+
+Controller **11** repeats splitting, preparation, fitting, and scoring for nested
+search. RFECV within **08** performs its own inner split and rebuilds **04-07**
+before RFE; it does not recursively run the full consensus procedure. Cached
+matrices can skip a repeated fit only when the split/preparation fingerprint matches.
+
+Controller **12** has separate refit and prediction paths. Its CSV reads are direct
+pandas calls, not calls to `load_development_data`; `load_config` still comes from
+**01**. Refit applies **02** and the label-availability filter before fitting
+`TaskPipeline`, without automatically rerunning CV. Prediction first validates and
+orders test IDs, then uses frozen **04-08**, predicts with **09**, and writes
+thresholded labels through **12**. Applying selected names is not selector fitting.
 
 ```text
 config.yaml + raw transactions
@@ -112,6 +147,36 @@ calls a fit method.
 **Defense distinction:** choosing the model, evaluating the selection procedure,
 evaluating a holdout, and refitting for submission are separate activities. Do not
 describe the submission refit as another independent evaluation.
+
+### How to study a function contract
+
+Important top-level functions/classes and non-constructor class methods now have
+source docstrings describing parameters, returned/yielded values or side effects,
+and the methodological reasons that constrain their use. Class docstrings own
+constructor parameter descriptions and important fitted attributes; constructors
+are not filled with duplicate explanations. Small nested helpers are explained by
+the enclosing contract where a separate description would repeat it.
+
+For an oral walkthrough, open these contracts in this order:
+
+| Open | Contract to explain | Why the boundary matters |
+| --- | --- | --- |
+| **01** | `load_development_data` | Returns pre-holdout training rows without opening competition test data. |
+| **02/03** | `prepare_rows`, `temporal_split`, `make_inner_folds` | Deterministic dates precede splitting; strict label availability and differing endpoints remain explicit. |
+| **04/05** | `ImputationPreprocessor.fit/transform`, `NumericFeaturePreprocessor.fit/transform` | Separates fitting donors/history/replacements from query-only application. |
+| **06** | `fit_feature_transformer`, `apply_feature_transformer` | The fit returns a transformer and input names; application returns a named numeric DataFrame. |
+| **O1** | `FittedTaskFeatures.fit_transform/transform` | Training restricts supervised rows; query transformation does not inspect labels or filter them. |
+| **08** | `select_rfecv`, `run_feature_selection`, `apply_consensus_selection` | Refit inner statistics, preserve tentative votes, then apply stored rejection decisions. |
+| **09/10** | `build_models`, `evaluate_predictions`, `run_evaluation` | Construction is unfitted; classification scores combine threshold decisions and probability rankings. |
+| **11** | `score_candidate`, `search_parameters`, `optimize_threshold`, `TuningCache` | Paired train/validation lists feed different selection policies; only matching prepared matrices are cached. |
+| **04/12** | `TaskPipeline.fit/predict`, `train_classifier`, `write_submission` | Complete fitted state is saved; predict returns probabilities and delivery applies the stored threshold/order. |
+
+Docstrings also flag accepted but unused compatibility parameters rather than
+claiming they change methodology. `ImputationPreprocessor.task`, for example, does
+not itself alter imputation; task-specific eligibility is implemented by **O1**.
+No missing regression method, final result, or production service is introduced by
+these descriptions. Experimental function contracts identify their historical
+matrix path and output artifacts so they are not confused with current controllers.
 
 ## 4. Raw data and observation contract
 
@@ -825,7 +890,24 @@ temporal preparation, imputation, anomalies, and temporal windows. The legacy
 `python -m tests` runner launches scripts, including holdout/full-data checks, but
 does not execute ordinary pytest functions; it is not the development test command.
 
-### Refactor verification evidence
+### Documentation/navigation verification
+
+The subsequent documentation-only pass adds conceptual headers to all 24 source
+modules and complete contracts for 143 top-level definitions/non-constructor class
+methods. An AST comparison against commit `b354d9a`, excluding only docstrings,
+confirmed identical executable statements, imports, signatures, and defaults.
+Constructor parameters are documented on classes. The Python file count stays 50.
+
+The existing pytest selection passed **47 tests and two subtests**. Four standalone
+checks also passed: inner temporal CV, sliding windows, cache reuse, and categorical
+temporal safety. Imports and the map/guide link targets were checked. No model
+retraining or historical experiment rerun was needed for unchanged executable
+code; the earlier structural-refactor evidence below remains separately labeled.
+Source-text fingerprints intentionally change with these docstrings, invalidating
+old prepared caches. Generated CLI help reflects the new descriptions; option
+parsing and algorithm behavior are unchanged.
+
+### Structural refactor verification evidence
 
 The explicit pytest suite passed **47 tests and two subtests** (the original
 baseline passed 44 tests and two subtests; three cases were added by parameterizing

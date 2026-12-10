@@ -1,4 +1,10 @@
-"""Shared fitted model features for evaluation, tuning and label-free prediction."""
+"""Orchestrator O1 - Shared feature lifecycle across stages 04-08.
+
+Owns repeated training fits and frozen query transforms; it is not a thirteenth
+sequential stage.
+
+Shared fitted model features for evaluation, tuning and label-free prediction.
+"""
 
 from copy import deepcopy
 
@@ -9,11 +15,21 @@ from src.feature_selection import run_feature_selection, apply_consensus_selecti
 
 
 class FittedTaskFeatures:
-    """Fit each learned stage once on the current training portion.
+    """Own the reusable stages shared by evaluation, tuning, and prediction.
 
-    Regression policy: imputation and engineering medians use the whole training
-    fold; encoding/scaling and anomaly scoring use known-spend returners only.
-    Consensus selectors currently support classification only.
+    Parameters:
+        config: Configuration deep-copied to preserve the fitted feature contract.
+        task: classification or regression.
+
+    Attributes:
+        numeric, transformer, columns, anomaly: Fitted preparation state.
+        training_mask_/training_index_: Eligible supervised rows. selection_:
+        Classification votes or None. selected_features_: Final ordered names.
+
+    Notes:
+        Regression fits numeric state on the whole training portion but
+        encoding/scaling/detection on known-spend returners. Classification selection
+        is never applied to regression.
     """
 
     def __init__(self, config, task):
@@ -23,6 +39,19 @@ class FittedTaskFeatures:
         self.task = task
 
     def fit_transform(self, train):
+        """Fit shared feature stages and return eligible training predictors.
+
+        Parameters:
+            train: Raw training frame including the task labels and configured predictors.
+
+        Returns:
+            DataFrame: Final numeric matrix, restricted to eligible training rows.
+
+        Notes:
+            Fits numeric preparation before eligibility masking, then encoding, optional
+            anomaly scoring, and classification consensus. Raw training rows are passed to
+            RFECV so inner statistics can be refitted safely; no eligible rows raises.
+        """
         cfg = self.config
         columns = cfg["columns"]
         self.numeric = NumericFeaturePreprocessor(cfg, self.task).fit(train)
@@ -58,7 +87,19 @@ class FittedTaskFeatures:
         return X
 
     def transform(self, frame):
-        """Transform predictors without inspecting labels or refitting any stage."""
+        """Transform every query row using the frozen training feature contract.
+
+        Parameters:
+            frame: Raw query predictors; either target column may be absent.
+
+        Returns:
+            DataFrame: Final selected features in saved order, retaining query row
+            indices.
+
+        Notes:
+            No fitting, label-based filtering, or selector rerun occurs. Uses saved column
+            names so inference cannot silently alter the estimator schema.
+        """
         X = apply_feature_transformer(
             self.numeric.transform(frame), self.transformer, self.columns, self.config
         )

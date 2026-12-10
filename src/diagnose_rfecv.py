@@ -1,5 +1,11 @@
 
-"""Diagnose RFECV instability across temporal folds — ETAI Group 13."""
+"""Experiment E08.3 - Historical sklearn RFECV diagnostic.
+
+Outer-prepared inner CV differs from the current stage-08 independently preprocessed
+selector.
+
+Diagnose RFECV instability across temporal folds — ETAI Group 13.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +28,17 @@ from src.feature_selection import temporal_inner_splits
 
 
 def main():
+    """Run the preserved sklearn RFECV feature-count stability diagnostic.
+
+    Returns:
+        None; writes per-year RFECV scores and a diagnostic summary.
+
+    Notes:
+        Prepares the outer training matrix before sklearn inner RFECV. This historical
+        experiment differs from current select_rfecv, which refits preprocessing
+        inside each inner training split; do not cite it as equivalent leakage
+        protection.
+    """
     config = load_config()
 
     settings = config["preprocessing"]["feature_selection"]["methods"]["rfecv"]

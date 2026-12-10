@@ -1,4 +1,9 @@
-"""Build configured classification and regression estimators without fitting them.
+"""Stage 09 - Estimator construction, fitting, and prediction role.
+
+This module constructs estimators; callers fit/predict. Construction can precede data
+loading.
+
+Build configured classification and regression estimators without fitting them.
 
 The oblique classifier bags sparse-projection/tree pipelines. Regression euro/log
 comparisons are wrapped separately by with_target_transform during evaluation;
@@ -39,7 +44,25 @@ def oblique_random_forest(
     n_estimators=100, n_components=10, density="auto", random_state=None,
     n_jobs=None, **tree_params,
 ):
-    """Bag trees that each split on a different sparse projection of the features."""
+    """Build bagged sparse-projection/tree pipelines for oblique classification.
+
+    Parameters:
+        n_estimators: Number of bagged projection/tree estimators.
+        n_components: Projection dimension per estimator.
+        density: SparseRandomProjection density setting.
+        random_state: Bagging seed propagated through sklearn estimator seeding.
+        n_jobs: Bagging worker count.
+        **tree_params: DecisionTreeClassifier arguments; max_features defaults to
+            sqrt.
+
+    Returns:
+        BaggingClassifier: Unfitted ensemble with project and tree pipeline steps.
+
+    Notes:
+        The implementation uses projected features; it is not a custom optimizer of
+        arbitrary oblique tree splits. Nested tuning keys address estimator__project
+        and estimator__tree.
+    """
     tree_params.setdefault("max_features", "sqrt")
     tree = Pipeline([
         ("project", SparseRandomProjection(n_components=n_components, density=density)),
@@ -85,7 +108,19 @@ TARGET_TRANSFORMS = ("euros", "log")
 
 
 def build_models(config: dict) -> dict:
-    """Build enabled models for the task set in modeling.task."""
+    """Construct enabled estimators for the configured prediction task.
+
+    Parameters:
+        config: Task, enabled model parameter dictionaries, and default random seed.
+
+    Returns:
+        dict[str, estimator]: Unfitted models keyed by configured names.
+
+    Notes:
+        Dispatches regression to build_regression_models. For classification adds
+        random_state only when supported and not explicitly set; invalid tasks/models
+        or no enabled models raise.
+    """
 
     modeling = config["modeling"]
 
@@ -126,7 +161,20 @@ def build_models(config: dict) -> dict:
 
 
 def build_regression_models(config: dict) -> dict:
-    """Build enabled regression models from modeling.regression_models."""
+    """Construct the enabled conditional-spending estimator candidates.
+
+    Parameters:
+        config: modeling.regression_models and default random seed.
+
+    Returns:
+        dict[str, estimator]: Unfitted regression candidates, including configured
+        references.
+
+    Notes:
+        Preserves explicit estimator parameters; target transforms are wrapped
+        separately during evaluation. This factory is infrastructure, not a final
+        regression selection.
+    """
 
     models = {}
 
@@ -158,7 +206,19 @@ def build_regression_models(config: dict) -> dict:
 
 
 def with_target_transform(model, form: str):
-    """Predict spend in euros ('euros') or log1p(spend) converted back to euros ('log')."""
+    """Wrap a regressor for euro/log evaluation without changing feature preparation.
+
+    Parameters:
+        model: Base regression estimator.
+        form: euros for identity or log for log1p/expm1 target transformation.
+
+    Returns:
+        estimator: Original model for euros, or TransformedTargetRegressor for log.
+
+    Notes:
+        Inverse predictions are in euros. This helper does not clip negative
+        predictions; evaluation/prediction callers own that policy.
+    """
 
     if form == "euros":
         return model

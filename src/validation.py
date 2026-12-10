@@ -1,4 +1,8 @@
-"""Outer and tuning-inner temporal splits with a strict label-availability embargo.
+"""Stage 03 - Temporal partitioning and label availability.
+
+Invoked repeatedly by evaluation/tuning; RFECV retains its distinct split policy.
+
+Outer and tuning-inner temporal splits with a strict label-availability embargo.
 
 Outer windows include both endpoints; tuning-inner windows are half-open. Keep
 these conventions distinct: sharing this module does not unify the split policies.
@@ -20,11 +24,25 @@ def temporal_split(
     strategy: str = "expanding_window",
     train_years: int | None = None,
 ):
-    """Split chronologically, excluding training labels unavailable at validation start.
+    """Separate purchases while excluding labels unavailable at validation start.
 
-    Validation boundaries are inclusive for compatibility with the original API.
-    For sliding windows, the training period starts ``train_years`` calendar
-    years before validation starts. The label embargo is applied to both modes.
+    Parameters:
+        df: Transaction DataFrame with nonmissing parseable dates and disjoint row
+            indices.
+        validation_start: Inclusive validation start, convertible to Timestamp.
+        validation_end: Inclusive validation end, convertible to Timestamp.
+        date_column: Date column to split on.
+        horizon_days: Nonnegative target-observation horizon.
+        strategy: expanding_window or sliding_window.
+        train_years: Positive calendar-year training length required in sliding mode.
+
+    Returns:
+        tuple[DataFrame, DataFrame]: Copies of training and validation rows.
+
+    Notes:
+        Training requires date + horizon < validation_start, strictly. Sliding adds a
+        calendar-year lower bound. Invalid dates/settings and overlapping row indices
+        fail rather than weaken the embargo.
     """
     if date_column not in df.columns:
         raise KeyError(f"Missing date column: {date_column}")
@@ -73,7 +91,22 @@ def temporal_cv(
     strategy: str = "expanding_window",
     train_years: int | None = None,
 ):
-    """Generate yearly temporal validation folds using a fixed evaluation period."""
+    """Yield yearly outer folds using the label-availability rule.
+
+    Parameters:
+        df: Dated transaction DataFrame using purchase_date.
+        validation_years: Iterable of years in the requested yield order.
+        horizon_days: Label-observation horizon.
+        strategy: Expanding or sliding training policy.
+        train_years: Calendar-year lookback for sliding mode.
+
+    Yields:
+        generator: Tuples (year, train_fold, validation_fold).
+
+    Notes:
+        Calls temporal_split for each calendar year; empty train/validation folds
+        raise. Uses purchase_date internally, not a configurable column parameter.
+    """
     for year in validation_years:
         train_fold, val_fold = temporal_split(
             df,
@@ -92,11 +125,21 @@ def temporal_cv(
 
 
 def make_inner_folds(train_df, config):
-    """Build expanding or sliding inner folds with a target-label embargo.
+    """Build tuning validation windows entirely inside an outer training portion.
 
-    Only rows available inside the given outer training fold are considered.
-    Validation windows use [start, end), while training labels must have
-    completed their horizon strictly before the validation window begins.
+    Parameters:
+        train_df: Outer training rows with nonmissing purchase_date.
+        config: Nested inner window/count/minimum-size settings and matching target
+            horizon.
+
+    Returns:
+        list[dict]: Chronological folds with train, val, validation_start,
+        validation_end.
+
+    Notes:
+        Inner validation is [start, end), unlike inclusive outer windows. Training
+        labels finish strictly before each start; undersized windows are skipped and
+        no valid windows raises. Does not implement RFECV cutoffs.
     """
     settings = config["hyperparameter_tuning"]["nested_cv"]["inner"]
     strategy = settings["strategy"]

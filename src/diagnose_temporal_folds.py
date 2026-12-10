@@ -1,5 +1,8 @@
 
-"""Diagnose temporal folds and distribution shifts — ETAI Group 13."""
+"""Experiment E03.1 - Temporal fold diagnostics.
+
+Diagnose temporal folds and distribution shifts — ETAI Group 13.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +17,23 @@ from src.validation import temporal_cv
 
 
 def numeric_drift(train_fold, val_fold, config, year):
-    """Compare numeric feature distributions without fitting models."""
+    """Describe numeric distribution differences without fitting a predictor.
+
+    Parameters:
+        train_fold: Training population with numeric inputs.
+        val_fold: Validation population sharing those columns.
+        config: Identifier, date, target, and drop-column exclusions.
+        year: Fold identifier attached to output records.
+
+    Returns:
+        DataFrame: Missingness, medians, standardized mean differences, and KS
+        statistics.
+
+    Notes:
+        Excludes labels/IDs. Standardization uses training standard deviation;
+        empty/constant cases can yield NaN. Distribution differences do not by
+        themselves prove concept drift.
+    """
 
     excluded = {
         config["columns"]["customer_id"],
@@ -103,6 +122,16 @@ def numeric_drift(train_fold, val_fold, config, year):
 
 
 def main():
+    """Inspect temporal fold composition, label availability, and numeric drift.
+
+    Returns:
+        None; writes fold_summary.csv and numeric_drift.csv.
+
+    Notes:
+        Reads the full-data loader and validates requested years against holdout
+        settings. Diagnoses chronological/population constraints; does not prove
+        upstream historical features were constructed without leakage.
+    """
     config = load_config()
 
     target = config["columns"]["classification_target"]

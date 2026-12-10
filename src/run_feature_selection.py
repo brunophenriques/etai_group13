@@ -1,5 +1,8 @@
 
-"""Run feature selection experiments across temporal folds."""
+"""Experiment E08.1 - Selector decisions and stability.
+
+Run feature selection experiments across temporal folds.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +21,16 @@ from src.feature_selection import run_feature_selection
 
 
 def main():
+    """Run selectors per temporal training fold and record vote stability.
+
+    Returns:
+        None; writes per-fold decisions, combined votes, and feature stability CSVs.
+
+    Notes:
+        Reads configuration/full-data loader and preserves the existing experiment.
+        Selection sees training labels only; encoded feature names can vary with
+        training categories across years.
+    """
     config = load_config()
 
     settings = config["preprocessing"]["feature_selection"]
