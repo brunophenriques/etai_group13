@@ -1,0 +1,679 @@
+ETAI GROUP 13
+REGRESSION RESULTS
+=================================================================
+
+EXPERIMENT INFORMATION
+-----------------------------------------------------------------
+Date: 2026-12-09_23-55-38-058997
+Target: spend_next_90d
+Validation: expanding_window
+CV years: [2020, 2021, 2022, 2023]
+Target horizon: 90 days
+Primary metric: rmse
+Anomaly score: none
+
+ACTIVE MODELS
+-----------------------------------------------------------------
+dummy_mean
+  Parameters: {'strategy': 'mean'}
+dummy_median
+  Parameters: {'strategy': 'median'}
+ridge
+  Parameters: {'alpha': 1.0}
+lasso
+  Parameters: {'alpha': 1.0, 'max_iter': 10000}
+ridge_cv
+  Parameters: {'alphas': [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0], 'cv': 5}
+lasso_cv
+  Parameters: {'alphas': 50, 'cv': 5, 'max_iter': 10000}
+random_forest
+  Parameters: {'n_estimators': 300, 'min_samples_leaf': 5, 'n_jobs': -1}
+hist_gradient_boosting
+  Parameters: {'max_iter': 200, 'learning_rate': 0.05, 'max_leaf_nodes': 15}
+adaboost
+  Parameters: {'n_estimators': 200, 'learning_rate': 0.05}
+xgboost
+  Parameters: {'n_estimators': 300, 'learning_rate': 0.05, 'max_depth': 4, 'n_jobs': -1}
+lightgbm
+  Parameters: {'n_estimators': 300, 'learning_rate': 0.05, 'max_depth': -1, 'num_leaves': 31, 'random_state': 42, 'n_jobs': -1, 'verbosity': -1}
+catboost
+  Parameters: {'iterations': 300, 'learning_rate': 0.05, 'depth': 6, 'random_seed': 42, 'verbose': False, 'allow_writing_files': False}
+
+CROSS-VALIDATION SUMMARY
+-----------------------------------------------------------------
+                 model target_form     mse_mean      mse_std  rmse_mean  rmse_std  mae_mean  mae_std  r2_mean  r2_std  pearson_mean  pearson_std
+              lasso_cv       euros 4282276.2329 1612101.7293  2040.7422  396.0600 1301.0409 107.7484   0.3926  0.1676        0.6866       0.0751
+              ridge_cv       euros 4284410.3277 1600103.0044  2041.7283  392.8630 1302.9808 104.2794   0.3919  0.1671        0.6840       0.0751
+                 lasso       euros 4322131.2246 1569131.0124  2052.3804  382.7371 1306.7618 105.8646   0.3840  0.1717        0.6849       0.0717
+                 ridge       euros 4329734.4573 1566802.6542  2054.3419  381.9492 1308.6090 106.3690   0.3827  0.1722        0.6845       0.0716
+              catboost       euros 4523574.9805 2026885.2715  2087.4625  470.5672 1270.6602 116.4486   0.3840  0.0473        0.6916       0.0561
+         random_forest       euros 4578308.0420 2215311.2829  2091.8330  519.6702 1291.1322 154.9072   0.3741  0.1580        0.6814       0.0710
+               xgboost       euros 4742261.2132 2077310.6923  2137.0893  483.1987 1304.4180 112.5365   0.3562  0.0340        0.6930       0.0573
+hist_gradient_boosting       euros 4719564.9083 1665394.5491  2147.1684  381.6332 1321.9959  69.6681   0.3332  0.1198        0.6810       0.0472
+              catboost log_clipped 5026111.7031 2949947.4347  2165.5127  669.9915 1208.8649 228.6620   0.3564  0.0966        0.6729       0.0763
+              adaboost       euros 5028042.8062 2088901.7685  2205.8379  465.2195 1523.9057 107.1628   0.3061  0.0975        0.6579       0.0568
+              lightgbm       euros 5006613.2653 1692927.9709  2213.7356  375.9218 1354.3349  59.6852   0.2876  0.1451        0.6620       0.0599
+hist_gradient_boosting log_clipped 5223971.0683 2893186.4691  2214.2998  654.0617 1270.6466 233.4980   0.3188  0.1303        0.6542       0.0610
+         random_forest log_clipped 5351306.5642 3179245.4955  2230.2477  709.2734 1238.6105 261.8601   0.3192  0.1173        0.6623       0.0843
+              lightgbm log_clipped 5528578.3226 3157253.9404  2273.2120  693.8640 1302.5108 252.2493   0.2869  0.1306        0.6253       0.0588
+               xgboost log_clipped 5863678.7916 3695095.5228  2322.3317  792.0053 1303.9022 299.4476   0.2566  0.2149        0.5780       0.1303
+              adaboost log_clipped 6072767.1315 3280368.1243  2392.6433  681.1999 1296.0434 261.1004   0.2079  0.0950        0.6585       0.0754
+              lasso_cv log_clipped 6597831.9420 2339822.1629  2539.5151  445.2637 1433.0544 200.9086  -0.1126  0.8546        0.6380       0.1049
+              ridge_cv log_clipped 6628681.2277 1669156.6140  2559.4730  322.0334 1437.3069 140.6553  -0.1074  0.7347        0.6301       0.1076
+                 ridge log_clipped 7038685.3289 2280866.9900  2628.2697  417.7455 1470.6041 195.0827  -0.2043  0.9009        0.6310       0.1007
+            dummy_mean       euros 7586361.8798 3566404.5672  2694.6581  658.4626 1759.0241 225.0107  -0.0158  0.0158        0.0000       0.0000
+          dummy_median       euros 8731148.9238 4065387.0881  2891.1103  704.8691 1649.0821 283.7354  -0.1695  0.0426        0.0000       0.0000
+                 lasso log_clipped 9025866.9247 4194250.6951  2939.6230  715.9922 1648.7251 299.8319  -0.2092  0.0481        0.1501       0.0383
+
+DETAILED RESULTS BY FOLD
+-----------------------------------------------------------------
+ fold                  model target_form  train_rows  validation_rows  features          mse      rmse       mae      r2  pearson
+ 2020             dummy_mean       euros        1362              393        30 4.106948e+06 2026.5606 1476.8488 -0.0046      NaN
+ 2020           dummy_median       euros        1362              393        30 4.571211e+06 2138.0390 1295.1777 -0.1182   0.0000
+ 2020                  ridge       euros        1362              393        30 3.576764e+06 1891.2334 1388.0212  0.1251   0.5839
+ 2020                  ridge log_clipped        1362              393        30 1.017866e+07 3190.4017 1758.4320 -1.4899   0.4872
+ 2020                  lasso       euros        1362              393        30 3.567737e+06 1888.8453 1385.6952  0.1273   0.5842
+ 2020                  lasso log_clipped        1362              393        30 4.713271e+06 2171.0070 1277.6542 -0.1530   0.1531
+ 2020               ridge_cv       euros        1362              393        30 3.503880e+06 1871.8655 1372.4251  0.1429   0.5780
+ 2020               ridge_cv log_clipped        1362              393        30 8.727177e+06 2954.1796 1641.7908 -1.1348   0.4754
+ 2020               lasso_cv       euros        1362              393        30 3.502416e+06 1871.4744 1373.0483  0.1432   0.5814
+ 2020               lasso_cv log_clipped        1362              393        30 9.686963e+06 3112.3886 1720.0081 -1.3696   0.4858
+ 2020          random_forest       euros        1362              393        30 3.400835e+06 1844.1353 1232.8689  0.1681   0.6492
+ 2020          random_forest log_clipped        1362              393        30 2.365496e+06 1538.0168  972.1614  0.4214   0.6651
+ 2020 hist_gradient_boosting       euros        1362              393        30 3.443948e+06 1855.7876 1257.4896  0.1575   0.6379
+ 2020 hist_gradient_boosting log_clipped        1362              393        30 2.932356e+06 1712.4123 1089.9499  0.2827   0.6243
+ 2020               adaboost       euros        1362              393        30 3.428348e+06 1851.5800 1510.1447  0.1614   0.6470
+ 2020               adaboost log_clipped        1362              393        30 3.170508e+06 1780.5921 1015.7753  0.2244   0.6017
+ 2020                xgboost       euros        1362              393        30 2.604156e+06 1613.7398 1153.5930  0.3630   0.7260
+ 2020                xgboost log_clipped        1362              393        30 2.736309e+06 1654.1792 1050.1419  0.3306   0.6290
+ 2020               lightgbm       euros        1362              393        30 3.779769e+06 1944.1628 1320.3741  0.0754   0.6052
+ 2020               lightgbm log_clipped        1362              393        30 2.810190e+06 1676.3622 1078.1146  0.3126   0.6214
+ 2020               catboost       euros        1362              393        30 2.734916e+06 1653.7581 1147.3169  0.3310   0.6764
+ 2020               catboost log_clipped        1362              393        30 2.391274e+06 1546.3745  967.5374  0.4150   0.6610
+ 2021             dummy_mean       euros        1706              419        29 9.642102e+06 3105.1735 1923.9737 -0.0379   0.0000
+ 2021           dummy_median       euros        1706              419        29 1.125557e+07 3354.9321 1915.5007 -0.2116   0.0000
+ 2021                  ridge       euros        1706              419        29 4.972632e+06 2229.9398 1379.6210  0.4647   0.7257
+ 2021                  ridge log_clipped        1706              419        29 4.942306e+06 2223.1298 1326.2127  0.4680   0.7226
+ 2021                  lasso       euros        1706              419        29 4.959665e+06 2227.0306 1376.7400  0.4661   0.7267
+ 2021                  lasso log_clipped        1706              419        29 1.167551e+07 3416.9443 1932.6008 -0.2568   0.0966
+ 2021               ridge_cv       euros        1706              419        29 4.964605e+06 2228.1393 1377.8633  0.4656   0.7270
+ 2021               ridge_cv log_clipped        1706              419        29 4.920132e+06 2218.1371 1323.3960  0.4704   0.7253
+ 2021               lasso_cv       euros        1706              419        29 4.960475e+06 2227.2123 1377.4554  0.4660   0.7318
+ 2021               lasso_cv log_clipped        1706              419        29 4.909125e+06 2215.6545 1323.6652  0.4716   0.7261
+ 2021          random_forest       euros        1706              419        29 5.207050e+06 2281.8961 1380.2887  0.4395   0.7317
+ 2021          random_forest log_clipped        1706              419        29 7.366419e+06 2714.1148 1476.1519  0.2071   0.7258
+ 2021 hist_gradient_boosting       euros        1706              419        29 5.469347e+06 2338.6635 1401.0520  0.4113   0.7210
+ 2021 hist_gradient_boosting log_clipped        1706              419        29 7.509159e+06 2740.2844 1526.9109  0.1917   0.6706
+ 2021               adaboost       euros        1706              419        29 5.984725e+06 2446.3697 1636.6975  0.3558   0.6972
+ 2021               adaboost log_clipped        1706              419        29 8.229287e+06 2868.6734 1568.5252  0.1142   0.7294
+ 2021                xgboost       euros        1706              419        29 5.691722e+06 2385.7330 1406.1562  0.3873   0.6931
+ 2021                xgboost log_clipped        1706              419        29 9.605468e+06 3099.2690 1673.0042 -0.0340   0.4102
+ 2021               lightgbm       euros        1706              419        29 5.707353e+06 2389.0066 1411.5291  0.3856   0.7057
+ 2021               lightgbm log_clipped        1706              419        29 8.041958e+06 2835.8347 1589.4029  0.1343   0.6259
+ 2021               catboost       euros        1706              419        29 5.153597e+06 2270.1534 1392.6572  0.4453   0.7398
+ 2021               catboost log_clipped        1706              419        29 6.566281e+06 2562.4755 1439.0815  0.2932   0.7475
+ 2022             dummy_mean       euros        2159              295        32 5.072372e+06 2252.1928 1679.4571 -0.0040   0.0000
+ 2022           dummy_median       euros        2159              295        32 6.044134e+06 2458.4821 1548.8404 -0.1963   0.0000
+ 2022                  ridge       euros        2159              295        32 2.598956e+06 1612.1278 1158.2958  0.4856   0.7442
+ 2022                  ridge log_clipped        2159              295        32 5.881179e+06 2425.1143 1389.1147 -0.1641   0.6574
+ 2022                  lasso       euros        2159              295        32 2.591130e+06 1609.6988 1156.7840  0.4871   0.7445
+ 2022                  lasso log_clipped        2159              295        32 6.267537e+06 2503.5050 1538.0226 -0.2406   0.1868
+ 2022               ridge_cv       euros        2159              295        32 2.517429e+06 1586.6407 1154.0790  0.5017   0.7457
+ 2022               ridge_cv log_clipped        2159              295        32 5.741105e+06 2396.0603 1376.8440 -0.1364   0.6605
+ 2022               lasso_cv       euros        2159              295        32 2.499625e+06 1581.0201 1146.8600  0.5052   0.7484
+ 2022               lasso_cv log_clipped        2159              295        32 4.662864e+06 2159.3665 1270.0434  0.0771   0.6758
+ 2022          random_forest       euros        2159              295        32 2.323791e+06 1524.3984 1102.2382  0.5400   0.7477
+ 2022          random_forest log_clipped        2159              295        32 2.931838e+06 1712.2611 1055.7406  0.4197   0.7158
+ 2022 hist_gradient_boosting       euros        2159              295        32 3.251443e+06 1803.1759 1269.7533  0.3564   0.7226
+ 2022 hist_gradient_boosting log_clipped        2159              295        32 2.521822e+06 1588.0245 1056.2473  0.5008   0.7314
+ 2022               adaboost       euros        2159              295        32 3.180501e+06 1783.3960 1383.1854  0.3705   0.7055
+ 2022               adaboost log_clipped        2159              295        32 3.369056e+06 1835.4989 1139.1673  0.3331   0.7176
+ 2022                xgboost       euros        2159              295        32 3.497256e+06 1870.0951 1286.0089  0.3078   0.7405
+ 2022                xgboost log_clipped        2159              295        32 2.641765e+06 1625.3506 1070.5552  0.4771   0.7180
+ 2022               lightgbm       euros        2159              295        32 3.471967e+06 1863.3215 1287.9800  0.3128   0.7213
+ 2022               lightgbm log_clipped        2159              295        32 2.787051e+06 1669.4462 1103.5196  0.4483   0.6989
+ 2022               catboost       euros        2159              295        32 3.095739e+06 1759.4711 1198.5905  0.3872   0.7314
+ 2022               catboost log_clipped        2159              295        32 2.728017e+06 1651.6711 1063.4922  0.4600   0.7115
+ 2023             dummy_mean       euros        2503              430        18 1.152403e+07 3394.7054 1955.8166 -0.0167   0.0000
+ 2023           dummy_median       euros        2503              430        18 1.305368e+07 3612.9879 1836.8098 -0.1517      NaN
+ 2023                  ridge       euros        2503              430        18 6.170586e+06 2484.0665 1308.4981  0.4556   0.6840
+ 2023                  ridge log_clipped        2503              430        18 7.152593e+06 2674.4332 1408.6570  0.3689   0.6569
+ 2023                  lasso       euros        2503              430        18 6.169993e+06 2483.9470 1307.8278  0.4556   0.6843
+ 2023                  lasso log_clipped        2503              430        18 1.344715e+07 3667.0357 1846.6226 -0.1864   0.1636
+ 2023               ridge_cv       euros        2503              430        18 6.151728e+06 2480.2676 1307.5557  0.4572   0.6852
+ 2023               ridge_cv log_clipped        2503              430        18 7.126311e+06 2669.5151 1407.1968  0.3713   0.6592
+ 2023               lasso_cv       euros        2503              430        18 6.166589e+06 2483.2618 1306.7998  0.4559   0.6849
+ 2023               lasso_cv log_clipped        2503              430        18 7.132376e+06 2670.6509 1418.5009  0.3707   0.6643
+ 2023          random_forest       euros        2503              430        18 7.381557e+06 2716.9021 1449.1331  0.3487   0.5969
+ 2023          random_forest log_clipped        2503              430        18 8.741474e+06 2956.5983 1450.3880  0.2288   0.5423
+ 2023 hist_gradient_boosting       euros        2503              430        18 6.713522e+06 2591.0464 1359.6886  0.4077   0.6425
+ 2023 hist_gradient_boosting log_clipped        2503              430        18 7.932548e+06 2816.4780 1409.4782  0.3001   0.5906
+ 2023               adaboost       euros        2503              430        18 7.518597e+06 2742.0060 1565.5950  0.3366   0.5820
+ 2023               adaboost log_clipped        2503              430        18 9.522217e+06 3085.8090 1460.7057  0.1599   0.5855
+ 2023                xgboost       euros        2503              430        18 7.175911e+06 2678.7891 1371.9138  0.3669   0.6123
+ 2023                xgboost log_clipped        2503              430        18 8.471174e+06 2910.5281 1421.9074  0.2526   0.5548
+ 2023               lightgbm       euros        2503              430        18 7.067364e+06 2658.4515 1397.4564  0.3765   0.6159
+ 2023               lightgbm log_clipped        2503              430        18 8.475114e+06 2911.2049 1439.0060  0.2523   0.5550
+ 2023               catboost       euros        2503              430        18 7.110049e+06 2666.4675 1344.0765  0.3727   0.6189
+ 2023               catboost log_clipped        2503              430        18 8.418875e+06 2901.5297 1365.3483  0.2572   0.5715
+
+EXPERIMENT CONFIGURATION
+-----------------------------------------------------------------
+{'paths': {'train': 'Project_data/train.csv',
+           'test': 'Project_data/test.csv',
+           'customers': 'Project_data/clientes.csv',
+           'processed': 'data/processed/',
+           'models': 'models/',
+           'results': 'results/'},
+ 'classification_delivery': {'model': 'random_forest',
+                             'prediction_start': '2025-05-24',
+                             'model_file': 'classification_random_forest.joblib',
+                             'sample_submission': 'Project_data/sample_submission.csv',
+                             'submission_file': 'kaggle_submission.csv',
+                             'alternatives': {'oblique_random_forest': {'model_file': 'classification_oblique_random_forest.joblib',
+                                                                        'submission_file': 'kaggle_submission_oblique_random_forest.csv',
+                                                                        'threshold': 0.5,
+                                                                        'parameters': {'n_estimators': 300,
+                                                                                       'estimator__project__n_components': 15,
+                                                                                       'estimator__tree__max_depth': 10,
+                                                                                       'estimator__tree__min_samples_leaf': 9}},
+                                              'catboost': {'model_file': 'classification_catboost.joblib',
+                                                           'submission_file': 'kaggle_submission_catboost.csv',
+                                                           'threshold': 0.425,
+                                                           'parameters': {'iterations': 200,
+                                                                          'depth': 4,
+                                                                          'learning_rate': 0.015589279822217241,
+                                                                          'l2_leaf_reg': 9.459987908409909}}},
+                             'finalists': {'features': ['recency_ratio',
+                                                        'purchases_per_year',
+                                                        'value_vs_usual',
+                                                        'recent_count_share',
+                                                        'discount_pct',
+                                                        'value_per_line',
+                                                        'value_cv',
+                                                        'avg_purchase_value_90d',
+                                                        'avg_purchase_value_365d',
+                                                        'avg_purchase_value_ratio',
+                                                        'days_until_easter',
+                                                        'days_until_christmas',
+                                                        'days_until_black_friday'],
+                                           'models': {'hist_gradient_boosting': {'threshold': 0.45,
+                                                                                 'parameters': {'max_leaf_nodes': 4,
+                                                                                                'min_samples_leaf': 60,
+                                                                                                'max_iter': 50}},
+                                                      'logistic_regression': {'threshold': 0.425,
+                                                                              'parameters': {'C': 0.0010286911464514252}},
+                                                      'catboost': {'threshold': 0.45,
+                                                                   'parameters': {'depth': 4,
+                                                                                  'iterations': 100,
+                                                                                  'l2_leaf_reg': 13.572064879302673}},
+                                                      'random_forest': {'threshold': 0.425,
+                                                                        'parameters': {'max_depth': 3,
+                                                                                       'min_samples_leaf': 37}},
+                                                      'oblique_random_forest': {'threshold': 0.5,
+                                                                                'parameters': {'estimator__tree__max_depth': 3,
+                                                                                               'estimator__tree__min_samples_leaf': 25}}}}},
+ 'columns': {'customer_id': 'customer_id',
+             'classification_target': 'repeat_purchase_90d',
+             'regression_target': 'spend_next_90d'},
+ 'validation': {'strategy': 'expanding_window',
+                'target_horizon_days': 90,
+                'cv_years': [2020, 2021, 2022, 2023],
+                'holdout_year': 2024,
+                'sliding_window': {'train_years': 3}},
+ 'random_state': 42,
+ 'preprocessing': {'feature_engineering': {'enabled': True,
+                                           'features': {'recency_ratio': True,
+                                                        'purchases_per_year': True,
+                                                        'value_vs_usual': True,
+                                                        'recent_count_share': True,
+                                                        'discount_pct': True,
+                                                        'value_per_line': True,
+                                                        'value_cv': True,
+                                                        'avg_purchase_value_90d': False,
+                                                        'avg_purchase_value_365d': False,
+                                                        'avg_purchase_value_ratio': False,
+                                                        'days_until_easter': False,
+                                                        'days_until_christmas': False,
+                                                        'days_until_black_friday': False},
+                                           'regression_features': {'avg_purchase_value_90d': True,
+                                                                   'avg_purchase_value_365d': True,
+                                                                   'avg_purchase_value_ratio': True,
+                                                                   'days_until_easter': True,
+                                                                   'days_until_christmas': True,
+                                                                   'days_until_black_friday': True,
+                                                                   'expected_spend_90d': True,
+                                                                   'spend_per_year': True,
+                                                                   'recent_count_x_value': True,
+                                                                   'max_vs_mean': True,
+                                                                   'min_vs_mean': True,
+                                                                   'spend_trend': True,
+                                                                   'recent_spend_share': True,
+                                                                   'margin_pct': True,
+                                                                   'gap_cv': True}},
+                   'drop_rows_without_purchase_date': True,
+                   'date_features': {'source_column': 'purchase_date',
+                                     'extract': ['year', 'month', 'day_of_week'],
+                                     'drop_original_from_model': True},
+                   'historical_gaps': {'negative_values_strategy': 'treat_as_missing',
+                                       'add_correction_indicator': True,
+                                       'insufficient_history_value': 0,
+                                       'add_missing_indicator': True,
+                                       'unexpected_missing_strategy': 'median',
+                                       'mean_gap': {'minimum_prior_purchases': 2},
+                                       'std_gap': {'minimum_prior_purchases': 3,
+                                                   'insufficient_history_value': 0}},
+                   'historical_purchase_values': {'mean': {'minimum_prior_purchases': 1,
+                                                           'insufficient_history_value': 0,
+                                                           'unexpected_missing_strategy': 'formula',
+                                                           'correct_inconsistent_values': False,
+                                                           'consistency_tolerance': 0.01,
+                                                           'add_missing_indicator': True,
+                                                           'add_correction_indicator': True},
+                                                  'std': {'minimum_prior_purchases': 2,
+                                                          'insufficient_history_value': 0},
+                                                  'min_max': {'minimum_prior_purchases': 1,
+                                                              'insufficient_history_value': 0},
+                                                  'max_consistency': {'check_against_total_spend': True,
+                                                                      'inconsistent_strategy': 'median',
+                                                                      'add_correction_indicator': True}},
+                   'invalid_values': {'apply_to_tasks': ['regression'],
+                                      'add_correction_indicator': True,
+                                      'rules': [{'column': 'days_since_previous_purchase',
+                                                 'min_value': 0},
+                                                {'column': 'prior_mean_purchase_value',
+                                                 'min_value': 0,
+                                                 'sentinel_values': [1000000000],
+                                                 'max_column': 'prior_max_purchase_value'},
+                                                {'column': 'spend_365d',
+                                                 'max_column': 'prior_total_spend'}]},
+                   'recency': {'insufficient_history_value': 0,
+                               'recover_from_previous_date': True,
+                               'fallback_strategy': 'median',
+                               'add_missing_indicator': True,
+                               'add_recovery_indicator': True},
+                   'spend_365d': {'zero_when_no_purchases': True,
+                                  'unexpected_missing_strategy': 'median',
+                                  'add_missing_indicator': True,
+                                  'sentinel_value': 1000000000,
+                                  'sentinel_strategy': 'treat_as_missing',
+                                  'negative_values_strategy': 'treat_as_missing',
+                                  'add_correction_indicator': True},
+                   'numeric_imputation': {'strategy': 'median',
+                                          'columns': ['prior_mean_gap_days',
+                                                      'days_since_previous_purchase',
+                                                      'spend_365d',
+                                                      'prior_max_purchase_value'],
+                                          'fit_on': 'train_fold_only',
+                                          'knn': {'n_neighbors': 5,
+                                                  'weights': 'distance',
+                                                  'reference_columns': ['prior_purchase_count',
+                                                                        'customer_tenure_days',
+                                                                        'purchase_count_90d',
+                                                                        'spend_90d']}},
+                   'categorical_missing': {'strategy': 'unknown',
+                                           'fallback_value': 'Unknown',
+                                           'add_missing_indicator': True,
+                                           'recover_from_customer_history': ['payment_type',
+                                                                             'warehouse',
+                                                                             'salesperson'],
+                                           'keep_unknown': ['transport_method']},
+                   'encoding': {'strategy': 'one_hot',
+                                'drop_first': False,
+                                'handle_unknown': 'ignore',
+                                'frequency_columns_by_task': {'classification': ['payment_type'],
+                                                              'regression': ['transport_method']},
+                                'categorical_columns': ['payment_type',
+                                                        'warehouse',
+                                                        'salesperson',
+                                                        'commercial_zone',
+                                                        'document_series',
+                                                        'transport_method',
+                                                        'purchase_month',
+                                                        'purchase_day_of_week'],
+                                'rare_categories': {'enabled': True,
+                                                    'min_frequency_by_column': {'transport_method': 20,
+                                                                                'payment_type': 20,
+                                                                                'salesperson': 30,
+                                                                                'commercial_zone': 60}}},
+                   'scaling': {'enabled': True,
+                               'candidates': ['standard', 'robust', 'passthrough'],
+                               'default': 'robust',
+                               'apply_to': 'numeric_features',
+                               'fit_on': 'train_fold_only'},
+                   'customer_metadata': {'enabled': False},
+                   'feature_selection': {'enabled': True,
+                                         'include_imputation_indicators': False,
+                                         'drop_columns': ['ID', 'customer_id', 'random_noise'],
+                                         'drop_columns_by_task': {'regression': ['warehouse',
+                                                                                 'commercial_zone',
+                                                                                 'document_series']},
+                                         'consensus': {'enabled': True,
+                                                       'rejection_threshold': 2,
+                                                       'apply_threshold': 2,
+                                                       'evaluation_thresholds': [4, 3, 2],
+                                                       'evaluation_models': ['random_forest',
+                                                                             'xgboost',
+                                                                             'catboost',
+                                                                             'logistic_regression',
+                                                                             'lightgbm']},
+                                         'methods': {'mrmr': {'enabled': True, 'n_features': 30},
+                                                     'rfecv': {'enabled': True,
+                                                               'step': 0.15,
+                                                               'min_features_to_select': 10,
+                                                               'inner_splits': 3,
+                                                               'min_train_rows': 500,
+                                                               'min_validation_rows': 100,
+                                                               'n_estimators': 150,
+                                                               'min_samples_leaf': 5,
+                                                               'scoring': 'f1',
+                                                               'score_tolerance': 0.005,
+                                                               'selection_rule': 'conservative'},
+                                                     'boruta': {'enabled': True,
+                                                                'max_iter': 100,
+                                                                'n_estimators': 'auto',
+                                                                'max_depth': 5,
+                                                                'perc': 100},
+                                                     'logistic_l1': {'enabled': True,
+                                                                     'C': 0.1,
+                                                                     'regression_alpha': 0.01,
+                                                                     'max_iter': 5000,
+                                                                     'tolerance': 1e-06}}},
+                   'feature_importance': {'model': 'random_forest', 'n_repeats': 10, 'top_n': 20},
+                   'monthly_drift': {'predictions_file': None, 'min_monthly_rows': 20},
+                   'threshold_diagnostics': {'model': 'random_forest',
+                                             'thresholds': [0.3,
+                                                            0.35,
+                                                            0.4,
+                                                            0.45,
+                                                            0.5,
+                                                            0.55,
+                                                            0.6,
+                                                            0.65,
+                                                            0.7],
+                                             'probability_bins': 10}},
+ 'anomaly': {'method': 'none',
+             'n_estimators': 100,
+             'n_neighbors': 20,
+             'columns': 'all',
+             'exclude_columns': ['purchase_year'],
+             'experiment': {'methods': ['none', 'isolation_forest', 'lof'],
+                            'models': {'classification': ['logistic_regression',
+                                                          'random_forest',
+                                                          'hist_gradient_boosting'],
+                                       'regression': ['ridge',
+                                                      'random_forest',
+                                                      'hist_gradient_boosting']}}},
+ 'modeling': {'task': 'regression',
+              'models': {'dummy': {'enabled': True, 'parameters': {'strategy': 'prior'}},
+                         'logistic_regression': {'enabled': True,
+                                                 'parameters': {'solver': 'liblinear',
+                                                                'max_iter': 5000,
+                                                                'C': 1.0}},
+                         'decision_tree': {'enabled': True, 'parameters': {'min_samples_leaf': 20}},
+                         'random_forest': {'enabled': True,
+                                           'parameters': {'n_estimators': 200,
+                                                          'min_samples_leaf': 5,
+                                                          'n_jobs': -1}},
+                         'oblique_random_forest': {'enabled': True,
+                                                   'parameters': {'n_estimators': 100,
+                                                                  'n_components': 10,
+                                                                  'n_jobs': -1}},
+                         'gaussian_naive_bayes': {'enabled': True},
+                         'gradient_boosting': {'enabled': True,
+                                               'parameters': {'n_estimators': 100,
+                                                              'learning_rate': 0.1,
+                                                              'max_depth': 3}},
+                         'hist_gradient_boosting': {'enabled': True,
+                                                    'parameters': {'max_iter': 100,
+                                                                   'learning_rate': 0.1,
+                                                                   'max_leaf_nodes': 15}},
+                         'adaboost': {'enabled': True,
+                                      'parameters': {'n_estimators': 200,
+                                                     'learning_rate': 0.05,
+                                                     'random_state': 42}},
+                         'xgboost': {'enabled': True,
+                                     'parameters': {'n_estimators': 300,
+                                                    'max_depth': 4,
+                                                    'learning_rate': 0.05,
+                                                    'subsample': 0.8,
+                                                    'colsample_bytree': 0.8,
+                                                    'objective': 'binary:logistic',
+                                                    'eval_metric': 'logloss',
+                                                    'tree_method': 'hist',
+                                                    'random_state': 42,
+                                                    'n_jobs': -1}},
+                         'lightgbm': {'enabled': True,
+                                      'parameters': {'n_estimators': 300,
+                                                     'learning_rate': 0.05,
+                                                     'num_leaves': 15,
+                                                     'max_depth': 5,
+                                                     'min_child_samples': 30,
+                                                     'verbosity': -1,
+                                                     'random_state': 42,
+                                                     'n_jobs': -1}},
+                         'catboost': {'enabled': True,
+                                      'parameters': {'iterations': 300,
+                                                     'depth': 5,
+                                                     'learning_rate': 0.05,
+                                                     'loss_function': 'Logloss',
+                                                     'random_seed': 42,
+                                                     'verbose': False,
+                                                     'allow_writing_files': False}}},
+              'evaluation': {'primary_metric': 'f1',
+                             'metrics': ['f1', 'precision', 'recall', 'pr_auc', 'roc_auc'],
+                             'classification_threshold': 0.5},
+              'output': {'save_csv': True, 'save_txt': True},
+              'regression_models': {'dummy_mean': {'enabled': True,
+                                                   'parameters': {'strategy': 'mean'}},
+                                    'dummy_median': {'enabled': True,
+                                                     'parameters': {'strategy': 'median'}},
+                                    'ridge': {'enabled': True, 'parameters': {'alpha': 1.0}},
+                                    'lasso': {'enabled': True,
+                                              'parameters': {'alpha': 1.0, 'max_iter': 10000}},
+                                    'ridge_cv': {'enabled': True,
+                                                 'parameters': {'alphas': [0.01,
+                                                                           0.1,
+                                                                           1.0,
+                                                                           10.0,
+                                                                           100.0,
+                                                                           1000.0,
+                                                                           10000.0],
+                                                                'cv': 5}},
+                                    'lasso_cv': {'enabled': True,
+                                                 'parameters': {'alphas': 50,
+                                                                'cv': 5,
+                                                                'max_iter': 10000}},
+                                    'random_forest': {'enabled': True,
+                                                      'parameters': {'n_estimators': 300,
+                                                                     'min_samples_leaf': 5,
+                                                                     'n_jobs': -1}},
+                                    'hist_gradient_boosting': {'enabled': True,
+                                                               'parameters': {'max_iter': 200,
+                                                                              'learning_rate': 0.05,
+                                                                              'max_leaf_nodes': 15}},
+                                    'adaboost': {'enabled': True,
+                                                 'parameters': {'n_estimators': 200,
+                                                                'learning_rate': 0.05}},
+                                    'xgboost': {'enabled': True,
+                                                'parameters': {'n_estimators': 300,
+                                                               'learning_rate': 0.05,
+                                                               'max_depth': 4,
+                                                               'n_jobs': -1}},
+                                    'lightgbm': {'enabled': True,
+                                                 'parameters': {'n_estimators': 300,
+                                                                'learning_rate': 0.05,
+                                                                'max_depth': -1,
+                                                                'num_leaves': 31,
+                                                                'random_state': 42,
+                                                                'n_jobs': -1,
+                                                                'verbosity': -1}},
+                                    'catboost': {'enabled': True,
+                                                 'parameters': {'iterations': 300,
+                                                                'learning_rate': 0.05,
+                                                                'depth': 6,
+                                                                'random_seed': 42,
+                                                                'verbose': False,
+                                                                'allow_writing_files': False}}},
+              'regression_evaluation': {'primary_metric': 'rmse',
+                                        'metrics': ['mse', 'rmse', 'mae', 'r2', 'pearson'],
+                                        'target_transforms': ['euros', 'log_clipped']}},
+ 'hyperparameter_tuning': {'threshold_optimization': {'enabled': True,
+                                                      'metric': 'f1',
+                                                      'min_threshold': 0.2,
+                                                      'max_threshold': 0.8,
+                                                      'step': 0.025},
+                           'enabled': True,
+                           'method': 'optuna',
+                           'model': 'catboost',
+                           'scoring': 'f1',
+                           'random_state': 42,
+                           'nested_cv': {'enabled': True,
+                                         'outer': {'strategy': 'expanding_window',
+                                                   'use_validation_config': True},
+                                         'inner': {'strategy': 'expanding_window',
+                                                   'max_splits': 3,
+                                                   'validation_window_days': 180,
+                                                   'step_days': 180,
+                                                   'target_horizon_days': 90,
+                                                   'min_train_rows': 500,
+                                                   'min_validation_rows': 100}},
+                           'randomized': {'n_iter': 30, 'n_jobs': -1, 'verbose': 1},
+                           'grid': {'n_jobs': -1, 'verbose': 1},
+                           'optuna': {'n_trials': 15, 'sampler': 'tpe', 'n_jobs': 1},
+                           'regularization': {'train_f1_ceiling': 0.8,
+                                              'validation_f1_tolerance': 0.005,
+                                              'features': ['recency_ratio',
+                                                           'purchases_per_year',
+                                                           'value_vs_usual',
+                                                           'recent_count_share',
+                                                           'discount_pct',
+                                                           'value_per_line',
+                                                           'value_cv'],
+                                              'additional_features': ['avg_purchase_value_90d',
+                                                                      'avg_purchase_value_365d',
+                                                                      'avg_purchase_value_ratio',
+                                                                      'days_until_easter',
+                                                                      'days_until_christmas',
+                                                                      'days_until_black_friday'],
+                                              'models': {'random_forest': {'search_space': {'max_depth': {'type': 'int',
+                                                                                                          'low': 3,
+                                                                                                          'high': 8},
+                                                                                            'min_samples_leaf': {'type': 'int',
+                                                                                                                 'low': 15,
+                                                                                                                 'high': 40}},
+                                                                           'starting_trials': [{'max_depth': 5,
+                                                                                                'min_samples_leaf': 25},
+                                                                                               {'max_depth': 7,
+                                                                                                'min_samples_leaf': 15}]},
+                                                         'oblique_random_forest': {'search_space': {'estimator__tree__max_depth': {'type': 'int',
+                                                                                                                                   'low': 3,
+                                                                                                                                   'high': 8},
+                                                                                                    'estimator__tree__min_samples_leaf': {'type': 'int',
+                                                                                                                                          'low': 15,
+                                                                                                                                          'high': 40}},
+                                                                                   'starting_trials': [{'estimator__tree__max_depth': 5,
+                                                                                                        'estimator__tree__min_samples_leaf': 25},
+                                                                                                       {'estimator__tree__max_depth': 7,
+                                                                                                        'estimator__tree__min_samples_leaf': 15}]},
+                                                         'catboost': {'search_space': {'depth': {'type': 'int',
+                                                                                                 'low': 2,
+                                                                                                 'high': 5},
+                                                                                       'iterations': {'type': 'int',
+                                                                                                      'low': 100,
+                                                                                                      'high': 300,
+                                                                                                      'step': 50},
+                                                                                       'l2_leaf_reg': {'type': 'float',
+                                                                                                       'low': 3.0,
+                                                                                                       'high': 20.0}},
+                                                                      'starting_trials': [{'depth': 2,
+                                                                                           'iterations': 100,
+                                                                                           'l2_leaf_reg': 10.0},
+                                                                                          {'depth': 3,
+                                                                                           'iterations': 150,
+                                                                                           'l2_leaf_reg': 10.0}]},
+                                                         'hist_gradient_boosting': {'search_space': {'max_leaf_nodes': {'type': 'categorical',
+                                                                                                                        'choices': [4,
+                                                                                                                                    8,
+                                                                                                                                    12,
+                                                                                                                                    15]},
+                                                                                                     'min_samples_leaf': {'type': 'int',
+                                                                                                                          'low': 20,
+                                                                                                                          'high': 80,
+                                                                                                                          'step': 5},
+                                                                                                     'max_iter': {'type': 'categorical',
+                                                                                                                  'choices': [50,
+                                                                                                                              100,
+                                                                                                                              150]}},
+                                                                                    'starting_trials': [{'max_leaf_nodes': 8,
+                                                                                                         'min_samples_leaf': 45,
+                                                                                                         'max_iter': 100},
+                                                                                                        {'max_leaf_nodes': 4,
+                                                                                                         'min_samples_leaf': 60,
+                                                                                                         'max_iter': 50}]},
+                                                         'logistic_regression': {'search_space': {'C': {'type': 'float',
+                                                                                                        'low': 0.001,
+                                                                                                        'high': 10.0,
+                                                                                                        'log': True}},
+                                                                                 'starting_trials': [{'C': 1.0},
+                                                                                                     {'C': 0.1}]}}},
+                           'search_space': {'random_forest': {'optuna': {'n_estimators': {'type': 'int',
+                                                                                          'low': 100,
+                                                                                          'high': 400,
+                                                                                          'step': 100},
+                                                                         'max_depth': {'type': 'categorical',
+                                                                                       'choices': [5,
+                                                                                                   10,
+                                                                                                   20,
+                                                                                                   None]},
+                                                                         'min_samples_leaf': {'type': 'int',
+                                                                                              'low': 2,
+                                                                                              'high': 12},
+                                                                         'max_features': {'type': 'categorical',
+                                                                                          'choices': ['sqrt',
+                                                                                                      'log2',
+                                                                                                      0.5]}}},
+                                            'oblique_random_forest': {'optuna': {'n_estimators': {'type': 'int',
+                                                                                                  'low': 100,
+                                                                                                  'high': 300,
+                                                                                                  'step': 100},
+                                                                                 'estimator__project__n_components': {'type': 'categorical',
+                                                                                                                      'choices': [5,
+                                                                                                                                  10,
+                                                                                                                                  15]},
+                                                                                 'estimator__tree__max_depth': {'type': 'categorical',
+                                                                                                                'choices': [5,
+                                                                                                                            10,
+                                                                                                                            20,
+                                                                                                                            None]},
+                                                                                 'estimator__tree__min_samples_leaf': {'type': 'int',
+                                                                                                                       'low': 1,
+                                                                                                                       'high': 12}}},
+                                            'catboost': {'optuna': {'iterations': {'type': 'int',
+                                                                                   'low': 200,
+                                                                                   'high': 600,
+                                                                                   'step': 100},
+                                                                    'depth': {'type': 'int',
+                                                                              'low': 3,
+                                                                              'high': 8},
+                                                                    'learning_rate': {'type': 'float',
+                                                                                      'low': 0.01,
+                                                                                      'high': 0.2,
+                                                                                      'log': True},
+                                                                    'l2_leaf_reg': {'type': 'float',
+                                                                                    'low': 1.0,
+                                                                                    'high': 10.0}}}},
+                           'output': {'save_csv': True,
+                                      'save_txt': True,
+                                      'save_all_trials': True,
+                                      'save_best_parameters': True,
+                                      'save_outer_fold_results': True}}}
+
+NOTES
+-----------------------------------------------------------------
+Preprocessing is fitted separately on each training fold.
+Validation data is transformed without refitting learned imputers, encoders, or scalers.
+The 2024 holdout is excluded from cross-validation.
+Feature availability and leakage verification are not fully completed.
+Only customers who returned and have a known spend are used for training and validation.
+Metrics are computed in euros (original scale), also for models trained on log1p(spend).

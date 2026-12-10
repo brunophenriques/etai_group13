@@ -139,7 +139,7 @@ for year, train_fold, val_fold in temporal_cv(
         if task == "classification":
             assert pipeline.features.selection_ is not None
         else:
-            assert pipeline.features.selection_ is None
+            assert pipeline.features.selection_ is not None
         predictions = pipeline.predict(inputs)
         assert predictions.shape == (len(val_fold),) and np.isfinite(predictions).all()
         task_widths[f"{task}_features"] = selected.shape[1]

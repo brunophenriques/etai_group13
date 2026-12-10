@@ -1,6 +1,7 @@
 """Shared fitted model features for evaluation, tuning and label-free prediction."""
 
 from copy import deepcopy
+import numpy as np
 
 from src.feature_transformer import fit_feature_transformer, apply_feature_transformer
 from src.fold_preprocessing import NumericFeaturePreprocessor
@@ -58,7 +59,7 @@ class FittedTaskFeatures:
 
     Regression policy: imputation and engineering medians use the whole training
     fold; encoding/scaling and anomaly scoring use known-spend returners only.
-    Consensus selectors currently support classification only.
+    Consensus selection runs for both tasks (regression uses log(1 + spend)).
     """
 
     def __init__(self, config, task):
@@ -92,12 +93,16 @@ class FittedTaskFeatures:
         self.n_features_before_selection_ = X.shape[1]
         self.selection_ = None
         settings = cfg["preprocessing"]["feature_selection"]
-        if (self.task == "classification" and settings.get("enabled", False)
+        if (settings.get("enabled", False)
                 and settings.get("consensus", {}).get("enabled", False)):
-            target = columns["classification_target"]
+            if self.task == "regression":
+                # Spend is very skewed, so selection uses log(1 + spend).
+                y = np.log1p(raw_train[columns["regression_target"]])
+            else:
+                y = raw_train[columns["classification_target"]]
             date = cfg["preprocessing"]["date_features"]["source_column"]
             self.selection_ = run_feature_selection(
-                X, raw_train[target], raw_train[date], cfg, raw_train_fold=raw_train
+                X, y, raw_train[date], cfg, raw_train_fold=raw_train, task=self.task
             )
             X, _ = apply_consensus_selection(X, X, self.selection_, cfg)
         self.selected_features_ = list(X.columns)

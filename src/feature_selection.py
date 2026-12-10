@@ -5,14 +5,14 @@ import numpy as np
 import pandas as pd
 
 from boruta import BorutaPy
-from mrmr import mrmr_classif
+from mrmr import mrmr_classif, mrmr_regression
 
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.feature_selection import RFECV
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import Lasso, LogisticRegression
 
 from sklearn.feature_selection import RFE
-from sklearn.metrics import f1_score
+from sklearn.metrics import f1_score, r2_score
 
 from src.fold_preprocessing import prepare_numeric_fold
 from src.outliers import SCORE_COLUMN, build_anomaly_scorer
@@ -67,7 +67,7 @@ def temporal_inner_splits(dates, config, settings):
     return splits
 
 
-def select_mrmr(X, y, settings, random_state):
+def select_mrmr(X, y, settings, random_state, task="classification"):
     """Select features using minimum redundancy maximum relevance."""
 
     # Constant columns cannot contribute useful information.
@@ -78,7 +78,9 @@ def select_mrmr(X, y, settings, random_state):
 
     k = min(settings["n_features"], len(variable_columns))
 
-    selected = mrmr_classif(
+    mrmr_function = mrmr_regression if task == "regression" else mrmr_classif
+
+    selected = mrmr_function(
         X=X[variable_columns],
         y=y,
         K=k,
@@ -95,8 +97,7 @@ def select_mrmr(X, y, settings, random_state):
 
 
 def select_rfecv(
-    X, y, dates, raw_train_fold, config, settings, random_state
-):
+    X, y, dates, raw_train_fold, config, settings, random_state, task="classification"):
     """Temporal RFECV with fold-fitted preprocessing.
 
     Internal validation periods never participate in fitting
@@ -113,7 +114,13 @@ def select_rfecv(
 
     splits = temporal_inner_splits(dates, config, settings)
 
-    estimator = RandomForestClassifier(
+    forest = (
+        RandomForestRegressor if task == "regression"
+        else RandomForestClassifier
+    )
+    metric_name = "R2" if task == "regression" else "F1"
+
+    estimator = forest(
         n_estimators=settings["n_estimators"],
         min_samples_leaf=settings["min_samples_leaf"],
         random_state=random_state,
@@ -160,7 +167,7 @@ def select_rfecv(
         y_inner_train = y.iloc[train_idx]
         y_inner_val = y.iloc[val_idx]
 
-        if (
+        if task == "classification" and (
             y_inner_train.nunique() != 2
             or y_inner_val.nunique() != 2
         ):
@@ -172,7 +179,7 @@ def select_rfecv(
             raw_inner_train,
             raw_inner_val,
             config,
-            task="classification",
+            task=task,
         )
 
         transformer, columns = fit_feature_transformer(
@@ -260,23 +267,26 @@ def select_rfecv(
 
             predictions = selector.predict(X_inner_val)
 
-            scores.append(
-                f1_score(
-                    y_inner_val,
-                    predictions,
-                    zero_division=0,
+            if task == "regression":
+                scores.append(r2_score(y_inner_val, predictions))
+            else:
+                scores.append(
+                    f1_score(
+                        y_inner_val,
+                        predictions,
+                        zero_division=0,
+                    )
                 )
-            )
 
         records.append({
             "n_features": k,
-            "mean_f1": float(np.mean(scores)),
-            "std_f1": float(np.std(scores)),
+            "mean_score": float(np.mean(scores)),
+            "std_score": float(np.std(scores)),
         })
 
     scores_df = pd.DataFrame(records)
 
-    best_score = scores_df["mean_f1"].max()
+    best_score = scores_df["mean_score"].max()
     tolerance = settings["score_tolerance"]
     rule = settings["selection_rule"]
 
@@ -285,7 +295,7 @@ def select_rfecv(
 
     if rule == "conservative":
         eligible = scores_df[
-            scores_df["mean_f1"] >= best_score - tolerance
+            scores_df["mean_score"] >= best_score - tolerance
         ]
 
         # Preserve more features when scores are practically tied.
@@ -293,7 +303,7 @@ def select_rfecv(
 
     elif rule == "best":
         best_row = scores_df.loc[
-            scores_df["mean_f1"].idxmax()
+            scores_df["mean_score"].idxmax()
         ]
         selected_k = int(best_row["n_features"])
 
@@ -303,7 +313,7 @@ def select_rfecv(
         )
 
     print(
-        f"  RFECV: best inner F1={best_score:.4f}, "
+        f"  RFECV: best inner {metric_name}={best_score:.4f}, "
         f"selected features={selected_k}/{n_features}"
     )
 
@@ -325,10 +335,15 @@ def select_rfecv(
 
 
 
-def select_boruta(X, y, settings, random_state):
+def select_boruta(X, y, settings, random_state, task="classification"):
     """Boruta with Random Forest importance and shadow features."""
 
-    estimator = RandomForestClassifier(
+    forest = (
+        RandomForestRegressor if task == "regression"
+        else RandomForestClassifier
+    )
+
+    estimator = forest(
         n_estimators=200,
         max_depth=settings["max_depth"],
         random_state=random_state,
@@ -357,8 +372,21 @@ def select_boruta(X, y, settings, random_state):
     return status
 
 
-def select_logistic_l1(X, y, settings, random_state):
-    """L1-regularized logistic regression."""
+def select_logistic_l1(X, y, settings, random_state, task="classification"):
+    """L1-regularized linear model: logistic regression or Lasso."""
+
+    if task == "regression":
+        estimator = Lasso(
+            alpha=settings["regression_alpha"],
+            max_iter=settings["max_iter"],
+            random_state=random_state,
+        )
+        estimator.fit(X, y)
+        return pd.Series(
+            np.abs(estimator.coef_) > settings["tolerance"],
+            index=X.columns,
+            dtype=bool,
+        )
 
     estimator = LogisticRegression(
         l1_ratio=1,
@@ -379,7 +407,7 @@ def select_logistic_l1(X, y, settings, random_state):
     )
 
 
-def run_feature_selection(X, y, dates, config, raw_train_fold=None):
+def run_feature_selection(X, y, dates, config, raw_train_fold=None, task="classification"):
     """Run configured selectors and return one decision per feature."""
 
     settings = config["preprocessing"]["feature_selection"]
@@ -412,7 +440,7 @@ def run_feature_selection(X, y, dates, config, raw_train_fold=None):
 
     if methods["mrmr"]["enabled"]:
         results["mrmr"] = select_mrmr(
-            X, y, methods["mrmr"], random_state
+            X, y, methods["mrmr"], random_state, task
         )
 
     if methods["rfecv"]["enabled"]:
@@ -424,16 +452,17 @@ def run_feature_selection(X, y, dates, config, raw_train_fold=None):
             config,
             methods["rfecv"],
             random_state,
+            task
         )
 
     if methods["boruta"]["enabled"]:
         results["boruta"] = select_boruta(
-            X, y, methods["boruta"], random_state
+            X, y, methods["boruta"], random_state, task
         )
 
     if methods["logistic_l1"]["enabled"]:
         results["logistic_l1"] = select_logistic_l1(
-            X, y, methods["logistic_l1"], random_state
+            X, y, methods["logistic_l1"], random_state, task
         )
 
     if results.shape[1] == 0:

@@ -35,7 +35,7 @@ def config():
 
 def selection_spy(monkeypatch):
     calls = []
-    def select(X, y, dates, config, raw_train_fold=None):
+    def select(X, y, dates, config, raw_train_fold=None, task="Classification"):
         calls.append((X.copy(), y.copy(), dates.copy(), raw_train_fold.copy()))
         # Known consensus decisions exercise application and persisted column order.
         return pd.DataFrame({"feature": X.columns,
@@ -57,7 +57,7 @@ def test_pipeline_label_free_prediction_and_serialization(development, config, m
     pipeline = TaskPipeline(config, task, model).fit(train)
     expected = pipeline.predict(inputs)
     np.testing.assert_allclose(expected, pipeline.predict(query))
-    assert len(calls) == (1 if task == "classification" else 0)
+    assert len(calls) == 1
     assert list(pipeline.features.transform(inputs)) == pipeline.selected_features_
     assert pipeline.model.n_features_in_ == len(pipeline.selected_features_)
     for i in range(len(inputs)):
@@ -67,7 +67,7 @@ def test_pipeline_label_free_prediction_and_serialization(development, config, m
     assert np.isfinite(expected).all()
     # Prediction must not fit selection again or update engineered medians.
     pd.testing.assert_series_equal(pipeline.features.numeric.medians_, restored.features.numeric.medians_)
-    assert len(calls) == (1 if task == "classification" else 0)
+    assert len(calls) == 1
 
 
 def test_tuning_selection_fitted_separately_on_training_only(development, config, monkeypatch):
@@ -108,9 +108,8 @@ def test_engineering_medians_are_training_only(development, config):
 
 @pytest.mark.parametrize("method", ["isolation_forest", "lof"])
 def test_regression_detector_matches_evaluation_policy(development, config, monkeypatch, method):
-    def forbidden(*args, **kwargs):
-        raise AssertionError("Classification selection must not run for regression")
-    monkeypatch.setattr(shared, "run_feature_selection", forbidden)
+    # This test checks the detector policy only, so selection is switched off.
+    config["preprocessing"]["feature_selection"]["enabled"] = False
     config["anomaly"]["method"] = method
     train, query = development.iloc[:1800], development.iloc[1800:1810]
     fitted = FittedTaskFeatures(config, "regression")

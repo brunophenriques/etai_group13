@@ -51,6 +51,8 @@ The selected strategy can be activated or disabled through `preprocessing.featur
 
 ### Experimental Results
 
+#### Classification
+
 Classification experiments used expanding-window temporal cross-validation over 2020–2023, with a 90-day target-availability embargo.
 
 The following results were obtained for Random Forest before hyperparameter tuning:
@@ -68,6 +70,21 @@ The F1 improvement over baseline was small (+0.00322), and the PR-AUC decreased 
 
 Across the five evaluated models, Consensus 2/4 achieved the highest mean F1 for Random Forest, CatBoost, XGBoost and LightGBM. Logistic Regression performed best with Consensus 3/4.
 
+##### Regression
+
+Regression uses the same four selectors and the same consensus voting, with the regression version of each method: `mrmr_regression`, a Random Forest regressor for Boruta and for RFECV (scored with R² instead of F1), and Lasso (`regression_alpha: 0.01`) instead of L1 logistic regression. Selection is fitted within each fold on returning customers with known spend, using log(1 + spend) as target.
+
+Results for LassoCV (euros), the best model by mean RMSE:
+
+| Strategy | Mean RMSE (€) | Mean MAE (€) | Mean R² | Mean Features |
+|---|---:|---:|---:|---:|
+| Baseline (no selection) | 2,064.5 | 1,323.2 | 0.369 | 82.3 |
+| Consensus 4/4 | 2,063.4 | 1,324.0 | 0.369 | 73.3 |
+| Consensus 3/4 | 2,040.6 | 1,306.1 | 0.389 | 49.3 |
+| Consensus 2/4 | **2,040.7** | **1,301.0** | **0.393** | **27.3** |
+
+Consensus 2/4 reduced the regression feature space by about 67%. It gave the lowest RMSE for most models (Ridge, Lasso, CatBoost, XGBoost and CatBoost on the log target); for LassoCV it tied with 3/4 on RMSE but had the best MAE and R². Random Forest and LightGBM performed best with Consensus 3/4. As in classification, the gains are small compared with fold-to-fold variation, so the main benefit is a much smaller feature set with equal or slightly better performance. The same threshold (`apply_threshold: 2`) is used for both tasks.
+
 ### Configuration and Execution
 
 The `config.yaml` file is the single source of configuration for Feature Engineering, Feature Selection, enabled methods, algorithm parameters and consensus thresholds.
@@ -77,6 +94,20 @@ Run the configured classification pipeline:
 ```bash
 python -m src.evaluate_models --task classification
 ```
+
+Run the configured regression pipeline:
+
+```bash
+python -m src.evaluate_models --task regression
+```
+
+Save the regression selection votes per fold:
+
+```bash
+python -m src.run_feature_selection --task regression
+```
+
+The regression consensus strategies were compared by changing `apply_threshold` in `config.yaml` and running the regression pipeline for each value.
 
 Run the dedicated consensus comparison:
 
@@ -103,4 +134,4 @@ All eight Feature Selection unit tests passed during the initial integration.
 - Computational costs of the selection methods are not included in the model-training performance metrics.
 - The 2024 holdout remains reserved for final evaluation after model selection and hyperparameter tuning.
 
-**Current status:** Consensus 2/4 is integrated as the leading Feature Selection candidate for the next modeling stage. It is not yet a finalized or independently validated model configuration.
+**Current status:** Consensus 2/4 is integrated as the leading Feature Selection candidate for both classification and regression. It is not yet a finalized or independently validated model configuration.

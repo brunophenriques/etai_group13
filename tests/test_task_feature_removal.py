@@ -81,6 +81,8 @@ def test_classification_features_are_not_affected():
 
 def test_regression_drops_the_variables_and_only_those():
     config = load_config()
+    # This test checks the removal only, so selection is switched off.
+    config["preprocessing"]["feature_selection"]["enabled"] = False
     train = first_fold(config)
 
     kept = FittedTaskFeatures(config, "regression")

@@ -172,21 +172,21 @@ def test_vote_counts_and_tentative_decisions(monkeypatch, config, data):
     monkeypatch.setattr(
         fs,
         "select_mrmr",
-        lambda X, y, settings, random_state:
+        lambda X, y, settings, random_state, task="classification":
             pd.Series([True, False, False], index=X.columns),
     )
 
     monkeypatch.setattr(
         fs,
         "select_rfecv",
-        lambda X, y, dates, raw_train_fold, config, settings, random_state:
+        lambda X, y, dates, raw_train_fold, config, settings, random_state, task="classification":
             pd.Series([True, True, False], index=X.columns),
     )
 
     monkeypatch.setattr(
         fs,
         "select_boruta",
-        lambda X, y, settings, random_state:
+        lambda X, y, settings, random_state, task="classification":
             pd.Series(
                 pd.array([True, pd.NA, False], dtype="boolean"),
                 index=X.columns,
@@ -196,7 +196,7 @@ def test_vote_counts_and_tentative_decisions(monkeypatch, config, data):
     monkeypatch.setattr(
         fs,
         "select_logistic_l1",
-        lambda X, y, settings, random_state:
+        lambda X, y, settings, random_state, task="classification":
             pd.Series([True, False, True], index=X.columns),
     )
 

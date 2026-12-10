@@ -1,6 +1,7 @@
 
 """Run feature selection experiments across temporal folds."""
 
+import argparse
 from datetime import datetime
 from pathlib import Path
 
@@ -15,16 +16,17 @@ from src.feature_transformer import (
 )
 from src.validation import temporal_cv
 from src.feature_selection import run_feature_selection
+from src.pipeline_preprocessing import FittedTaskFeatures
 
 
-def main():
+def main(task="classification"):
     config = load_config()
 
     settings = config["preprocessing"]["feature_selection"]
 
-    if not settings["consensus"]["enabled"]:
+    if not settings["enabled"] or not settings["consensus"]["enabled"]:
         raise ValueError(
-            "Enable feature_selection.consensus in config.yaml."
+            "Enable feature_selection and feature_selection.consensus in config.yaml."
         )
 
     target = config["columns"]["classification_target"]
@@ -43,10 +45,11 @@ def main():
     train = prepare_rows(train, config)
 
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+    prefix = "regression_" if task == "regression" else ""
 
     output_dir = (
         Path(config["paths"]["results"])
-        / f"feature_selection_{timestamp}"
+        / f"{prefix}feature_selection_{timestamp}"
     )
     output_dir.mkdir(parents=True, exist_ok=False)
 
@@ -63,45 +66,58 @@ def main():
     ):
         print(f"\n=== FEATURE SELECTION — FOLD {year} ===")
 
-        # Fit preprocessing on training fold only.
-        prepared_train, _, _ = prepare_numeric_fold(
-            train_fold,
-            val_fold,
-            config,
-            task="classification",
-        )
+        if task == "regression":
+            # Same fitted steps as the regression pipeline: returners with known
+            # spend, task features, anomaly score and log(1 + spend) as target.
+            fitted = FittedTaskFeatures(config, "regression")
+            fitted.fit_transform(train_fold)
+            selection = fitted.selection_
+            print(
+                f"Train: {len(fitted.training_index_)} rows | "
+                f"Features: {fitted.n_features_before_selection_}"
+            )
 
-        transformer, columns = fit_feature_transformer(
-            prepared_train,
-            config,
-            task="classification",
-        )
+        else:
 
-        X_train = apply_feature_transformer(
-            prepared_train,
-            transformer,
-            columns,
-            config,
-        )
+            # Fit preprocessing on training fold only.
+            prepared_train, _, _ = prepare_numeric_fold(
+                train_fold,
+                val_fold,
+                config,
+                task="classification",
+            )
 
-        y_train = train_fold[target]
-        dates = train_fold[date_column]
+            transformer, columns = fit_feature_transformer(
+                prepared_train,
+                config,
+                task="classification",
+            )
 
-        if y_train.isna().any() or y_train.nunique() != 2:
-            raise ValueError(f"Invalid target in fold {year}.")
+            X_train = apply_feature_transformer(
+                prepared_train,
+                transformer,
+                columns,
+                config,
+            )
 
-        print(
-            f"Train: {len(X_train)} rows | "
-            f"Features: {X_train.shape[1]}"
-        )
+            y_train = train_fold[target]
+            dates = train_fold[date_column]
 
-        selection = run_feature_selection(
-            X_train,
-            y_train,
-            dates,
-            config,
-            raw_train_fold=train_fold,
-        )
+            if y_train.isna().any() or y_train.nunique() != 2:
+                raise ValueError(f"Invalid target in fold {year}.")
+
+            print(
+                f"Train: {len(X_train)} rows | "
+                f"Features: {X_train.shape[1]}"
+            )
+
+            selection = run_feature_selection(
+                X_train,
+                y_train,
+                dates,
+                config,
+                raw_train_fold=train_fold,
+            )
 
         # Every feature must receive exactly one decision
         # per active selection method.
@@ -179,4 +195,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Feature selection across temporal folds.")
+    parser.add_argument(
+        "--task", choices=["classification", "regression"], default="classification"
+    )
+    main(parser.parse_args().task)

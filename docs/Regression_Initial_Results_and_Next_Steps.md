@@ -968,3 +968,38 @@ Pending, in order of priority:
     spending only for predicted returners and the expected value `P(return) x spend`.
 7.  **Client interface** (probability and decision of a repeat purchase, and expected spend), **SHAP and LIME** for both models
     (globally and for individual customers), and the **README** with instructions for Mac and Windows.
+
+
+------------------------------------------------------------------------
+
+## 14. Feature selection for regression (10 December 2026)
+
+### 14.1 What was done
+
+Regression now uses the same consensus feature selection as classification, with the regression version of each selector: `mrmr_regression`, a Random Forest regressor for Boruta and for RFECV (scored with R²), and Lasso (`regression_alpha: 0.01`) instead of L1 logistic regression. Selection is fitted inside each fold on returning customers with known spend, with log(1 + spend) as target, and a feature is removed when at least two of the four selectors reject it (`apply_threshold: 2`). `warehouse`, `commercial_zone` and `document_series` are still removed by hand before selection (Section 7).
+
+### 14.2 Consensus threshold
+
+The four strategies were compared with the regression pipeline on the same folds (2020–2023). Results for LassoCV (euros), the best model by mean RMSE:
+
+| Strategy | Mean RMSE (€) | Mean MAE (€) | Mean R² | Mean features |
+|---|---:|---:|---:|---:|
+| No selection | 2,064.5 | 1,323.2 | 0.369 | 82.3 |
+| Consensus 4/4 | 2,063.4 | 1,324.0 | 0.369 | 73.3 |
+| Consensus 3/4 | 2,040.6 | 1,306.1 | 0.389 | 49.3 |
+| Consensus 2/4 | **2,040.7** | **1,301.0** | **0.393** | **27.3** |
+
+Consensus 2/4 gave the lowest RMSE for most models (Ridge, Lasso, CatBoost, XGBoost and CatBoost on the log target); for LassoCV it tied with 3/4 on RMSE but had the best MAE and R². Random Forest and LightGBM performed best with 3/4. The gains are small compared with fold-to-fold variation; the main benefit is a feature set about 67% smaller with equal or slightly better performance.
+
+### 14.3 Retention of the new features
+
+Consensus 2/4 kept 30, 29, 32 and 18 of the 82–83 encoded features in folds 2020–2023.
+
+- **Purchase averages and ratio** had the following retention counts by feature. `avg_purchase_value_90d` (1/4 folds), `avg_purchase_value_365d` (4/4 folds), `avg_purchase_value_ratio` (0/4 folds).
+- **Calendar distances** had the following retention counts by feature. `days_until_easter` (4/4 folds), `days_until_christmas` (4/4 folds), `days_until_black_friday` (4/4 folds).
+- **Regression-only features** had the following retention counts by feature. `expected_spend_90d` (4/4 folds), `spend_per_year` (4/4 folds), `recent_count_x_value` (4/4 folds), `min_vs_mean` (4/4 folds), `margin_pct` (4/4 folds), `gap_cv` (4/4 folds), `max_vs_mean` (0/4 folds), `spend_trend` (0/4 folds), `recent_spend_share` (0/4 folds).
+- **`purchase_year`** was rejected in all four folds (0/4 folds), which answers the open point in Sections 9.5 and 13.5.
+
+[Feature selection by fold](../results/regression_feature_selection_2026-12-09_23-29-15-075269/feature_stability.csv) · [No selection](../results/regression_no_selection_2026-12-10_00-00-09-990554/regression_summary.txt) · [4/4](../results/regression_consensus_4of4_2026-12-10_00-30-23-412752/regression_summary.txt) · [3/4](../results/regression_consensus_3of4_2026-12-10_00-19-37-740676/regression_summary.txt) · [2/4](../results/regression_consensus_2of4_2026-12-09_23-55-38-058997/regression_summary.txt)
+
+**Status:** Step 1 (feature selection for regression) is completed. Still open: whether the hand removal of `warehouse`, `commercial_zone` and `document_series` should be replaced by the selection (Section 7.4 says it should be revisited once selection exists).
