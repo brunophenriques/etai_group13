@@ -625,10 +625,7 @@ of the leading models.
 
 This is consistent with the classification results, where the feature selection process discards these variables in most folds. However, the two tasks handle them differently: classification relies on fold-level feature selection, whereas regression uses an explicit task-specific exclusion because no feature selection is currently applied.
 
-**Limits of this evidence:** the comparison is based on four noisy folds, so it shows that no impact could be
-detected, not that the impact is zero. The three features were only tested together, and the decision rests
-mainly on points 2 and 3. The decision should be revisited only if a later step (tuning or feature selection)
-gives a reason to do so.
+> **Update (10 December 2026):** this manual removal has been replaced by the feature selection. The three variables now enter as candidates and the selection discards them in every fold (Section 14.4). The decision below is kept as a record of the first analysis.
 
 ------------------------------------------------------------------------
 
@@ -705,6 +702,8 @@ associated with:
 
 ### 9.4 Feature selection
 
+> **Resolved (10 December 2026):** regression now has its own selection (log(1 + spend) target, `mrmr_regression`, Random Forest regressor with R² in RFECV, Lasso). See Section 14.
+
 Feature selection is enabled in the current pipeline. Confirm that
 selection is performed using only the training portion of each fold and
 that the selection procedure is suitable for regression. The
@@ -736,7 +735,7 @@ inadvertently.
 
 The sequence below reflects what has been completed since the first version of this document.
 
-### Step 1 --- Feature selection for regression (to do)
+### Step 1 --- Feature selection for regression (completed on 10 December 2026, see Section 14)
 
 Regression currently has no feature selection. Evaluate regression-specific methods inside each training fold
 (for example, coefficients of a regularized linear model, importance by permutation, and the regression versions of
@@ -942,7 +941,7 @@ configuration for MAE-oriented experiments with tree models; `log_smeared` is ke
 
 ### 13.4 Verification
 
--   36 development tests pass (`test_pipeline_integration`, `test_task_feature_removal`, `test_invalid_prior_mean`,
+-   36 development tests pass (`test_pipeline_integration`, `test_task_feature_removal` (deleted on 10 December, see Section 14.4), `test_invalid_prior_mean`,
     `test_target_transform`, `test_tuning_cache`). `test_full_temporal_preprocessing` and `test_imputation_contract` completed without
     errors in the run before baseline v2 and should be repeated before the final delivery.
 -   The results of the pipeline run match those of the independent script used during development
@@ -959,7 +958,7 @@ Pending, in order of priority:
 1.  **Regression delivery** (`regression_delivery.py`): training with a saved model, and batch prediction that writes
     `ID, repeat_purchase_90d, spend_next_90d` for the rows predicted to return, reusing the saved classifier without retraining
     or changing it. This is also how the coherence between classification and regression is ensured.
-2.  **Feature selection for regression** (assigned): including `purchase_year` and the nine regression-only features.
+2.  **Feature selection for regression** (completed on 10 December, Section 14): including `purchase_year` and the nine regression-only features.
 3.  **Error analysis** of the finalists (residuals by spending range, high spenders, by fold).
 4.  **Hyperparameter tuning** of CatBoost and Random Forest with the temporal validation (Lasso and Ridge already choose `alpha`
     by cross-validation); never on the 2024 holdout.
@@ -967,7 +966,7 @@ Pending, in order of priority:
 6.  **Final model selection and 2024 holdout evaluation** (RMSE, MAE and R² for returning customers), plus a comparison of
     spending only for predicted returners and the expected value `P(return) x spend`.
 7.  **Client interface** (probability and decision of a repeat purchase, and expected spend), **SHAP and LIME** for both models
-    (globally and for individual customers), and the **README** with instructions for Mac and Windows.
+    (globally and for individual customers).
 
 
 ------------------------------------------------------------------------
@@ -976,7 +975,7 @@ Pending, in order of priority:
 
 ### 14.1 What was done
 
-Regression now uses the same consensus feature selection as classification, with the regression version of each selector: `mrmr_regression`, a Random Forest regressor for Boruta and for RFECV (scored with R²), and Lasso (`regression_alpha: 0.01`) instead of L1 logistic regression. Selection is fitted inside each fold on returning customers with known spend, with log(1 + spend) as target, and a feature is removed when at least two of the four selectors reject it (`apply_threshold: 2`). `warehouse`, `commercial_zone` and `document_series` are still removed by hand before selection (Section 7).
+Regression now uses the same consensus feature selection as classification, with the regression version of each selector: `mrmr_regression`, a Random Forest regressor for Boruta and for RFECV (scored with R²), and Lasso (`regression_alpha: 0.01`) instead of L1 logistic regression. Selection is fitted inside each fold on returning customers with known spend, with log(1 + spend) as target, and a feature is removed when at least two of the four selectors reject it (`apply_threshold: 2`). Until 10 December `warehouse`, `commercial_zone` and `document_series` were still removed by hand before selection (Section 7); this was replaced by the selection itself in Section 14.4.
 
 ### 14.2 Consensus threshold
 
@@ -1002,4 +1001,54 @@ Consensus 2/4 kept 30, 29, 32 and 18 of the 82–83 encoded features in folds 20
 
 [Feature selection by fold](../results/regression_feature_selection_2026-12-09_23-29-15-075269/feature_stability.csv) · [No selection](../results/regression_no_selection_2026-12-10_00-00-09-990554/regression_summary.txt) · [4/4](../results/regression_consensus_4of4_2026-12-10_00-30-23-412752/regression_summary.txt) · [3/4](../results/regression_consensus_3of4_2026-12-10_00-19-37-740676/regression_summary.txt) · [2/4](../results/regression_consensus_2of4_2026-12-09_23-55-38-058997/regression_summary.txt)
 
-**Status:** Step 1 (feature selection for regression) is completed. Still open: whether the hand removal of `warehouse`, `commercial_zone` and `document_series` should be replaced by the selection (Section 7.4 says it should be revisited once selection exists).
+### 14.4 `warehouse`, `commercial_zone` and `document_series`: from manual removal to selection
+
+**Decision (10 December 2026):** the manual removal for regression was deleted. The three variables are candidates for both tasks and the consensus selection decides, fold by fold. The mechanism that supported the manual removal (`preprocessing.feature_selection.drop_columns_by_task`, `remove_variables`, `task_variables_to_remove` and `tests/test_task_feature_removal.py`) was removed from the code because nothing else used it. `drop_columns` keeps only `ID`, `customer_id` and `random_noise`. Classification is unchanged.
+
+**Why selection instead of a manual rule.** A manual removal is only standard for variables that are invalid or unavailable at prediction time. For anything else, the usual practice is to let a validated criterion decide, inside each fold, so that the decision uses only training data and is consistent with classification. Experiment B (Section 7) measured the effect of the removal but did not use the selection.
+
+**Result.** With the three variables as candidates, the RFECV starts from 89, 89, 90 and 91 columns (82–83 before). None of the columns of the three variables survives in any fold (`results/regression_feature_selection_2026-12-10_22-30-58-860539/feature_stability.csv`).
+
+| Variable | Candidate columns | Folds in which it was rejected by consensus | Mean rejection votes (of 4) |
+|---|---|---|---:|
+| `warehouse` | Warehouse 1, Warehouse 3, Unknown | 4 of 4 (all three columns) | 3.50 |
+| `commercial_zone` | Zone 4, Other (rare zones are grouped) | 4 of 4 (both columns) | 3.50 |
+| `document_series` | Series 1, Series 3 | 4 of 4 | 2.75 |
+| `document_series` | Series 2 (present in 2 folds only) | 2 of 2 | 3.00 |
+
+**Effect on performance** (RMSE in euros, mean of the four folds, target in euros, consensus 2/4). Run of 10 December with the three variables as candidates against the run with the manual removal:
+
+| Model | Manual removal | Selection decides | Difference |
+|---|---:|---:|---:|
+| Lasso CV | 2,040.7 | 2,045.4 | +4.7 |
+| Ridge CV | 2,041.7 | 2,046.1 | +4.4 |
+| Random Forest | 2,091.8 | 2,096.6 | +4.8 |
+| CatBoost | 2,087.5 | 2,108.3 | +20.8 |
+
+The differences are small compared with the variation between folds, as in Experiment B. The selected features per fold are 30, 30, 32 and 20, and the temporal preprocessing test reproduces these counts.
+
+**Additional reason against these variables: drift over time.** The selection only sees 2020–2023 and cannot detect changes that happen later, so we checked the distribution by year across train and test:
+
+| Variable | Train | Test (May 2025 – Oct 2026) |
+|---|---|---|
+| `document_series` | Only Series 1 until 2021 and only Series 2 since 2022; it behaves like a time marker | 100% Series 2 (constant) |
+| `commercial_zone` | 92–99% Zone 4 | Zone 4 drops to 51% in 2026; Zone 1 (36%) and Zone 5 (4%) never appear in training |
+| `warehouse` | 97% Warehouse 1 | Unchanged, except 7 rows of a new Warehouse 2 |
+
+No invalid values were found in the three variables. Their only quality issue is missing values (`warehouse` 4.0% in train and 3.0% in test; `commercial_zone` and `document_series` 1.0% in train and none in test), which the pipeline already handles. Because `document_series` and `commercial_zone` change after the validation period, keeping them out is also the safer choice for the test period, whatever the selection does in a new fold. Classification keeps both as candidates and may be exposed to the same drift; this should be raised with the classification owners.
+
+### 14.5 Which features the selection removes
+
+Summary of `feature_stability.csv` (91 candidate columns, four folds, rejection by at least two of the four selectors):
+
+| Group | Columns |
+|---|---:|
+| Rejected in all four folds | 51 |
+| Rejected in one to three folds (unstable) | 25 |
+| Never rejected (stable core) | 15 |
+
+-   **Stable core (15):** `spend_per_year`, `spend_365d`, `prior_total_spend`, `recent_count_x_value`, `days_until_easter`, `spend_180d`, `margin_pct`, `value_per_line`, `purchases_per_year`, `expected_spend_90d`, `min_vs_mean`, `gap_cv`, `days_until_christmas`, `avg_purchase_value_365d` and `N_ Detalhes`.
+-   **Rejected in all folds (51):** most calendar columns (`purchase_day_of_week` 0, 1, 2, 3, 5 and 6; `purchase_month` 1, 2, 4, 5, 7, 8, 10, 11 and 12), the three variables above, rare categories of `payment_type` (Other, Unknown, Maybe Tomorrow Payment 7 and 9) and `salesperson` (Other, Unknown, VLOOKUP Master 2 and 7), `frequency__transport_method`, and 20 numeric columns: `Total Bruto`, `Total Imp_`, `Total a Pagar`, `Total Portes`, `Total Desc_ Global`, `Custo`, `invoice_count_current_purchase`, `purchase_year`, `customer_tenure_days`, `purchase_count_365d`, `prior_min_purchase_value`, `prior_std_gap_days`, `discount_pct`, `value_vs_usual`, `value_cv`, `recent_count_share`, `recent_spend_share`, `spend_trend`, `avg_purchase_value_ratio` and `max_vs_mean`.
+-   **Consistency with the earlier analysis:** `spend_per_year` and `expected_spend_90d` were the two most important features in the ablation of the regression features and are never rejected; `max_vs_mean`, which added nothing in the ablation, is rejected in every fold; `purchase_year` is rejected in every fold (2.75 votes), which answers the open point of Section 13.5.
+
+

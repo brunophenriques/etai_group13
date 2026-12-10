@@ -26,6 +26,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-
 data/cache/
 /models/*.joblib
+
+# CatBoost training output
+catboost_info/

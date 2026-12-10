@@ -373,11 +373,9 @@ preprocessing:
       - customer_id
       - random_noise
 
-    drop_columns_by_task:
-      regression:
-        - warehouse
-        - commercial_zone
-        - document_series
+    # warehouse, commercial_zone and document_series are NOT removed by hand: they are
+    # candidates for both tasks and the consensus selection decides (per fold).
+    # document_series and commercial_zone drift in time (see docs).
 
     consensus:
       enabled: true

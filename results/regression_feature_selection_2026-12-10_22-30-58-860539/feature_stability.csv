@@ -1,0 +1,92 @@
+feature,folds_present,mean_selected_votes,mean_rejected_votes,folds_rejected_by_consensus
+categorical__purchase_day_of_week_0,4,0.5,3.5,4
+categorical__purchase_day_of_week_1,4,0.5,3.5,4
+categorical__purchase_day_of_week_2,4,0.5,3.5,4
+categorical__purchase_day_of_week_3,4,0.5,3.5,4
+categorical__purchase_month_1,4,0.5,3.5,4
+categorical__purchase_month_12,4,0.5,3.5,4
+categorical__purchase_month_2,4,0.5,3.5,4
+categorical__purchase_month_5,4,0.5,3.5,4
+categorical__warehouse_Final Excel Warehouse 1,4,0.5,3.5,4
+categorical__warehouse_Final Excel Warehouse 3,4,0.5,3.5,4
+categorical__warehouse_Unknown,4,0.5,3.5,4
+rare_categorical__commercial_zone_Decorative Dashboard Zone 4,4,0.5,3.5,4
+rare_categorical__commercial_zone_Other,4,0.5,3.5,4
+rare_categorical__payment_type_Other,4,0.5,3.5,4
+rare_categorical__payment_type_Unknown,4,0.5,3.5,4
+rare_categorical__salesperson_Other,4,0.5,3.5,4
+rare_categorical__salesperson_Unknown,4,0.5,3.5,4
+categorical__purchase_month_10,4,0.75,3.25,4
+categorical__purchase_month_11,4,0.75,3.25,4
+categorical__purchase_month_4,4,0.75,3.25,4
+numeric__Total Imp_,4,0.75,3.25,4
+numeric__Total a Pagar,4,0.75,3.25,4
+numeric__invoice_count_current_purchase,4,0.75,3.25,4
+rare_categorical__payment_type_Maybe Tomorrow Payment 7,4,0.75,3.25,4
+rare_categorical__salesperson_VLOOKUP Master 2,4,0.75,3.25,4
+rare_categorical__salesperson_VLOOKUP Master 7,4,0.75,3.25,4
+categorical__document_series_Ctrl Z Series 1,4,1.25,2.75,4
+categorical__document_series_Ctrl Z Series 3,4,1.25,2.75,4
+numeric__Total Desc_ Global,4,1.25,2.75,4
+numeric__discount_pct,4,1.25,2.75,4
+numeric__prior_std_gap_days,4,1.25,2.75,4
+numeric__purchase_year,4,1.25,2.75,4
+numeric__recent_count_share,4,1.25,2.75,4
+numeric__value_vs_usual,4,1.25,2.75,4
+rare_categorical__payment_type_Maybe Tomorrow Payment 9,4,1.25,2.75,4
+categorical__purchase_day_of_week_5,4,1.5,2.5,4
+categorical__purchase_day_of_week_6,4,1.5,2.5,4
+numeric__avg_purchase_value_ratio,4,1.5,2.5,4
+numeric__customer_tenure_days,4,1.25,2.5,4
+categorical__purchase_month_7,4,1.75,2.25,4
+categorical__purchase_month_8,4,1.75,2.25,4
+frequency__transport_method,4,1.75,2.25,4
+numeric__Total Portes,4,1.75,2.25,4
+numeric__max_vs_mean,4,1.75,2.25,4
+numeric__prior_min_purchase_value,4,1.75,2.25,4
+numeric__purchase_count_365d,4,1.75,2.25,4
+numeric__recent_spend_share,4,1.75,2.25,4
+numeric__spend_trend,4,1.75,2.25,4
+numeric__value_cv,4,1.75,2.25,4
+numeric__Custo,4,2.0,2.0,4
+numeric__Total Bruto,4,2.0,2.0,4
+categorical__purchase_month_6,4,1.0,3.0,3
+categorical__purchase_day_of_week_4,4,1.25,2.75,3
+numeric__avg_purchase_value_90d,4,1.75,2.25,3
+numeric__spend_90d,4,2.0,2.0,3
+numeric__Total Liquido,4,1.75,1.75,3
+numeric__recency_ratio,4,2.25,1.75,3
+rare_categorical__payment_type_Maybe Tomorrow Payment 12,4,2.25,1.75,3
+categorical__document_series_Ctrl Z Series 2,2,1.0,3.0,2
+rare_categorical__salesperson_VLOOKUP Master 4,4,2.0,2.0,2
+numeric__prior_max_purchase_value,4,2.5,1.5,2
+numeric__prior_mean_gap_days,4,2.5,1.5,2
+rare_categorical__payment_type_Maybe Tomorrow Payment 10,1,0.0,4.0,1
+numeric__purchase_count_30d,4,2.5,1.5,1
+numeric__purchase_count_90d,4,2.5,1.5,1
+categorical__purchase_month_3,4,2.75,1.25,1
+categorical__purchase_month_9,4,2.75,1.25,1
+numeric__days_until_black_friday,4,2.75,1.25,1
+numeric__prior_mean_purchase_value,4,2.75,1.25,1
+numeric__prior_purchase_count,4,2.75,1.25,1
+numeric__prior_std_purchase_value,4,2.25,1.25,1
+numeric__purchase_count_180d,4,2.75,1.25,1
+numeric__spend_30d,4,2.75,1.25,1
+rare_categorical__salesperson_VLOOKUP Master 1,4,2.75,1.25,1
+numeric__Total Desc_ Linha,4,3.0,1.0,1
+numeric__days_since_previous_purchase,4,2.75,0.75,1
+numeric__N_ Detalhes,4,2.75,1.0,0
+numeric__avg_purchase_value_365d,4,3.0,1.0,0
+numeric__days_until_christmas,4,3.0,1.0,0
+numeric__expected_spend_90d,4,3.0,1.0,0
+numeric__gap_cv,4,3.0,1.0,0
+numeric__min_vs_mean,4,3.0,1.0,0
+numeric__purchases_per_year,4,3.0,1.0,0
+numeric__value_per_line,4,3.25,0.75,0
+numeric__margin_pct,4,3.5,0.5,0
+numeric__spend_180d,4,3.5,0.5,0
+numeric__days_until_easter,4,3.75,0.25,0
+numeric__prior_total_spend,4,4.0,0.0,0
+numeric__recent_count_x_value,4,3.75,0.0,0
+numeric__spend_365d,4,4.0,0.0,0
+numeric__spend_per_year,4,4.0,0.0,0
