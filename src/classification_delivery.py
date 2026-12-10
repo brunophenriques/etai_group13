@@ -1,4 +1,9 @@
-"""Train the selected classifier or generate a Kaggle submission."""
+"""Refit a configured classifier or regenerate its ordered Kaggle submission.
+
+Legacy and finalist profiles preserve separate settings and artifact names. The
+saved pipeline owns preprocessing and its threshold; prediction never refits them.
+This is a local batch CLI, not a production API, UI, or regression delivery service.
+"""
 
 import argparse
 from copy import deepcopy

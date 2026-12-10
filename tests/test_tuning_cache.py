@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from src.tuning_cache import TuningCache
+from src.tune_models import TuningCache
 
 
 def main():

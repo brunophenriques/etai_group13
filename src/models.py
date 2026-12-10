@@ -1,3 +1,10 @@
+"""Build configured classification and regression estimators without fitting them.
+
+The oblique classifier bags sparse-projection/tree pipelines. Regression euro/log
+comparisons are wrapped separately by with_target_transform during evaluation;
+TaskPipeline does not implicitly apply that target transformation.
+"""
+
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier

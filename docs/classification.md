@@ -1,5 +1,10 @@
 # 90-day repeat purchase classification
 
+For code navigation, stage-by-stage safeguards, tuning-profile differences, and
+oral-defense questions, see the [technical study guide](DEFENSE_GUIDE.md).
+Classification is essentially complete; this does not imply completed regression,
+production deployment, or a full explainability component.
+
 We set out to predict whether a customer would make another purchase within 90 days of their current one. Our five main models are Random Forest, Oblique Random Forest, Histogram Gradient Boosting, CatBoost and Logistic Regression. Regularization reduced the training-to-validation gaps across all five. Random Forest led the 2020–2023 development comparison, while Histogram Gradient Boosting led the 2024 follow-up at its selected threshold.
 
 ## 1. Initial model comparison

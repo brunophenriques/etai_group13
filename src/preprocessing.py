@@ -1,4 +1,10 @@
-"""Preprocessing utilities for the ETAI classification project."""
+"""Shared domain cleaning, historical recovery, and deterministic feature framing.
+
+prepare_rows is safe before temporal splitting because it learns no statistics.
+Recovery helpers require caller-supplied available history. Fitted imputation lives
+in src.imputation; engineered features and their fitted medians live in
+src.fold_preprocessing. Older imputer helpers remain for historical diagnostics.
+"""
 
 import pandas as pd
 import numpy as np

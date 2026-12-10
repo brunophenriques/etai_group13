@@ -2,6 +2,13 @@
 
 ## Feature Engineering & Feature Selection
 
+For the current end-to-end implementation and project status, see the
+[defense study guide](DEFENSE_GUIDE.md). The historical comparisons below retain
+their original results and limitations. Engineering formulas now live with fitted
+numeric preparation in [`fold_preprocessing.py`](../src/fold_preprocessing.py).
+Seven features are enabled by default; six further average/calendar candidates
+are implemented and offered by the thirteen-feature finalist profile.
+
 ### Feature Engineering
 
 Seven engineered features were integrated into the temporal preprocessing pipeline:

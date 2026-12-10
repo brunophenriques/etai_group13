@@ -4,7 +4,7 @@
 from src.data_loader import load_config, load_development_data
 from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
-from src.tuning_validation import make_inner_folds
+from src.validation import make_inner_folds
 
 
 def main():

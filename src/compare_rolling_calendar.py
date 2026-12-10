@@ -18,7 +18,7 @@ from joblib import parallel_config
 
 from src.data_loader import load_config
 from src.evaluate_models import run_evaluation
-from src.feature_engineering import configured_engineered_features
+from src.fold_preprocessing import configured_engineered_features
 
 
 AVERAGES = ["avg_purchase_value_90d", "avg_purchase_value_365d", "avg_purchase_value_ratio"]

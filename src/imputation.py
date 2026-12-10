@@ -1,4 +1,10 @@
-"""Train-only, serializable imputation shared by both prediction tasks."""
+"""Training-only imputation, persisted task pipelines, and imputation experiments.
+
+ImputationPreprocessor stores predictor donors and available customer history.
+TaskPipeline delegates full feature fitting to FittedTaskFeatures using local imports
+to avoid a dependency cycle. The comparison functions below preserve a historical
+selection protocol; they are not the configured final-estimator factory.
+"""
 import argparse
 from copy import deepcopy
 import hashlib

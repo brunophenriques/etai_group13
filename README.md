@@ -10,12 +10,23 @@ See [integration and reproduction](docs/imputation.md), the executed
 
 ## Project layout
 
+For the complete current implementation, evidence, limitations, and professor
+questions, study [the defense guide](docs/DEFENSE_GUIDE.md). Classification is
+essentially complete; regression and the wider deployment/explainability work are
+not presented as finished. See the [module map](docs/README.md) for shared code
+versus experimental scripts.
+
 - `src/`: data loading, preprocessing, feature transformation, and temporal splits.
 - `tests/`: regression checks and exploratory diagnostics.
 - `docs/`: [project structure and preprocessing workflow](docs/README.md).
 - `results/`: configured destination for evaluation artifacts.
 - `notebooks/`: exploratory data analysis.
 - `Project_data/`: raw CSV datasets referenced by the configuration.
+
+The source has 24 Python files (50 overall). Engineering formulas and fitted
+numeric preparation live together in `src/fold_preprocessing.py`; inner and outer
+temporal validation in `src/validation.py`; tuning and its matrix cache in
+`src/tune_models.py`. Existing CLI module locations are unchanged.
 
 Run development verification with the explicit pytest and module commands in
 [tests/README.md](tests/README.md). The pytest command executes the new integration

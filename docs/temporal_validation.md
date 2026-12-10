@@ -1,5 +1,12 @@
 # Temporal Validation & Feature Importance Diagnostics
 
+Current implementation map: outer and tuning-inner splits are in
+[`validation.py`](../src/validation.py); RFECV retains its different inner split
+policy in [`feature_selection.py`](../src/feature_selection.py). The historical
+`diagnose_rfecv.py` fits outer preprocessing before sklearn RFECV and should not be
+confused with the current selector's independently fitted inner preprocessing.
+See the [defense guide](DEFENSE_GUIDE.md) for the complete lifecycle and limitations.
+
 ## 1. Overview
 
 This document describes the temporal validation diagnostics conducted for the ETAI Group 13 classification pipeline.

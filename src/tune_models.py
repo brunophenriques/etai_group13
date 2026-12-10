@@ -1,5 +1,12 @@
 
-"""Nested temporal hyperparameter tuning with fold caching."""
+"""Classification-only nested temporal search and its prepared-matrix cache.
+
+Ordinary tuning selects parameters and thresholds inside each outer training fold.
+Opt-in constrained and finalist profiles have different trial-selection policies;
+the explicit exploratory-holdout mode is not a fresh independent final evaluation.
+TuningCache stores matrices, not its manager instance. Source fingerprints include
+the consolidated implementations so structural edits invalidate old cache entries.
+"""
 
 import argparse
 import hashlib
@@ -11,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from pprint import pformat
 
+import joblib
 import numpy as np
 import pandas as pd
 
@@ -20,9 +28,7 @@ from joblib import parallel_config
 
 from src.data_loader import PROJECT_ROOT, load_config, load_development_data
 from src.preprocessing import prepare_rows
-from src.validation import temporal_cv
-from src.tuning_validation import make_inner_folds
-from src.tuning_cache import TuningCache
+from src.validation import temporal_cv, make_inner_folds
 from sklearn.metrics import (
     f1_score,
     precision_score,
@@ -40,15 +46,76 @@ PREPROCESSING_FILES = [
     "src/fold_preprocessing.py",
     "src/feature_transformer.py",
     "src/validation.py",
-    "src/tuning_validation.py",
     "src/data_loader.py",
     "src/outliers.py",
-    "src/feature_engineering.py",
     "src/feature_selection.py",
     "src/pipeline_preprocessing.py",
     "src/tune_models.py",
-    "src/tuning_cache.py",
 ]
+
+
+class TuningCache:
+    """Store and reuse prepared temporal-fold data."""
+
+    def __init__(self, cache_dir="data/cache/tuning"):
+        self.cache_dir = Path(cache_dir)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def make_key(
+        self,
+        outer_year,
+        inner_index,
+        config,
+        train_df,
+        val_df,
+        code_version,
+    ):
+        """Hash fold data, preprocessing settings and code version."""
+
+        fingerprint = {
+            "outer_year": outer_year,
+            "inner_index": inner_index,
+            "preprocessing": config["preprocessing"],
+            "columns": config["columns"],
+            "anomaly": config.get("anomaly"),
+            "validation": config.get("validation"),
+            "random_state": config.get("random_state"),
+            "train_data": joblib.hash(train_df),
+            "val_data": joblib.hash(val_df),
+            "code_version": code_version,
+        }
+
+        serialized = json.dumps(
+            fingerprint,
+            sort_keys=True,
+            default=str,
+        )
+
+        return hashlib.sha256(
+            serialized.encode("utf-8")
+        ).hexdigest()
+
+    def get_or_compute(self, key, compute_fn):
+        """Load cached data or compute and save it."""
+
+        cache_path = self.cache_dir / f"{key}.joblib"
+
+        if cache_path.exists():
+            print(f"[CACHE HIT] {key[:12]}")
+            return joblib.load(cache_path)
+
+        print(f"[CACHE MISS] {key[:12]}")
+
+        result = compute_fn()
+
+        temporary_path = cache_path.with_suffix(".tmp")
+        try:
+            joblib.dump(result, temporary_path)
+            temporary_path.replace(cache_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+
+        return result
 
 
 def preprocessing_version():

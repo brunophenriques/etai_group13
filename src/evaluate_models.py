@@ -1,3 +1,10 @@
+"""Compare configured estimators on development-only temporal outer folds.
+
+Both tasks use FittedTaskFeatures. Classification reports probability and threshold
+metrics; regression evaluates known-spend returners in euros, including configured
+target-transform comparisons. This runner writes reports, not deployable models.
+"""
+
 import argparse
 import json
 from pathlib import Path
@@ -23,7 +30,7 @@ from src.outliers import anomaly_settings
 from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
 from src.pipeline_preprocessing import FittedTaskFeatures
-from src.feature_engineering import configured_engineered_features
+from src.fold_preprocessing import configured_engineered_features
 
 # Classification metrics
 METRICS = {

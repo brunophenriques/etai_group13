@@ -1,0 +1,963 @@
+# ETAI technical defense study guide
+
+This is a study guide to the implementation on the refactoring branch based on
+`main` commit `9ee7c78`, not a claim that the ETAI project is finished. Every student
+should be able to trace the entire pipeline and distinguish implementation facts,
+recorded experimental observations, and work still needed. Read the code links
+alongside the explanations. Configuration examples describe the checked-in values;
+historical result snapshots can legitimately contain different values.
+
+## Contents
+
+1. [Status and evidence rules](#1-status-and-evidence-rules)
+2. [Repository and function map](#2-repository-and-function-map)
+3. [End-to-end lifecycle](#3-end-to-end-lifecycle)
+4. [Raw data and observation contract](#4-raw-data-and-observation-contract)
+5. [Temporal validation](#5-temporal-validation)
+6. [Cleaning, recovery, and imputation](#6-cleaning-recovery-and-imputation)
+7. [Engineered features](#7-engineered-features)
+8. [Encoding and scaling](#8-encoding-and-scaling)
+9. [Optional anomaly scoring](#9-optional-anomaly-scoring)
+10. [Feature selection](#10-feature-selection)
+11. [Classification algorithms and metrics](#11-classification-algorithms-and-metrics)
+12. [Tuning and caching](#12-tuning-and-caching)
+13. [Classification evidence and decisions](#13-classification-evidence-and-decisions)
+14. [Final refit and prediction](#14-final-refit-and-prediction)
+15. [Regression: implemented scope and unfinished work](#15-regression-implemented-scope-and-unfinished-work)
+16. [Diagnostics and explainability status](#16-diagnostics-and-explainability-status)
+17. [Verification, compatibility, and limitations](#17-verification-compatibility-and-limitations)
+18. [Professor questions](#18-professor-questions)
+19. [Brief presentation route and future additions](#19-brief-presentation-route-and-future-additions)
+
+## 1. Status and evidence rules
+
+| Component | Status on this branch | What can accurately be defended |
+| --- | --- | --- |
+| Classification | Essentially complete | Temporal model comparisons, selection/tuning studies, five finalist profiles, documented holdout follow-up, and recorded Kaggle submissions. |
+| Shared preprocessing and validation | Implemented and covered by contracts | Training-only learned state, task-specific masks, label-free transformation, temporal embargo, and serialization checks. |
+| Regression | In progress | Estimator registry, conditional regression evaluation, target-transform comparisons, reusable prediction infrastructure, and preliminary imputation/anomaly experiments. No final regression recommendation is established here. |
+| Local classification delivery | Implemented | Batch train/predict CLI, joblib persistence, stored thresholds, and ordered submission CSV generation. |
+| Production deployment | Not implemented in this source tree | No served API, UI, authentication, deployment packaging, or operational monitoring is supplied. Local delivery is not proof of a deployed application. |
+| Explainability | Partial historical diagnostics; wider component in progress | Permutation/native importance code and saved results exist. A complete final-model explanation workflow, SHAP integration, and validated business interpretations are not supplied. |
+| Combined classification/spend prediction | Experimental | The imputation comparison evaluates a hard-gated combination. It is not a finished production two-stage product. |
+
+Sources of truth are [configuration](../config.yaml), the linked implementation,
+saved CSV/TXT/JSON artifacts, and executed notebook cells. The
+[classification report](classification.md) records public Kaggle scores; they
+cannot be recomputed from unlabeled competition data here. Tables below label those
+as reported external scores, not locally revalidated metrics. No new algorithm or
+model-selection decision is implied by the structural refactor.
+
+## 2. Repository and function map
+
+The three consolidations leave 24 source Python files, 25 test Python files, and
+`results/organize_results.py`: **50 Python files total**, down from 53. No forwarding
+modules were added. Existing command modules remain in place.
+
+| Responsibility | Important implementation | Interaction / retained fitted state |
+| --- | --- | --- |
+| Read configuration and data | [`data_loader.py`](../src/data_loader.py): `PROJECT_ROOT`, `load_config`, `load_development_data`, `load_data` | Configuration and raw DataFrames enter the lifecycle. Development loader excludes years >= holdout year; full loader also opens test/customer files. |
+| Domain preparation | [`preprocessing.py`](../src/preprocessing.py): `prepare_rows`, `prepare_model_features`, recovery/cleaning helpers | Deterministic dates, forbidden-feature exclusion, domain rules, and caller-supplied historical recovery. |
+| Fitted imputation | [`imputation.py`](../src/imputation.py): `ImputationPreprocessor`, `structural_masks` | Stores training history, donor medians/modes, optional multivariate imputer/scaler, and feature schema. |
+| Engineering and numeric fold state | [`fold_preprocessing.py`](../src/fold_preprocessing.py): `configured_engineered_features`, `add_engineered_features`, `NumericFeaturePreprocessor`, `prepare_numeric_fold` | Applies formulas after imputation and learns engineered replacement medians on training only. |
+| Encoding/scaling | [`feature_transformer.py`](../src/feature_transformer.py): `RareCategoryEncoder`, `FrequencyEncoder`, `fit_feature_transformer`, `apply_feature_transformer` | Retains category groups, frequency maps, scaler statistics, input columns, and encoded output names. |
+| Selection | [`feature_selection.py`](../src/feature_selection.py): `run_feature_selection`, `select_rfecv`, `apply_consensus_selection` | Produces votes on training columns; applies a frozen subset without refitting. |
+| Optional anomaly feature | [`outliers.py`](../src/outliers.py): `AnomalyScore`, `build_anomaly_scorer` | Stores a training-fitted detector; appends one score, removes no rows. |
+| Complete feature lifecycle | [`pipeline_preprocessing.py`](../src/pipeline_preprocessing.py): `FittedTaskFeatures` | Owns numeric preparation, transformer, detector, training mask, selection table, and selected names. |
+| Complete model lifecycle | [`imputation.py`](../src/imputation.py): `TaskPipeline.fit`, `predict` | Owns copied configuration, fitted features, and estimator. Classification `predict` returns probabilities. |
+| Time splits | [`validation.py`](../src/validation.py): `temporal_split`, `temporal_cv`, `make_inner_folds` | Outer/yearly and tuning-inner folds share embargo rules but retain different window construction. |
+| Estimators | [`models.py`](../src/models.py): `build_models`, `build_regression_models`, `oblique_random_forest`, `with_target_transform` | Constructs configured models; does not fit preprocessing. |
+| Model comparison | [`evaluate_models.py`](../src/evaluate_models.py): `run_evaluation`, `run_regression_evaluation`, metric helpers, `save_results` | Fits per-fold models, aggregates metrics, and saves timestamped reports. |
+| Search | [`tune_models.py`](../src/tune_models.py): `prepare_matrices`, `search_parameters`, `optimize_threshold`, `configure_regularization`, `run_tuning`, `TuningCache` | Separates fitting/search from outer evaluation; stores reusable prepared matrices. |
+| Local delivery | [`classification_delivery.py`](../src/classification_delivery.py): `delivery_config`, `train_classifier`, `write_submission` | Final eligibility filter, persisted pipeline, saved threshold, sample-ID ordering. |
+
+[`docs/README.md`](README.md) lists all ten standalone experiment/diagnostic modules.
+They remain separate academic experiments. Some manually assemble an older model
+matrix; do not assume they are identical to the final shared lifecycle. In
+particular, `diagnose_rfecv.py` is not the current `select_rfecv` implementation.
+
+`preprocessing.py` retains older standalone imputer APIs used by legacy checks.
+`imputation.py` retains comparison factories and reports beside the reusable
+classes. These are preserved work, not new competing production implementations.
+
+## 3. End-to-end lifecycle
+
+```text
+config.yaml + raw transactions
+  -> load development population (exclude 2024 and later)
+  -> prepare_rows (dates only; no learned statistics)
+  -> temporal outer training/validation split with label embargo
+  -> fit FittedTaskFeatures on outer training rows
+       ImputationPreprocessor: domain rules + training-only donors/history
+       NumericFeaturePreprocessor: formulas + training-only replacement medians
+       task eligibility mask
+       fitted category grouping / encoding / scaling
+       optional training-fitted anomaly score
+       classification-only consensus selection
+  -> transform outer validation with frozen feature state
+  -> fit configured estimator; predict probabilities; evaluate
+```
+
+Tuning inserts inner temporal splits **inside the outer training portion**, repeats
+the complete feature fit on each inner training set, and selects settings before
+outer evaluation. RFECV adds another inner preparation lifecycle during feature
+selection. These nested fits cost time but prevent validation statistics entering
+the selection process.
+
+Final submission training is a different phase. It refits the chosen profile on
+all labeled purchases whose outcomes were available before the configured test
+start. It saves features and model together. Prediction loads this state and never
+calls a fit method.
+
+**Defense distinction:** choosing the model, evaluating the selection procedure,
+evaluating a holdout, and refitting for submission are separate activities. Do not
+describe the submission refit as another independent evaluation.
+
+## 4. Raw data and observation contract
+
+**Implementation:** `load_config`, `load_development_data`, `load_data`, and
+`prepare_rows`. Configuration: `paths`, `columns`,
+`preprocessing.date_features`, `drop_rows_without_purchase_date`, and
+`validation.holdout_year`.
+
+An observation represents a purchase, not one unique customer. Its classification
+target is `repeat_purchase_90d`; its spending target is `spend_next_90d`.
+`customer_id` links historical recovery but is excluded from estimator inputs.
+`ID` is preserved for submission alignment, not used as a predictor. Data already
+contains historical counts/spend windows; this project does not recompute the
+entire raw transaction-history feature store.
+
+The development loader reads the training CSV and filters dates to years before
+2024, retaining missing dates until deterministic row preparation handles them.
+It never opens the competition test CSV. `prepare_rows` parses dates with coercion
+and drops undated rows when the configured switch is true. It learns no global
+medians, categories, or coefficients, so it can safely precede temporal splitting.
+
+The broader loader opens training, test, and customer metadata. It remains useful
+for historical analysis but is not the development-only contract. Customer
+metadata is configured disabled and is not joined by the shared fitted lifecycle.
+Having a configuration block or an exploratory join does not establish an enabled
+production feature path.
+
+Historical imputation metadata records 5,634 dated development rows, 65 missing-date
+rows in the raw input, and 119 returners with unknown spending. These are population
+facts for that experiment, not counts to force into every later task/fold.
+Source: [metadata](../results/imputation_selection/metadata.json).
+
+**Challenge:** does removing identifiers prove all features are leakage-free?
+No. It prevents direct identifiers/targets entering the estimator, but supplied
+history windows must also have been constructed using only information available
+at the purchase. Temporal splits cannot independently certify upstream provenance.
+
+## 5. Temporal validation
+
+**Implementation:** `validation.temporal_split`, `temporal_cv`, and
+`make_inner_folds`; RFECV uses `feature_selection.temporal_inner_splits`.
+
+### Outer comparison
+
+Default configuration is expanding-window validation in 2020, 2021, 2022, and 2023.
+For validation starting at time `S`, training must satisfy:
+
+```text
+purchase_date + Timedelta(days=90) < S
+```
+
+The inequality is strict. Training purchases immediately before validation cannot
+have known 90-day outcomes. Chronological order alone is insufficient without this
+label-availability embargo. Validation ranges include both configured endpoints.
+Empty folds, missing dates, and overlapping indices produce errors rather than
+silently relaxing the policy.
+
+In sliding mode, purchases must also be on/after `S - DateOffset(years=train_years)`.
+This is a calendar-year window, not a fixed `365 * years` approximation. Default
+sliding length is three years, but expanding remains the selected default.
+
+Historical fold verification:
+
+| Year | Training rows | Validation rows | Last-purchase to first-validation gap |
+| --- | ---: | ---: | ---: |
+| 2020 | 2,578 | 670 | 95 days |
+| 2021 | 3,234 | 782 | 91 days |
+| 2022 | 4,004 | 628 | 91 days |
+| 2023 | 4,705 | 767 | 91 days |
+
+Source: [temporal diagnostics](temporal_validation.md). These are historical split
+counts; supervised eligibility filtering can further restrict a model's training rows.
+
+### Tuning inner validation
+
+`make_inner_folds` only receives the outer training portion. Defaults under
+`hyperparameter_tuning.nested_cv.inner` are up to three 180-day validation windows,
+stepped by 180 days, with minimum 500 training and 100 validation rows. Inner
+windows are `[start, end)`. Valid folds are returned in chronological order. Inner
+and outer horizon settings must agree. Insufficient history fails explicitly.
+
+RFECV instead places candidate cutoffs at positions between 45% and 80% of ordered
+training rows. Its sample requirements and number of splits come from
+`preprocessing.feature_selection.methods.rfecv`. This is a different selection
+problem; the two inner splitters are not interchangeable.
+
+### Why not random CV or only recent history?
+
+Random CV mixes future purchasing conditions into training and can use labels not
+yet available at the validation date. It does not match predicting later purchases.
+A three-year sliding alternative was actually tested; the recorded comparison did
+not improve overall performance. See [window experiment](../results/temporal_window_comparison_2026-11-24_22-50-43-681526/strategy_summary.csv)
+and [interpretation](temporal_validation.md). Do not claim sliding windows are
+universally worse or that the experiment proves the absence of temporal drift.
+
+Dates and `purchase_date` assumptions are not uniformly generalized: the yearly
+and inner splitters use that column internally. Changing only a source-column
+configuration value is not proof that arbitrary date schemas are supported.
+
+## 6. Cleaning, recovery, and imputation
+
+**Implementation:** domain helpers in `preprocessing.py`; fitted orchestration in
+`ImputationPreprocessor`. Output feeds engineering, not the estimator directly.
+
+### Operation order and meaning
+
+`fit` derives a predictor schema excluding configured identifiers, both targets,
+and the source date from numeric donors. It stores available training customer/date
+history. Its deterministic preparation then:
+
+1. Converts dates and records original missingness.
+2. Converts invalid 365-day spending, inconsistent historical maxima, and negative
+   historical gaps to missing values.
+3. Fills structural missingness caused by insufficient prior purchases.
+4. Recovers a historical mean from prior total spend / prior purchase count.
+5. Recovers missing recency from the latest strictly earlier training purchase.
+6. Retains missingness, recovery, correction, and insufficient-history indicators.
+
+Structural absence is different from an unexpected missing measurement. For
+example, a purchase with no previous purchases has no historical recency; a zero
+placeholder encodes that domain condition. It should not become a donor suggesting
+an established customer's unknown gap is zero.
+
+`structural_masks` excludes these placeholders from numeric donor statistics. The
+fitted implementation supports median, mean, KNN, and iterative strategies. Empty
+donor columns use zero and a dedicated flag. Targets are never imputed.
+
+`transform` reuses training state. KNN/iterative estimates fill missing configured
+target columns, with nonnegative estimates, while remaining numeric missing values
+receive fitted fallback statistics. Here "target columns" means columns being
+imputed, **not prediction labels**. Observed valid values are preserved.
+
+Historical recovery uses `merge_asof` with backward direction and
+`allow_exact_matches=False`; same-day records cannot donate to one another.
+Other query rows never extend the saved history. This makes prediction invariant
+to query batch composition, but can leave history stale in a continuing stream.
+The latest earlier available training purchase is assumed to be the true previous
+purchase; this assumption is documented, not guaranteed by incomplete extracts.
+
+### Active settings and alternatives
+
+Active configuration uses median numerical imputation and categorical `Unknown`.
+History recovery for categories is an available alternative, not the active default.
+Mode is another supported strategy. The recovery candidate list contains payment,
+warehouse, and salesperson; `transport_method` is kept unknown when missing.
+
+Important controls are under `preprocessing`: `historical_gaps`,
+`historical_purchase_values`, `recency`, `spend_365d`, `numeric_imputation`, and
+`categorical_missing`. `numeric_imputation.fit_on` must be `train_fold_only`.
+Some historical rules are hard-coded, such as thresholds in `structural_masks`;
+do not assume every descriptive YAML option dynamically controls every helper.
+Imputation indicators are generated, but current model framing excludes them via
+`feature_selection.include_imputation_indicators: false`.
+
+KNN and iterative inputs use a training-fitted `RobustScaler`. Iterative uses
+BayesianRidge, `sample_posterior=False`, and seed 42: it is single imputation, not
+multiple imputation and not a random-forest imputer.
+
+### What the actual comparison showed
+
+The saved comparison evaluated five candidate combinations with two fixed models
+per task over four folds: 80 model fits. It used historical three-year sliding
+windows; that differs from today's default expanding comparison.
+Its KNN candidates used uniform weights, whereas the operational KNN alternative
+defaults to distance weights in YAML. Preserve that distinction when reproducing it.
+
+| Candidate | Mean classification F1 | Preliminary conditional-regression MAE |
+| --- | ---: | ---: |
+| Median + Unknown | 0.715440 | 1438.552329 |
+| Median + mode | 0.718601 | 1438.170465 |
+| KNN k=5 + Unknown | 0.715112 | 1440.312388 |
+| KNN k=10 + Unknown | 0.718827 | 1437.891648 |
+| Iterative BayesianRidge + Unknown | 0.717033 | 1440.017401 |
+
+Source: [selection summary](../results/imputation_selection/selection_summary.csv).
+Median + Unknown met the declared tolerance of 0.005 F1 from the classification
+best and 1% MAE from the regression best; the simpler option was selected.
+These are selection scores and preliminary regression evidence, not unbiased final
+performance or a finalized regression model. The fixed comparison estimators and
+tolerances remain in `imputation.py`; they are not the delivery model factory.
+
+**Challenge:** why not choose the highest F1 imputer? The observed difference fell
+inside the predeclared practical tolerance; simplicity was the stated selection
+rule. This does not prove equal performance in every future population.
+
+## 7. Engineered features
+
+**Implementation:** `fold_preprocessing.configured_engineered_features`,
+`add_engineered_features`, `_days_until_event`, and `NumericFeaturePreprocessor`.
+Configuration: `preprocessing.feature_engineering.enabled` and `features`.
+
+Imputation first creates usable domain predictors. Formulas then derive purchase
+frequency, relative value, recency, and calendar relationships. Zero/invalid
+denominators create missing values rather than fabricated ratios. The numeric
+preprocessor converts infinities to missing, fits replacement medians using the
+training portion only, and reuses them on validation. An entirely unavailable
+engineered column falls back to zero.
+
+Let `historical_mean = prior_total_spend / prior_purchase_count`, retained only
+when positive. The formulas are:
+
+| Feature | Formula / meaning | Default |
+| --- | --- | --- |
+| `recency_ratio` | `days_since_previous_purchase / positive(prior_mean_gap_days)` | On |
+| `purchases_per_year` | `prior_purchase_count / (max(customer_tenure_days, 30) / 365)` | On |
+| `value_vs_usual` | `Total a Pagar / positive(historical_mean)` | On |
+| `recent_count_share` | `purchase_count_90d / positive(purchase_count_365d)` | On |
+| `discount_pct` | `Total Desc_ Linha / positive(Total Bruto)` | On |
+| `value_per_line` | `Total Liquido / positive(N_ Detalhes)` | On |
+| `value_cv` | `prior_std_purchase_value / positive(historical_mean)` | On |
+| `avg_purchase_value_90d` | `spend_90d / positive(purchase_count_90d)` | Off |
+| `avg_purchase_value_365d` | `spend_365d / positive(purchase_count_365d)` | Off |
+| `avg_purchase_value_ratio` | 90-day average / positive(365-day average) | Off |
+| `days_until_easter` | Days to the next Easter, including today as zero | Off |
+| `days_until_christmas` | Days to the next 25 December | Off |
+| `days_until_black_friday` | Days to Friday after November's fourth Thursday | Off |
+
+Calendar dates are normalized; when the current year's event has passed, use the
+following year's occurrence. These are known calendar facts, not future observed
+customer behavior. Ratios are fractions; the name `discount_pct` does not mean the
+code multiplies by 100. The finalist profile explicitly offers all thirteen
+candidates even though the ordinary configuration enables seven.
+
+The features express hypotheses rather than causal effects: spending relative to
+usual behavior may predict return, and tenure-adjusted frequency may summarize
+engagement. Experiments, not those plausible stories alone, determine usefulness.
+The purchase-average ratio was not retained in the recorded four-fold finalist
+outer selections. All feature definitions remain available regardless.
+
+The [four-variant experiment](../results/rolling_calendar_2026-12-09_01-52-21/comparison.csv)
+compared original, averages, calendar, and combined candidates. Leading mean F1s
+were 0.7381, 0.7397, 0.7366, and 0.7359 respectively, with different leading forest
+models. A small gain for one model does not establish a universal improvement.
+See [classification analysis](classification.md) for paired model comparisons and
+[retention evidence](../results/rolling_calendar_2026-12-09_01-52-21/selected_new_features.csv).
+
+**Challenge:** does engineering use all data? Formula evaluation uses each row's
+available predictors. Replacement values are learned only from training. Any
+upstream historical-window provenance still needs its own justification.
+
+## 8. Encoding and scaling
+
+**Implementation:** `prepare_feature_frame`, `fit_feature_transformer`, and
+`apply_feature_transformer` in `feature_transformer.py`. Output is a named numeric
+DataFrame for anomaly scoring and selection.
+
+Date preparation extracts year, month, and day of week. Month/day of week are
+configured categories; year remains numeric. The raw date, identifiers, both
+targets, and `random_noise` are excluded. Explicit forbidden-feature checks provide
+a second guard against label/ID leakage. Generated imputation indicators are
+removed under the active configuration.
+
+`ColumnTransformer` fits training-only transformations:
+
+- Ordinary categories use dense one-hot encoding, no dropped first level, and
+  unknown categories ignored.
+- Configured rare groups use training counts. Current count thresholds are 20 for
+  transport/payment, 30 for salesperson, and 60 for commercial zone. `Unknown`
+  remains distinct. A genuine frequent `Other` category is protected from a
+  collision with the generated grouped label.
+- Classification frequency-encodes `payment_type`; regression frequency-encodes
+  `transport_method`. Values are relative training frequencies; unseen unmatched
+  levels map to zero. This uses no target statistics.
+- Numeric values use `RobustScaler` by default; standard and passthrough are
+  implemented alternatives. The candidates list is not an automatic scaler search.
+
+Controls: `preprocessing.encoding` (including `frequency_columns_by_task`,
+`rare_categories`, `handle_unknown`, `drop_first`) and `preprocessing.scaling`.
+Passing no task intentionally uses the legacy one-hot baseline. Therefore an old
+taskless notebook/diagnostic need not reproduce the current task-specific matrix.
+
+`apply_feature_transformer` checks the expected input-column set, restores training
+order, applies the fitted transformer, preserves row indices/output names, and
+rejects remaining missing or nonfinite values. This is how inference stays aligned
+with the estimator's training schema.
+
+**Challenge:** why scale tree inputs? The shared matrix also serves linear and
+distance-based methods; scaling is a configured common preparation choice, not a
+claim that every tree needs it. A scaler is never refitted on validation/test data.
+The categorical notebook explores encoding alternatives; do not invent a numerical
+benefit for frequency encoding without checking its recorded outputs.
+
+## 9. Optional anomaly scoring
+
+**Implementation:** `AnomalyScore` after encoding/scaling and before selection.
+`anomaly.method` currently equals `none`. Available methods are Isolation Forest
+and novelty-mode Local Outlier Factor (LOF).
+
+The detector fits only the current training matrix and adds one `anomaly_score`.
+No row is removed. Isolation Forest stores the negated `score_samples` value;
+LOF uses a log transform to reduce extreme-score magnitude. LOF's training
+`fit_transform` uses `negative_outlier_factor_`, whereas unseen rows use novelty
+scoring. Replacing the training call with a generic `fit().transform()` would alter
+behavior. RFECV rebuilds an enabled score on each inner training split.
+
+Configuration controls detector size/neighbors, all versus continuous columns,
+and excluded fields. `purchase_year` is excluded by default because calendar drift
+can otherwise make future purchases appear unusual for that reason alone.
+
+The preserved classification comparison (three models, no feature selection)
+reported mean F1 of 0.7148 without a score, 0.7177 with Isolation Forest, and 0.7152
+with LOF. The differences were small relative to fold variation; the score remains
+disabled. Source: [anomaly study](anomaly_score.md) and its
+[saved classification artifacts](../results/outliers_classification/).
+These results do not prove anomalies are errors or that deletion would help.
+
+**Challenge:** why retain a disabled stage? It preserves an implemented, tested
+alternative and the academic experiment. A configurable option is not a claim it
+belongs in the selected model.
+
+## 10. Feature selection
+
+**Implementation:** `run_feature_selection`, four `select_*` functions,
+`temporal_inner_splits`, and `apply_consensus_selection`.
+Configuration: `preprocessing.feature_selection.methods` and `consensus`.
+
+Selection operates on encoded columns, not necessarily whole original variables.
+The caller supplies raw training rows, labels, and dates as well as the transformed
+matrix. The runner stably orders training rows chronologically and retains aligned
+labels/raw rows. It rejects duplicate names and nonfinite inputs.
+
+| Method | Actual implementation | Important settings / limitation |
+| --- | --- | --- |
+| mRMR | `mrmr_classif`, after constant-column exclusion | Up to 30 columns; target relevance balanced against redundancy. |
+| Temporal RFECV | Explicit search over feature counts using sklearn `RFE` on independently prepared inner splits | 150-tree forest, minimum leaf 5, step 0.15, minimum 10 features, up to three temporal cutoffs, minimum 500/100 rows. |
+| Boruta | `BorutaPy` with forest importance and randomized shadow features | 100 iterations maximum, depth 5, automatic tree count; confirmed/rejected/tentative outcomes. |
+| Logistic L1 | `LogisticRegression` with `liblinear`, `l1_ratio=1`, C=0.1 | Coefficient magnitudes above 1e-6 are retained; max_iter=5000. |
+
+RFECV here is not simply `sklearn.RFECV.fit` on one preprocessed matrix. For each
+inner split it refits imputation, engineering medians, encoders/scalers, and optional
+anomaly detection. Encoded inner matrices are reindexed to the outer training
+column universe with zeros for absent levels. Each candidate feature count is
+evaluated with selectors fitted on inner training only. Under the conservative
+rule, it keeps the **largest** feature set within 0.005 F1 of the best mean inner
+score. A final RFE is then fitted on the full outer training portion.
+
+This safeguards learned statistics, but the outer training feature-name universe
+is still used for alignment. It is more precise to state that limitation than to
+claim complete independence of every inner preprocessing design choice.
+
+Each active method votes selected, rejected, or tentative. Boruta tentative votes
+are neither confirmed nor rejected. The vote totals are built only from method
+columns. At current threshold 2, a feature is removed if **at least two methods
+reject it**. It is not a rule requiring two positive selections. Thresholds for
+reported removal candidates and actual application are separate configuration
+fields (`rejection_threshold` and `apply_threshold`).
+
+`FittedTaskFeatures` applies consensus only for classification when both selection
+and consensus are enabled. Regression never runs these classification selectors.
+Prediction applies saved selected names; it does not rerun selection.
+
+### Recorded selection comparison
+
+| Random Forest strategy | Mean F1 | Mean average precision | Mean columns |
+| --- | ---: | ---: | ---: |
+| No selection | 0.73489 | 0.83567 | 96.5 |
+| Reject 4/4 | 0.73434 | 0.83631 | 84.5 |
+| Reject at least 3/4 | 0.73494 | 0.83632 | 51.5 |
+| Reject at least 2/4 | 0.73811 | 0.83533 | 32.0 |
+
+Source: [consensus artifacts](../results/consensus_models_2026-11-24_18-54-13-520084/consensus_models_summary.csv)
+and [selection report](feature_engineering_selection.md). The principal evidence
+is about reducing dimensionality by 66.8% with comparable performance. The small
+F1 increase and slight average-precision decrease do not establish definitive
+generalization improvement. Choosing the consensus on the same development folds
+introduces selection optimism. Different selectors provide different relevance
+criteria, not independent causal evidence.
+
+## 11. Classification algorithms and metrics
+
+**Implementation:** `models.MODEL_REGISTRY`, `build_models`, and
+`evaluate_models.run_evaluation`. Controls: `modeling.models`, `random_state`, and
+`modeling.evaluation`.
+
+The registry contains 11 classifiers plus the dummy reference:
+
+| Family | Models | Technical role and caution |
+| --- | --- | --- |
+| Constant baseline | DummyClassifier (`prior`) | Reports class-prior probabilities; at threshold 0.5 it predicts the majority class. In these folds that is repeat purchase. |
+| Linear | Logistic Regression | Regularized additive log-odds; C controls inverse regularization strength. Coefficients depend on transformed units/correlations. |
+| Single tree | Decision Tree | Nonlinear splits; minimum leaves reduce overly specific rules. |
+| Bagged trees | Random Forest; Oblique Random Forest | Reduce tree variance. The oblique implementation bags sparse-random-projection/tree pipelines, not a custom optimizer of arbitrary oblique splits. |
+| Conditional density | Gaussian Naive Bayes | Simple probabilistic reference; conditional-independence/Gaussian assumptions can be restrictive. |
+| Boosting | Gradient Boosting, Histogram Gradient Boosting, AdaBoost, XGBoost, LightGBM, CatBoost | Sequential ensembles with different losses/implementations and regularization controls. All receive the prepared numeric matrix here. |
+
+CatBoost is not receiving raw categorical columns in this shared path; its native
+categorical capability is not the preprocessing strategy used by this code.
+For forests, tree count, depth, and minimum leaves control complexity. For boosting,
+iterations, learning rate, and tree size matter. Exact configured values, not a
+generic default story, determine each experiment.
+
+`build_models` uses enabled flags and configured parameters, adding a seed when
+the estimator exposes `random_state` and one is not already set. Estimators are
+cloned per fold. `FittedTaskFeatures` learns unsupervised numeric state from the
+supplied training portion, then restricts classification supervised training to
+valid labels 0/1. Evaluation requires valid binary validation labels and both
+classes. Positive probabilities are selected by locating class `1`, not assuming
+a fixed class-column order everywhere.
+
+For threshold `t`, predicted positive means `probability >= t`:
+
+- Precision = TP/(TP+FP): how many predicted repeat purchases occur.
+- Recall = TP/(TP+FN): how many actual repeat purchases are detected.
+- F1 = 2PR/(P+R): the selected threshold-dependent primary metric.
+- `pr_auc` is implemented as **average precision**, not trapezoidal PR-curve area.
+- ROC-AUC measures ranking over positive/negative pairs, independent of one threshold.
+
+The comparison also records training F1, validation F1, their paired gap, and
+retained engineered-feature names. Fold metrics are aggregated equally using
+mean/std, not pooled across all rows. A gap can indicate overfitting but also
+population differences; small gap alone is not model quality. The dummy's recorded
+mean F1 is already 0.7097, so claims must compare against that nontrivial baseline.
+F1 was selected to match the classification objective; it is not automatically a
+monetary business utility.
+
+## 12. Tuning and caching
+
+**Implementation:** `prepare_matrices`, `score_candidate`, `search_parameters`,
+`optimize_threshold`, `configure_regularization`, and `run_tuning` in `tune_models.py`.
+This engine explicitly supports **classification and F1 only**.
+
+### Ordinary nested tuning
+
+1. Build outer folds from `validation`, excluding the development holdout.
+2. Within each outer training set, build tuning inner windows.
+3. Fit/cache complete feature matrices separately for each inner split.
+4. Search configured model parameters using mean inner validation F1.
+5. If enabled, choose a threshold using those same inner validation folds.
+6. Refit preprocessing and models on outer training; evaluate once on outer validation.
+7. Save baseline, tuned fixed-threshold, and tuned optimized-threshold rows.
+
+Grid uses `ParameterGrid`; randomized search uses `ParameterSampler`. These are
+candidate generators for the custom temporal loop, not an ordinary random-CV
+`GridSearchCV` call. Optuna uses a seeded TPE sampler with 15 trials and one trial
+worker by default. Search spaces are validated before computing fold matrices.
+
+`optimize_threshold` fits once per inner fold, caches its probabilities, and tests
+0.20 through 0.80 in steps of 0.025. It maximizes mean F1 and prefers the threshold
+closest to the default on ties. Both parameter and threshold selection use inner
+validation, so their inner scores are selection scores, not unbiased estimates.
+The outer folds evaluate the procedure. Development-driven design choices made
+after seeing those folds can still introduce optimism across experiments.
+
+### Distinct opt-in profiles
+
+| Mode | Selection policy | Features / threshold |
+| --- | --- | --- |
+| Ordinary | Highest inner validation F1, then optional inner threshold search | Current configured features; threshold search when enabled. |
+| `--regularization` | Trial eligible only if every inner training F1 <= 0.80; among validation scores within 0.005 of eligible best, prefer smaller mean absolute paired gap, then higher F1, then earlier trial | Seven original features; fixed threshold 0.50. No eligible trial uses baseline fallback. |
+| `--finalist-analysis` | Highest inner validation F1; does not impose the constrained training ceiling/gap selection | All thirteen candidates; fixed threshold 0.50 in this runner. |
+| `--finalist-analysis --exploratory-holdout` | Explicit 2024 follow-up using full training CSV and holdout year as the outer year | Exploratory, not an untouched holdout claim. |
+
+`configure_regularization` deep-copies configuration, selects model-specific search
+spaces/starting trials, and disables threshold optimization for these profiles.
+The later threshold experiment in the classification notebook is separate from
+the fixed-threshold finalist runner. Do not confuse the two experiments.
+
+Outer strategy actually comes from `validation.strategy`; the nested outer YAML
+description is not an independently executed splitter configuration. The historical
+`run_all_tuning` helper remains explicit and is not the default CLI action.
+
+### Matrix cache
+
+`TuningCache` now lives beside tuning. It persists computed fold matrices using
+joblib; it does not persist the cache manager as part of the prediction pipeline.
+The key hashes outer/inner identifiers, preprocessing, target-column definitions,
+anomaly/validation settings, random seed, actual train/validation DataFrames, and
+the supplied code version. The code version hashes relevant source files and the
+installed sklearn version. Moving definitions requires fingerprinting their new
+owners; old cache files remain preserved but new source hashes prevent reuse.
+
+This amortizes expensive selectors across parameter candidates without sharing
+fitted state across different data splits. Cache hits do not mean validation fitted
+the preprocessing. Atomic replacement avoids exposing a partially written cache
+file. The source hash is conservative: comments can invalidate caches too.
+It is not a complete fingerprint of every installed dependency.
+
+## 13. Classification evidence and decisions
+
+These are recorded results, not newly invented conclusions. Exact reproduction
+requires the saved run's configuration, population, library versions, and profile.
+Never compare a seven-feature run with a thirteen-feature baseline as if only
+hyperparameters changed.
+
+### Initial comparison: seven engineered candidates, threshold 0.50
+
+Selected rows from the [recorded rerun](../results/rolling_calendar_2026-12-09_01-52-21/fold_results.csv)
+and [classification report](classification.md):
+
+| Model | Mean train F1 | Mean validation F1 | Mean gap |
+| --- | ---: | ---: | ---: |
+| Random Forest | 0.9035 | 0.7381 | 0.1654 |
+| Oblique Random Forest | 1.0000 | 0.7338 | 0.2662 |
+| Histogram Gradient Boosting | 0.8616 | 0.7219 | 0.1397 |
+| CatBoost | 0.8269 | 0.7219 | 0.1050 |
+| Logistic Regression | 0.7367 | 0.7165 | 0.0202 |
+| Dummy | 0.7156 | 0.7097 | 0.0059 |
+
+The large forest gaps motivated regularization studies. Logistic Regression was a
+simpler low-gap reference, not the initial F1 winner.
+
+### Five-finalist analysis: thirteen candidates, fixed threshold 0.50
+
+| Model | Tuned train F1 | Tuned validation F1 | Tuned gap |
+| --- | ---: | ---: | ---: |
+| Random Forest | 0.7571 | 0.7377 | 0.0195 |
+| Oblique Random Forest | 0.7742 | 0.7350 | 0.0391 |
+| CatBoost | 0.7826 | 0.7337 | 0.0489 |
+| Logistic Regression | 0.7333 | 0.7302 | 0.0032 |
+| Histogram Gradient Boosting | 0.7971 | 0.7293 | 0.0677 |
+
+Primary saved summaries: [RF](../results/tuning_finalist_analysis_2026-12-09_03-28-01-070092/comparison_summary.csv),
+[oblique](../results/tuning_finalist_analysis_2026-12-09_03-29-35-168661/comparison_summary.csv),
+[CatBoost](../results/tuning_finalist_analysis_2026-12-09_12-55-32-106430/comparison_summary.csv),
+[logistic](../results/tuning_finalist_analysis_2026-12-09_12-57-01-967165/comparison_summary.csv),
+[histogram](../results/tuning_finalist_analysis_2026-12-09_12-54-54-664755/comparison_summary.csv).
+The tuned forests had much smaller gaps than their same-feature baselines.
+That is evidence about the explored settings, not proof that low gaps guarantee
+future performance.
+
+The notebook's subsequent inner-only threshold experiment produced mean outer F1
+0.7471 for Random Forest, 0.7391 for Logistic Regression, 0.7363 for CatBoost,
+0.7268 for Histogram Gradient Boosting, and 0.7250 for Oblique Random Forest.
+The threshold improved some models and harmed others. Source:
+[executed classification notebook](../notebooks/classification_modeling.ipynb)
+and its [reported interpretation](classification.md).
+
+### 2024 follow-up and submission recommendations
+
+The later comparison used 757 purchases from 2024 and 5,403 purchases eligible for
+pre-2024 training. Threshold selection used inner windows of the eligible training
+data. Nevertheless, the project had already reviewed 2024: this is an exploratory
+follow-up, **not a fresh untouched final holdout**.
+
+| Model | Frozen threshold | 2024 F1 at that threshold | Reported public Kaggle score |
+| --- | ---: | ---: | ---: |
+| Histogram Gradient Boosting | 0.450 | 0.7906 | 0.78802 |
+| Logistic Regression | 0.425 | 0.7836 | 0.79136 |
+| CatBoost | 0.450 | 0.7824 | 0.80303 |
+| Random Forest | 0.425 | 0.7807 | 0.77750 |
+| Oblique Random Forest | 0.500 | 0.7758 | 0.76530 |
+
+Source: notebook and [classification report](classification.md). The saved
+`tuning_finalist_holdout_*/comparison_summary.csv` files report the fixed-0.50
+stage; they do not themselves contain every later optimized-threshold score.
+Keep that provenance distinction when presenting these numbers.
+
+CatBoost is the recorded Kaggle recommendation among these five finalists.
+Regularized Logistic Regression is the recorded company recommendation, balancing
+validation F1, a smaller train/validation gap, and the potential to inspect
+coefficients. The latter is not a completed coefficient interpretation study.
+Random Forest still has the highest reported threshold-tuned mean development F1.
+An earlier oblique submission reportedly reached 0.81025, but it belongs to a
+different configuration/round with substantial overfitting concerns; it is not the
+same as the five-finalist oblique result above.
+
+**Challenge:** why don't the winners agree? Different periods, thresholds, selected
+features, and evaluation populations measure different things. Public-leaderboard
+selection adds another source of adaptation; no single score establishes universal
+superiority or a causal business benefit.
+
+## 14. Final refit and prediction
+
+**Implementation:** `classification_delivery.py` and `imputation.TaskPipeline`.
+Configuration: `classification_delivery`, `columns`, paths, and target horizon.
+
+Run from the root with dependencies installed:
+
+```bash
+python -m src.classification_delivery train --profile finalists --model catboost
+python -m src.classification_delivery predict --profile finalists --model catboost
+```
+
+The same profile supports `logistic_regression`, `hist_gradient_boosting`,
+`random_forest`, and `oblique_random_forest`. Legacy commands remain supported;
+omitting `--profile` selects legacy. Finalists require an explicit model name.
+
+`delivery_config` copies the base configuration, offers the frozen thirteen-feature
+list, overrides the selected estimator settings and threshold, and gives each
+finalist separate artifact filenames. Parameters not explicitly overridden are
+inherited from the base model configuration; the YAML profile is not a standalone
+complete estimator specification.
+
+| Finalist | Important frozen overrides | Threshold |
+| --- | --- | ---: |
+| Histogram Gradient Boosting | max_leaf_nodes=4, min_samples_leaf=60, max_iter=50 | 0.450 |
+| Logistic Regression | C=0.0010286911464514252 | 0.425 |
+| CatBoost | depth=4, iterations=100, l2_leaf_reg=13.572064879302673 | 0.450 |
+| Random Forest | max_depth=3, min_samples_leaf=37 | 0.425 |
+| Oblique Random Forest | estimator__tree__max_depth=3, estimator__tree__min_samples_leaf=25 | 0.500 |
+
+`train_classifier` reads the training CSV, prepares dates, and requires valid
+binary labels plus `purchase_date + 90 days < 2025-05-24`. The recorded submission
+refit population is 6,469 purchases. This can include the former holdout because
+selection/evaluation is over and the purpose is submission training. It is not
+leakage into an evaluation that is still claimed independent.
+
+`TaskPipeline.fit` builds `FittedTaskFeatures`, obtains its eligible training mask,
+constructs the configured estimator, applies overrides, and fits the estimator.
+Local imports deliberately avoid the imputation/selection dependency cycle.
+`TaskPipeline.predict` returns class-1 probabilities, or nonnegative spending
+predictions for its implemented regression path. It requires a compatible complete
+fitted layout; older incomplete layouts fail with a retraining instruction.
+
+The saved object contains a configuration snapshot, imputer/history, engineering
+medians, encoders, scaler, optional detector, selected column names, and estimator.
+Saving only the estimator would lose the training feature contract.
+
+`write_submission`:
+
+1. Loads the persisted pipeline and uses its stored threshold/start/target settings.
+2. Reads test and sample IDs as strings; checks uniqueness, missing IDs, exact
+   membership, and expected sample columns.
+3. Rejects test dates earlier than the saved prediction start; missing dates are
+   handled by the fitted preparation rather than automatically dropping prediction rows.
+4. Reorders test rows to sample order and predicts without labels or refitting.
+5. Requires one finite probability per ID, thresholds with `>=`, and writes atomically.
+
+Finalist paths are `models/classification_finalists_<model>.joblib` and
+`results/kaggle_submission_finalists_<model>.csv`. Recorded submissions contain
+986 predictions. Current output paths come from the invoked configuration, while
+the learned prediction contract comes from the saved model configuration.
+
+These commands are implemented local batch delivery. No production service or
+client interface is implied. Historical delivered model binaries are not included
+in this checkout's `models/` directory; distinguish recorded historical reload
+checks from artifacts available for a new local verification.
+
+## 15. Regression: implemented scope and unfinished work
+
+Regression is in progress. This section documents working infrastructure and
+known differences, without declaring final results or a selected regression model.
+
+| Concern | Classification | Implemented regression path |
+| --- | --- | --- |
+| Target | Repeat purchase within 90 days | Spend in the next 90 days, conditional on actual return and known spend |
+| Numeric imputation/engineering fitting | Supplied training predictors | Also the whole supplied training portion, before filtering returners |
+| Encoding/scaling and detector fitting | Valid binary-labeled training rows | Only returners with observed spending |
+| Supervised estimator fitting | Valid 0/1 labels | Same known-spend returner mask |
+| Consensus selectors | Applied when enabled | Classification-specific selectors skipped |
+| Prediction | Class-1 probability | Spending estimate clipped to >=0 |
+| Evaluation | F1, precision, recall, average precision, ROC-AUC | MSE, RMSE, MAE, R2, Pearson, in euros |
+| Tuning engine | Implemented | Current engine rejects regression |
+| Delivery CLI | Implemented classification profiles | No regression-specific delivery command |
+
+`models.REGRESSION_REGISTRY` contains dummy mean/median, Ridge, Lasso, Random
+Forest, Histogram Gradient Boosting, AdaBoost, and XGBoost. Default regression
+evaluation compares euro and log targets. `with_target_transform` uses
+`TransformedTargetRegressor(log1p, expm1)`; constant references skip log variants.
+Metrics clip negative predictions to zero. Pearson is NaN for constant predictions.
+
+The evaluation runner can be invoked with:
+
+```bash
+python -m src.evaluate_models --task regression
+```
+
+This runs an implemented comparison; it does not certify a completed regression
+study. `TaskPipeline` builds the configured regressor but does not automatically
+wrap it with the evaluation's euro/log target transformation. Claiming a selected
+log-regression deployment would therefore require additional explicit integration.
+
+The imputation experiment's combined estimate is `regression_prediction` when the
+classifier probability is >=0.5 and zero otherwise. It is a hard gate, not
+`probability * conditional_expected_spend`. Actual nonreturners receive zero truth;
+actual returners with unknown spend are excluded from monetary evaluation. These
+choices affect what the combined metric estimates.
+
+To finish this component, the team still needs to integrate and document its final
+regression methodology, selected configuration, validation evidence, prediction
+contract, and delivery requirements. This refactor does not implement that work or
+change colleagues' active branches. Existing imputation/anomaly regression scores
+are preliminary supporting experiments, not final regression performance.
+
+## 16. Diagnostics and explainability status
+
+Historical diagnostics are real implemented work, while a complete final-model
+explainability component remains unfinished.
+
+- `diagnose_temporal_folds` records composition and numeric distribution differences.
+  In 2022, repeat prevalence was about 48.09% in validation versus 56.24% in training.
+  Covariate and prevalence shifts do not by themselves establish concept drift.
+- `analyze_feature_importance` computes native forest and permutation importances
+  across temporal folds. Historical mean permutation average-precision importance
+  ranked `purchases_per_year` at 0.01388 and `purchase_count_365d` at 0.01297.
+  Source: [importance stability](../results/feature_importance_2026-11-24_21-49-50-061826/feature_importance_stability.csv)
+  and [analysis](temporal_validation.md). Importance is model/data/metric dependent;
+  correlated predictors can share or mask it. It is not causal evidence.
+- `diagnose_classification_threshold` produces threshold/calibration diagnostics
+  and validation prediction CSVs; `analyze_monthly_drift` aggregates saved predictions.
+  Binning probabilities is diagnostic, not fitted probability calibration.
+- `diagnose_rfecv` preserves an older sklearn RFECV experiment on an outer-prepared
+  matrix. Its inner preprocessing differs from current `select_rfecv`; do not cite
+  that diagnostic as verification of the newer selector's leakage safeguards.
+- No SHAP workflow, deployed explanation endpoint, or final-model causal study is
+  implemented here. References to names surviving for SHAP describe possible future
+  use. Logistic coefficient accessibility is not a completed business interpretation.
+
+Sources and original findings remain in [temporal diagnostics](temporal_validation.md).
+Several legacy diagnostic runners use the full-data loader and older matrix
+assembly. Rewriting them to the shared lifecycle could change experiments and is
+outside this structural refactor. `audit_models` also expects its historical
+`results/classification_cv.csv` path rather than discovering timestamped runs.
+
+## 17. Verification, compatibility, and limitations
+
+Use the explicit commands in [tests/README.md](../tests/README.md). The principal
+pytest selection covers shared pipeline contracts, consensus, cache invalidation,
+calendar boundaries, and regularization policy. Standalone modules cover full
+temporal preparation, imputation, anomalies, and temporal windows. The legacy
+`python -m tests` runner launches scripts, including holdout/full-data checks, but
+does not execute ordinary pytest functions; it is not the development test command.
+
+### Refactor verification evidence
+
+The explicit pytest suite passed **47 tests and two subtests** (the original
+baseline passed 44 tests and two subtests; three cases were added by parameterizing
+the existing fingerprint check over the consolidated source owners). All 115
+original top-level source function/class definitions were compared structurally;
+their bodies are preserved apart from documentation. Notebook outputs, metadata,
+and calculations were preserved; only affected imports changed.
+
+Seven standalone contract modules also passed: `test_full_temporal_preprocessing`,
+`test_outliers`, `test_inner_cv`, `test_imputation_contract`, `test_sliding_window`,
+`test_tuning_cache`, and `test_categorical_temporal_safety`. The first checks both
+tasks across all four years; the others exercise anomaly rebuilding, imputation
+variants, persistence, strict historical recovery, temporal boundaries, and cache
+reuse. Longer checks emitted sklearn parallel-configuration propagation warnings;
+no library implementation was changed to suppress them. Every remaining source
+module imported successfully, and help checks passed for the six argparse CLIs.
+
+The legacy full-data aggregate runner and every historical experiment/full tuning
+study were not rerun. Original delivered model binaries were absent from this
+checkout; the compatibility check below uses pipelines captured with the
+pre-refactor implementation, rather than claiming arbitrary historical binaries
+were tested. Configuration, dependencies, datasets, and recorded artifacts were
+left unchanged. All new model/cache/submission verification outputs were temporary.
+
+A fresh pre-refactor reference captured real selector decisions and all twelve
+classifiers on all four development folds. The consolidated implementation produced
+exactly equal selected train/validation DataFrames and identical metric dictionaries;
+prediction probabilities matched within absolute tolerance 1e-12. Expanding/sliding
+outer and tuning-inner indices, boundaries, and a fixed-version cache key also
+matched exactly. Reference models and generated artifacts were held outside the
+repository in temporary storage.
+
+All five finalist pipelines captured with the pre-refactor implementation also
+loaded under the consolidated modules and predicted without labels. Their
+thresholded labels were identical. Random Forest probabilities differed by at most
+3.33e-16; repeated predictions by the same restored forest showed the same scale
+of variation. An initial zero-tolerance assertion therefore failed; the persistence
+check uses 1e-12 absolute probability tolerance plus exact label equality. The other
+four pipelines reproduced their stored probabilities exactly in that check.
+
+The actual CatBoost finalist train/save/reload/predict path was also exercised on
+6,469 eligible purchases. Its 986-row submission was **byte-for-byte identical** to
+the recorded `kaggle_submission_finalists_catboost.csv`. This is a local output
+reproduction, not a new verification of the public leaderboard score.
+
+Historical reproduction has a separate caveat: the fresh **pre-refactor** reference
+did not match all metrics in the December four-variant run. Differences above 1e-12
+occurred in 44 of 240 metric values, involving Histogram Gradient Boosting, XGBoost,
+LightGBM, and some Logistic Regression probability metrics. The largest absolute
+metric difference was about 0.02242; the Random Forest mean F1 reproduced
+0.738108530484829. These differences predate consolidation. Their cause was not
+established, so do not attribute them to a particular library/threading effect or
+claim every historical score was reproduced. The controlled before/after comparison
+and exact CatBoost submission check are the evidence for unchanged refactor behavior.
+
+The structural changes preserve function/class bodies, configured algorithms, and
+fitted model class locations. Imports change as follows:
+
+```text
+src.feature_engineering.* -> src.fold_preprocessing.*
+src.tuning_validation.make_inner_folds -> src.validation.make_inner_folds
+src.tuning_cache.TuningCache -> src.tune_models.TuningCache
+```
+
+External scripts with old imports need updates. No forwarding files or import hooks
+are supplied. Existing delivered model class paths remain unchanged. A separately
+pickled moved function or `TuningCache` manager would need explicit migration;
+the inspected model-saving path does not serialize those as standalone objects.
+Historical `TaskPipeline` layouts already rejected before this refactor remain
+rejected. Compatibility is not a promise to load arbitrary versions of sklearn
+objects across environments.
+
+Remaining limitations worth stating without prompting:
+
+- Earlier EDA saw full training data; later development-only safeguards do not
+  retroactively erase that exposure.
+- Later 2024 follow-up is exploratory because that holdout had already been reviewed.
+- Reusing development scores to choose features, consensus, models, and search
+  directions can make the final reported development estimate optimistic.
+- Same customers can appear at later dates; this estimates later-purchase
+  prediction, not a customer-disjoint cold-start generalization guarantee.
+- Source historical windows are supplied; splitting alone does not audit their
+  complete construction/provenance.
+- Query rows never donate history, preserving batch independence but potentially
+  omitting new history in a live stream.
+- Diagnostic calibration plots do not establish calibrated probabilities.
+- Some YAML fields describe historical intent rather than active orchestration;
+  trace the consuming function before claiming a switch changes behavior.
+- Historical result configurations differ from the current defaults; keep the run
+  context with any number presented.
+- No final regression selection, full explanation product, or production service
+  should be claimed until those components are integrated and validated.
+
+For extending the guide, add new evidence with its configuration, population,
+selection/evaluation role, and artifact paths. Do not overwrite historical findings
+or convert preliminary evidence into a final result without a new validation basis.
+
+## 18. Professor questions
+
+| Challenge | Accurate answer and code to open |
+| --- | --- |
+| Why is a chronological split not enough? | A recent purchase's 90-day label may depend on future events. `validation.temporal_split` applies a strict label-availability embargo. |
+| Why not fit the scaler or imputer once? | Their fitted statistics would include later validation predictors. `FittedTaskFeatures` and RFECV refit on each training portion. |
+| Do validation rows update customer history? | No. `ImputationPreprocessor` stores training-only history; queries cannot donate to each other. |
+| Are all zeros missing values? | No. Structural placeholders encode insufficient history; observed zeros can be valid. `structural_masks` controls donor exclusion. |
+| Are labels imputed? | No. Both targets are excluded from predictors/donors. Unknown spending labels are excluded from conditional supervised regression. |
+| What does 2/4 consensus mean? | At least two rejection votes remove a column. Tentative Boruta outcomes are not rejections. Open `apply_consensus_selection`. |
+| Is your RFECV ordinary sklearn RFECV? | The final selector explicitly evaluates RFE feature counts with independently prepared temporal inner splits. The older diagnostic uses sklearn RFECV differently. |
+| Does an anomaly remove a customer? | No. It is an optional additional feature, currently off; LOF has distinct training/new-row scoring. |
+| Why thirteen features in delivery but seven in config defaults? | Frozen finalist profiles override the offered feature list. Selection still decides retained encoded columns on the refit population. |
+| Why prefer logistic if RF has higher development F1? | The recorded company recommendation weighs its smaller gap and interpretability potential. It is a trade-off, not a claim logistic wins every metric. |
+| Did threshold tuning use 2024 outcomes? | The stated selection uses pre-2024 inner windows, but the later 2024 comparison is still exploratory because the holdout had already been inspected. |
+| Are PR-AUC and average precision identical in general? | No. This code's `pr_auc` key calls `average_precision_score`; name the actual implementation. |
+| Is CatBoost using native categories? | No. In the shared pipeline it receives the encoded numeric matrix. |
+| Is the oblique model a special tree library? | It is `BaggingClassifier` over sparse random projection plus decision tree pipelines in `models.oblique_random_forest`. |
+| Why train on former holdout data for Kaggle? | After selection/evaluation, refit uses all labels available before the test period; it does not create another unbiased score. |
+| What does `TaskPipeline.predict` return? | Classification probabilities. `write_submission` applies the stored threshold and sample ordering. |
+| Does a smaller gap prove generalization? | No. It can reflect complexity or temporal population differences; validation level and later evidence also matter. |
+| Is regression finished? | No. Conditional evaluation and shared infrastructure exist; final methodology, selection, and delivery remain to be integrated. |
+| Is the project deployed? | A classification batch CLI exists. No production service/UI is supplied in this source tree. |
+| Are importance results causal? | No. Historical permutation/native importance describes a fitted model and evaluated distribution; full final-model explainability remains incomplete. |
+
+## 19. Brief presentation route and future additions
+
+Any student can use this end-to-end ten-minute route: objective/data/status (1 min),
+temporal split and label availability (1 min), cleaning/engineering/encoding (2 min),
+selection and shared fitted state (1.5 min), models/tuning/evidence (2 min),
+saved prediction contract (1 min), and limitations/unfinished components (1.5 min).
+This is a navigation aid, not a division of knowledge among students. Everyone
+should be able to open the core functions in section 2 and defend the whole path.
+
+When regression, explainability, or application deployment is integrated, expand
+the corresponding section with actual code, tested behavior, evidence, and remaining
+limits; update the status table first. Keep classification's historical experiments
+and the distinction between exploratory and independent evaluation intact.

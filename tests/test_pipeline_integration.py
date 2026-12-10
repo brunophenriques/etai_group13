@@ -17,7 +17,7 @@ import src.pipeline_preprocessing as shared
 from src.tune_models import prepare_matrices, PREPROCESSING_FILES, preprocessing_version
 from src.outliers import build_anomaly_scorer
 from src.feature_transformer import fit_feature_transformer, apply_feature_transformer
-from src.feature_engineering import configured_engineered_features
+from src.fold_preprocessing import configured_engineered_features
 
 
 @pytest.fixture(scope="module")
@@ -129,16 +129,20 @@ def test_regression_detector_matches_evaluation_policy(development, config, monk
     pd.testing.assert_frame_equal(fitted.transform(query), expected_query)
 
 
-def test_preprocessing_fingerprint_covers_shared_stages(monkeypatch):
-    assert {"src/feature_engineering.py", "src/feature_selection.py",
+@pytest.mark.parametrize("filename", [
+    "feature_selection.py", "fold_preprocessing.py", "validation.py", "tune_models.py",
+])
+def test_preprocessing_fingerprint_covers_shared_stages(monkeypatch, filename):
+    assert {"src/feature_selection.py",
             "src/pipeline_preprocessing.py", "src/outliers.py",
-            "src/fold_preprocessing.py", "src/tuning_cache.py"} <= set(PREPROCESSING_FILES)
+            "src/fold_preprocessing.py", "src/validation.py",
+            "src/tune_models.py"} <= set(PREPROCESSING_FILES)
     from pathlib import Path
     before = preprocessing_version()
     read_bytes = Path.read_bytes
     def changed_source(path):
         content = read_bytes(path)
-        return content + b"\n# changed selector" if path.name == "feature_selection.py" else content
+        return content + b"\n# changed fitted-stage source" if path.name == filename else content
     monkeypatch.setattr(Path, "read_bytes", changed_source)
     assert preprocessing_version() != before
 
@@ -181,7 +185,7 @@ def test_rfecv_refits_numeric_features_and_detector_per_inner_split(development,
 
 def test_tuning_fails_closed_when_rfecv_cannot_make_valid_splits(development, config, tmp_path):
     from src.tune_models import get_cached_matrices
-    from src.tuning_cache import TuningCache
+    from src.tune_models import TuningCache
     # Configured row minima cannot support two embargoed splits on this portion.
     train, val = development.iloc[:675], development.iloc[675:705]
     with pytest.raises(ValueError, match="Not enough valid temporal inner splits"):

@@ -1,7 +1,7 @@
-"""Run with: python -m tests.test_sliding_window after copying into tests/."""
+"""Check outer/inner sliding windows: python -m tests.test_sliding_window."""
 import pandas as pd
 from src.validation import temporal_cv
-from src.tuning_validation import make_inner_folds
+from src.validation import make_inner_folds
 
 
 def main():
