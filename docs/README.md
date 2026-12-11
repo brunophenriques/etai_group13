@@ -7,6 +7,23 @@ recommendation or delivery product is asserted here. Local classification batch
 prediction exists; a production application and complete explainability component
 are not implemented in the inspected source tree.
 
+## Repository boundaries
+
+- **`src/` (14 Python files):** reusable operational preparation, validation,
+  modeling, evaluation/tuning engines, and classification delivery. These names
+  and serialized class locations remain stable.
+- **`experiments/` (10 Python files):** standalone research comparisons and
+  diagnostics. They call `src.*`; no core module imports these runners.
+- **`tests/` (25 Python files):** automated verification and retained legacy
+  assertion/manual checks. The four `check_*.py` print-oriented diagnostics remain
+  legacy exceptions; moving them and changing their aggregate runner is outside
+  this ten-file migration. No research runner was moved into tests.
+
+`evaluate_models.py` and `tune_models.py` remain in `src/` because they are reusable
+engines and operational CLI entry points. `imputation.py` and `outliers.py` retain
+embedded historical comparison runners beside operational classes; this migration
+moves standalone scripts only, without splitting those modules or rewriting studies.
+
 ## Numbered navigation: responsibilities, not execution order
 
 **Stage IDs are conceptual responsibilities, not import order, CLI steps, or
@@ -37,27 +54,57 @@ definitions: `feature_engineering.py` moved into `fold_preprocessing.py`,
 `tuning_validation.py` into `validation.py`, and `tuning_cache.py` into
 `tune_models.py`. Repository imports were updated; there are no forwarding files.
 External scripts importing those former module paths need the same import updates.
-The project now has **24 source Python files and 50 Python files overall**
-(25 in `tests/`, one in `results/`). Custom fitted-model classes retain their paths.
+After the ten-file migration there are **14 core + 10 experimental + 25 test +
+one results-utility Python files = 50 overall**. Custom fitted-model classes retain
+their paths. No forwarding files or duplicate implementations were introduced.
 
-## Experiments and diagnostics (existing CLI locations retained)
+## Experiments and diagnostics (new command namespace)
 
 Experimental IDs group investigations by their primary responsibility, not their
 chronological execution. They may invoke several other stages. Embedded imputation
 and anomaly comparisons remain documented under 04 and 07 respectively.
 
-| ID | Module | Investigation |
+| ID | Module in `experiments/` | Investigation |
 | --- | --- | --- |
-| **E03.1** | `diagnose_temporal_folds.py` | Fold composition, drift, and embargo checks. |
-| **E03.2** | `compare_temporal_windows.py` | Expanding versus sliding windows. |
-| **E05.1** | `compare_rolling_calendar.py` | Original/average/calendar/combined candidates; resume support. |
-| **E08.1** | `run_feature_selection.py` | Selector decisions and stability across folds. |
-| **E08.2** | `evaluate_feature_selection.py` | Consensus thresholds and model comparisons. |
-| **E08.3** | `diagnose_rfecv.py` | Historical outer-prepared sklearn RFECV diagnostic; not current inner-refitted selection. |
-| **E10.1** | `analyze_feature_importance.py` | Historical permutation/native importance and stability. |
-| **E10.2** | `diagnose_classification_threshold.py` | Threshold sweeps and calibration diagnostics. |
-| **E10.3** | `analyze_monthly_drift.py` | Monthly analysis of saved validation predictions. |
-| **E10.4** | `audit_models.py` | Saved-score and feature-count inspection; expects its historical result path. |
+| **E03.1** | [diagnose_temporal_folds.py](../experiments/diagnose_temporal_folds.py) | Fold composition, drift, and embargo checks. |
+| **E03.2** | [compare_temporal_windows.py](../experiments/compare_temporal_windows.py) | Expanding versus sliding windows. |
+| **E05.1** | [compare_rolling_calendar.py](../experiments/compare_rolling_calendar.py) | Original/average/calendar/combined candidates; resume support. |
+| **E08.1** | [run_feature_selection.py](../experiments/run_feature_selection.py) | Selector decisions and stability across folds. |
+| **E08.2** | [evaluate_feature_selection.py](../experiments/evaluate_feature_selection.py) | Consensus thresholds and model comparisons. |
+| **E08.3** | [diagnose_rfecv.py](../experiments/diagnose_rfecv.py) | Historical outer-prepared sklearn RFECV diagnostic; not current inner-refitted selection. |
+| **E10.1** | [analyze_feature_importance.py](../experiments/analyze_feature_importance.py) | Historical permutation/native importance and stability. |
+| **E10.2** | [diagnose_classification_threshold.py](../experiments/diagnose_classification_threshold.py) | Threshold sweeps and calibration diagnostics. |
+| **E10.3** | [analyze_monthly_drift.py](../experiments/analyze_monthly_drift.py) | Monthly analysis of saved validation predictions. |
+| **E10.4** | [audit_models.py](../experiments/audit_models.py) | Saved-score and feature-count inspection; expects its historical result path. |
+
+Run from the repository root using Python's module mode:
+
+```bash
+python -m experiments.diagnose_temporal_folds
+python -m experiments.compare_temporal_windows
+python -m experiments.compare_rolling_calendar
+python -m experiments.run_feature_selection
+python -m experiments.evaluate_feature_selection
+python -m experiments.diagnose_rfecv
+python -m experiments.analyze_feature_importance
+python -m experiments.diagnose_classification_threshold
+python -m experiments.analyze_monthly_drift
+python -m experiments.audit_models
+```
+
+All ten basenames, E identifiers, function contracts, and result schemas are
+preserved. Their former `python -m src.<runner>` commands/import paths no longer
+exist; update external callers to `experiments.<runner>`. Operational `src.*`
+commands are unchanged. `experiments/` is a namespace package (no initializer or
+forwarding files); module execution from the root puts both packages on the import
+path. Direct `python experiments/file.py` is not the supported invocation.
+
+The directory remains one level below the root, so monthly diagnostics' existing
+`__file__.parents[1]` calculations still resolve correctly. Run with the saved
+experiment's prerequisites: monthly analysis needs a prediction CSV and audit
+expects its historical classification score file. Imports alone do not prove a
+full experiment ran. Output artifacts still use `paths.results`, never a new
+experiment-directory output convention.
 
 These are preserved academic experiments, not interchangeable implementations of
 the final pipeline. Some use the full-data loader or taskless encoding. Read their

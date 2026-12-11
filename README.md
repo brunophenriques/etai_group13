@@ -16,17 +16,22 @@ essentially complete; regression and the wider deployment/explainability work ar
 not presented as finished. See the [module map](docs/README.md) for shared code
 versus experimental scripts.
 
-- `src/`: data loading, preprocessing, feature transformation, and temporal splits.
-- `tests/`: regression checks and exploratory diagnostics.
+- `src/`: operational/shared ML pipeline, evaluation/tuning engines, and classification delivery.
+- `experiments/`: standalone research comparisons and diagnostic entry points.
+- `tests/`: automated verification plus retained legacy assertion/manual-check scripts.
 - `docs/`: [project structure and preprocessing workflow](docs/README.md).
 - `results/`: configured destination for evaluation artifacts.
 - `notebooks/`: exploratory data analysis.
 - `Project_data/`: raw CSV datasets referenced by the configuration.
 
-The source has 24 Python files (50 overall). Engineering formulas and fitted
+There are 14 core Python files in `src/` and 10 study scripts in `experiments/`
+(50 Python files overall). Engineering formulas and fitted
 numeric preparation live together in `src/fold_preprocessing.py`; inner and outer
 temporal validation in `src/validation.py`; tuning and its matrix cache in
-`src/tune_models.py`. Existing CLI module locations are unchanged.
+`src/tune_models.py`. Operational CLI module locations are unchanged. Standalone
+research commands now use `python -m experiments.<module>` from the repository
+root; for example, `python -m experiments.compare_temporal_windows`. No old-path
+forwarding modules are provided.
 
 Source headers use conceptual stage IDs **00-12**, shared orchestrator **O1**, and
 experimental IDs such as **E08.1**. These are navigation labels, not import order

@@ -88,7 +88,7 @@ python -m src.evaluate_models --task classification
 Run the dedicated consensus comparison:
 
 ```bash
-python -m src.evaluate_feature_selection
+python -m experiments.evaluate_feature_selection
 ```
 
 Run Feature Selection unit tests:

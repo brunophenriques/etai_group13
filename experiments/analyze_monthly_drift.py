@@ -56,7 +56,7 @@ def find_predictions_file(config):
         if not candidates:
             raise FileNotFoundError(
                 "No validation_predictions.csv found. "
-                "Run diagnose_classification_threshold.py first."
+                "Run python -m experiments.diagnose_classification_threshold first."
             )
 
         path = max(candidates, key=lambda p: p.stat().st_mtime)

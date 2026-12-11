@@ -77,3 +77,14 @@ restricted population. Those counts do not establish a recovery algorithm failur
 nor do they establish that the original full-input expectations are wrong. The
 expected values and assertions remain unchanged; final holdout data was not used
 to validate or replace them.
+
+## Operational verification versus research execution
+
+Standalone research runners now live in top-level `experiments/`, invoked from the
+root as `python -m experiments.<module>`. Tests continue importing operational
+`src.*` code; no test import or algorithm changed for the ten-file migration.
+The existing `check_*.py` scripts are retained manual diagnostics, not pytest tests;
+this migration does not relocate them or change the legacy aggregate runner.
+Experiment entry-point smoke checks must be distinguished from complete historical
+retraining; see the [repository map](../docs/README.md) and
+[study guide](../docs/DEFENSE_GUIDE.md) for their input prerequisites and limitations.

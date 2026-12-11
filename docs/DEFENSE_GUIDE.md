@@ -50,9 +50,11 @@ model-selection decision is implied by the structural refactor.
 
 ## 2. Repository and function map
 
-The three consolidations leave 24 source Python files, 25 test Python files, and
-`results/organize_results.py`: **50 Python files total**, down from 53. No forwarding
-modules were added. Existing command modules remain in place.
+The three consolidations reduced the total from 53 to **50 Python files**. The
+subsequent separation keeps that total: **14 in `src/`, 10 in `experiments/`, 25 in
+`tests/`, and `results/organize_results.py`**. No forwarding files or duplicate
+implementations were added. Core CLI modules remain in place; standalone research
+entry points now use `experiments.*` instead of `src.*`.
 
 ### Stage IDs versus guide chapters
 
@@ -88,7 +90,29 @@ forcing one module into one execution position.
 | **11** | Search | [`tune_models.py`](../src/tune_models.py): `prepare_matrices`, `search_parameters`, `optimize_threshold`, `configure_regularization`, `run_tuning`, `TuningCache` | Separates fitting/search from outer evaluation; stores reusable prepared matrices. |
 | **12** | Local delivery | [`classification_delivery.py`](../src/classification_delivery.py): `delivery_config`, `train_classifier`, `write_submission` | Final eligibility filter, persisted pipeline, saved threshold, sample-ID ordering. |
 
-[`docs/README.md`](README.md) lists all ten standalone experiment/diagnostic modules.
+### Operational code, experiments, and tests
+
+`src/` owns the operational/shared ML implementation and its evaluation, tuning,
+and delivery controllers. Top-level `experiments/` owns ten standalone comparisons
+and diagnostics that consume `src.*`. No operational module depends on a moved
+runner. Existing stage IDs and E experiment IDs describe responsibilities across
+these directories; they remain conceptual labels rather than an execution order.
+
+`tests/` owns automated verification and existing legacy checks. The four
+`check_*.py` diagnostic scripts remain explicitly identified legacy exceptions;
+this migration does not claim that they are pytest tests or move them silently.
+The scripts with executable assertions remain part of the existing verification
+contract. Research experiment output is evidence, not an automated correctness test.
+
+All ten runner basenames, algorithms, function/class docstrings, output filenames,
+and numbered headers are retained. Run them as `python -m experiments.<runner>`
+from the root; old `src.<runner>` paths are not forwarded. A namespace package keeps
+the Python file count unchanged. Embedded historical comparison runners in
+`imputation.py` and `outliers.py` remain beside their operational classes in `src/`;
+this scope does not extract them or change their existing CLI commands.
+
+[`docs/README.md`](README.md) lists all ten standalone experiment/diagnostic modules
+with new paths and the exact root-level commands.
 They remain separate academic experiments. Some manually assemble an older model
 matrix; do not assume they are identical to the final shared lifecycle. In
 particular, `diagnose_rfecv.py` is not the current `select_rfecv` implementation.
@@ -856,19 +880,19 @@ are preliminary supporting experiments, not final regression performance.
 Historical diagnostics are real implemented work, while a complete final-model
 explainability component remains unfinished.
 
-- `diagnose_temporal_folds` records composition and numeric distribution differences.
+- `experiments.diagnose_temporal_folds` records composition and numeric distribution differences.
   In 2022, repeat prevalence was about 48.09% in validation versus 56.24% in training.
   Covariate and prevalence shifts do not by themselves establish concept drift.
-- `analyze_feature_importance` computes native forest and permutation importances
+- `experiments.analyze_feature_importance` computes native forest and permutation importances
   across temporal folds. Historical mean permutation average-precision importance
   ranked `purchases_per_year` at 0.01388 and `purchase_count_365d` at 0.01297.
   Source: [importance stability](../results/feature_importance_2026-11-24_21-49-50-061826/feature_importance_stability.csv)
   and [analysis](temporal_validation.md). Importance is model/data/metric dependent;
   correlated predictors can share or mask it. It is not causal evidence.
-- `diagnose_classification_threshold` produces threshold/calibration diagnostics
-  and validation prediction CSVs; `analyze_monthly_drift` aggregates saved predictions.
+- `experiments.diagnose_classification_threshold` produces threshold/calibration diagnostics
+  and validation prediction CSVs; `experiments.analyze_monthly_drift` aggregates saved predictions.
   Binning probabilities is diagnostic, not fitted probability calibration.
-- `diagnose_rfecv` preserves an older sklearn RFECV experiment on an outer-prepared
+- `experiments.diagnose_rfecv` preserves an older sklearn RFECV experiment on an outer-prepared
   matrix. Its inner preprocessing differs from current `select_rfecv`; do not cite
   that diagnostic as verification of the newer selector's leakage safeguards.
 - No SHAP workflow, deployed explanation endpoint, or final-model causal study is
@@ -878,7 +902,7 @@ explainability component remains unfinished.
 Sources and original findings remain in [temporal diagnostics](temporal_validation.md).
 Several legacy diagnostic runners use the full-data loader and older matrix
 assembly. Rewriting them to the shared lifecycle could change experiments and is
-outside this structural refactor. `audit_models` also expects its historical
+outside this structural refactor. `experiments.audit_models` also expects its historical
 `results/classification_cv.csv` path rather than discovering timestamped runs.
 
 ## 17. Verification, compatibility, and limitations
@@ -890,7 +914,61 @@ temporal preparation, imputation, anomalies, and temporal windows. The legacy
 `python -m tests` runner launches scripts, including holdout/full-data checks, but
 does not execute ordinary pytest functions; it is not the development test command.
 
-### Documentation/navigation verification
+### Standalone-experiment migration verification
+
+Ten standalone runners were moved from `src/` to top-level `experiments/` without
+forwarders or an extra initializer. All fourteen remaining core files were
+byte-for-byte identical to commit `09d0554`; every source owner used by the tuning
+fingerprint stayed in place and unchanged. The moved executable ASTs and function
+docstrings were preserved, apart from updating the missing-prediction-file error
+instruction to the new experimental command. Numbered headers remain unchanged;
+the rolling/calendar module's command example now uses `experiments.*`.
+
+Every moved entry point was exercised from the repository root, not merely
+imported. Nine main bodies used controlled development inputs, temporary outputs,
+and substituted expensive estimator/selector work. Their 22 generated CSV tables
+matched the pre-move reference implementations; the audit, which prints rather
+than writes a result table, reached its final feature-count output in both runs.
+These are entry-point/output-contract smoke checks, **not full historical numerical
+experiment reruns**. They do not establish new scientific findings.
+
+The rolling/calendar comparison used its actual CLI with two real Windows
+`spawn` workers over four fixture-backed resumed variants. The three generated
+aggregate tables (192 fold/model rows, 48 comparison rows, 96 feature-retention
+rows) matched the pre-move script after sorting row order. This verifies importable
+worker functions, pickle/spawn execution, the module guard, and cached-resume
+aggregation; it does not claim a fresh four-variant training run was completed.
+
+The operational pytest selection passed **47 tests and two subtests**. All four
+saved classification fold matrices transformed identically, and five complete
+persisted finalist pipelines loaded normally with identical labels and probability
+differences <=1e-12 (the familiar forest roundoff was 3.33e-16). Operational CLI
+help/options remained available. No delivered model class was relocated, no model
+parameter/configuration changed, and all verification artifacts were temporary.
+
+Seven standalone verification modules also passed: full temporal preprocessing,
+anomaly contracts, inner CV, imputation/persistence contracts, sliding windows,
+cache reuse, and categorical temporal safety. Full temporal preprocessing covers
+classification and regression over all four years. Numerical-library thread counts
+were limited in the subprocess environment for these checks; no configured model
+parameters or algorithm settings were changed. Tests and notebook code were not
+modified by the migration.
+
+The default `experiments.audit_models` invocation was also checked: it reaches the
+expected score-file read but cannot complete because `results/classification_cv.csv`
+is absent. This is a pre-existing input-path assumption, not a package/import
+failure. Its fixture-backed complete entry point passed. Other research commands
+also require their experiment-specific data/settings; successful import or `--help`
+alone would not establish a successful research run.
+
+External imports/commands using the old ten `src.<runner>` paths must change to
+`experiments.<runner>`; no forwarding aliases are supplied. Core `src.*` commands
+are unchanged. Future regression integration must account for the runner move,
+particularly changes to `run_feature_selection.py`; no colleague branch or
+regression implementation was modified. Earlier verification records below refer
+to the repository layout and checks at their respective historical checkpoints.
+
+### Earlier documentation/navigation verification
 
 The subsequent documentation-only pass adds conceptual headers to all 24 source
 modules and complete contracts for 143 top-level definitions/non-constructor class

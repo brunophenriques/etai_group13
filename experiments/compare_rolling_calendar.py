@@ -2,7 +2,7 @@
 
 Compare only the requested purchase averages and calendar distances.
 
-Run with: python -m src.compare_rolling_calendar
+Run with: python -m experiments.compare_rolling_calendar
 Uses the configured classification models and unchanged temporal preprocessing.
 """
 

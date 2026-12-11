@@ -348,31 +348,31 @@ The diagnostic scripts are located in `src/`.
 ### Temporal Fold Diagnostics
 
 ```bash
-python -m src.diagnose_temporal_folds
+python -m experiments.diagnose_temporal_folds
 ```
 
 ### Feature Importance
 
 ```bash
-python -m src.analyze_feature_importance
+python -m experiments.analyze_feature_importance
 ```
 
 ### Threshold and Probability Calibration
 
 ```bash
-python -m src.diagnose_classification_threshold
+python -m experiments.diagnose_classification_threshold
 ```
 
 ### Monthly Drift Analysis
 
 ```bash
-python -m src.analyze_monthly_drift
+python -m experiments.analyze_monthly_drift
 ```
 
 ### Training-Window Comparison
 
 ```bash
-python -m src.compare_temporal_windows
+python -m experiments.compare_temporal_windows
 ```
 
 All experiments use the shared configuration in `config.yaml`.
