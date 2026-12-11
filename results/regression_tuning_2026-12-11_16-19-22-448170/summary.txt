@@ -1,0 +1,32 @@
+REGRESSION TUNING (nested temporal cross-validation)
+============================================================
+Optuna trials per study: 15 | metric: RMSE in euros | outer folds: [2020, 2021, 2022, 2023]
+
+Mean over the outer folds (validation rows never seen by the tuning)
+        model variant     rmse      mae    r2
+     catboost default 2108.285 1272.923 0.373
+     catboost   tuned 2067.662 1277.022 0.388
+     lasso_cv default 2045.383 1303.210 0.389
+random_forest default 2096.573 1296.772 0.369
+random_forest   tuned 2053.443 1273.332 0.405
+
+catboost
+  RMSE tuned minus default, by fold: {2020: 164.5, 2021: -109.9, 2022: -257.0, 2023: 39.9}  (negative = tuning helped)
+  mean gain -40.6 EUR in 2 of 4 folds
+  optimism check: inner RMSE 2003.5 vs outer RMSE 2067.7 (optimism +64.2); report the outer one
+  parameters chosen by fold:
+    2020: {"depth": 3, "iterations": 300, "learning_rate": 0.03647316284911211, "l2_leaf_reg": 2.6926552514864723}
+    2021: {"depth": 4, "iterations": 100, "learning_rate": 0.06576752189633331, "l2_leaf_reg": 1.0102475385102374}
+    2022: {"depth": 6, "iterations": 350, "learning_rate": 0.013474145957837304, "l2_leaf_reg": 19.982682012551628}
+    2023: {"depth": 4, "iterations": 250, "learning_rate": 0.011431743119583416, "l2_leaf_reg": 1.5069990242737632}
+
+random_forest
+  RMSE tuned minus default, by fold: {2020: -182.8, 2021: -1.7, 2022: 69.3, 2023: -57.3}  (negative = tuning helped)
+  mean gain -43.1 EUR in 3 of 4 folds
+  optimism check: inner RMSE 1976.1 vs outer RMSE 2053.4 (optimism +77.3); report the outer one
+  parameters chosen by fold:
+    2020: {"max_depth": 12, "min_samples_leaf": 10, "max_features": 0.5}
+    2021: {"max_depth": 20, "min_samples_leaf": 2, "max_features": "sqrt"}
+    2022: {"max_depth": 18, "min_samples_leaf": 2, "max_features": 0.5}
+    2023: {"max_depth": 20, "min_samples_leaf": 23, "max_features": "sqrt"}
+

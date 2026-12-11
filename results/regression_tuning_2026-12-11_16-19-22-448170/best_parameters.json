@@ -1,0 +1,19 @@
+{
+  "catboost": {
+    "params": {
+      "depth": 5,
+      "iterations": 400,
+      "learning_rate": 0.010636066512540286,
+      "l2_leaf_reg": 27.08160864249967
+    },
+    "inner_rmse": 2216.5095379170593
+  },
+  "random_forest": {
+    "params": {
+      "max_depth": 16,
+      "min_samples_leaf": 21,
+      "max_features": "sqrt"
+    },
+    "inner_rmse": 2140.668090839736
+  }
+}

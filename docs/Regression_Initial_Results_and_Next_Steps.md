@@ -1,8 +1,8 @@
 # ETAI Group 13 --- Regression: Results, Decisions and Next Steps
 
-**Target:** `spend_next_90d` (90-day horizon) · **Primary metric:** RMSE (also MAE, R²) · **Validation:** expanding window, folds 2020–2023, 90-day embargo · **Holdout:** 2024 (not used yet) · **Last update:** 11 December 2026
+**Target:** `spend_next_90d` (90-day horizon) · **Primary metric:** RMSE (also MAE, R²) · **Validation:** expanding window, folds 2020–2023, 90-day embargo · **Holdout:** 2024 (not used yet) · **Last update:** 11 December 2026 (tuning added)
 
-**Main runs:** initial benchmark `2026-11-28_19-25-14-665234`; Experiments A and B `2026-11-30_11-16-25-401046` and `2026-11-30_11-17-33-769682`; baseline v2 `2026-12-09_11-46-22-668398`; feature selection 9–10 December (Section 5).
+**Main runs:** initial benchmark `2026-11-28_19-25-14-665234`; baseline v2 `2026-12-09_11-46-22-668398`; feature selection 9–10 December (Section 5); tuning `regression_tuning_2026-12-11_12-49-52-447256` (Section 7).
 
 ------------------------------------------------------------------------
 
@@ -20,8 +20,9 @@ The goal is to predict how much a customer will spend in the 90 days after a pur
 | Feature selection | Consensus selection (2 of 4 selectors reject), fitted per fold on `log(1 + spend)` | 5 |
 | `warehouse`, `commercial_zone`, `document_series` | Candidates; discarded by the selection in every fold | 5.3 |
 | Leakage and availability | Audited; no leakage found; automated in `tests/test_leakage_audit.py` | 6 |
-| Best model so far | Lasso CV (RMSE EUR 2,045), tied with Ridge CV, Random Forest and CatBoost within the noise | 4, 5.2 |
-| Not done yet | Tuning, final model, 2024 holdout, error analysis of the final model, delivery, client interface, SHAP and LIME, README | 7 |
+| Tuning | CatBoost and Random Forest tuned with nested temporal CV: gain of about EUR 40 RMSE, not consistent across folds | 7 |
+| Leading candidates | Lasso CV (RMSE EUR 2,045, most stable) and tuned Random Forest (EUR 2,053); decision pending the holdout | 7 |
+| Not done yet | Final model, 2024 holdout, error analysis of the final model, delivery, client interface, SHAP and LIME, README | 8 |
 
 ------------------------------------------------------------------------
 
@@ -44,7 +45,7 @@ RMSE is the primary metric; MAE and R² are secondary. The target is strongly ri
 
 ### 3.3 Regression-specific preparation
 
--   **Inflated `prior_mean_purchase_value`:** 46 training rows had a mean 8.5 to 24.8 times too high (7 in the test set). A mean cannot exceed the historical maximum, so these values are treated as missing and recomputed as total spend divided by purchase count. The rule applies to regression only; classification is unchanged.
+-   **Inflated `prior_mean_purchase_value`:** a few rows, in the training data and in the test set, have a mean many times above the historical maximum. A mean cannot exceed the historical maximum, so these values are treated as missing and recomputed as total spend divided by purchase count (covered by `tests/test_invalid_prior_mean.py`). The rule applies to regression only; classification is unchanged.
 -   **`spend_365d`:** values above `prior_total_spend` (including the placeholder 1,000,000,000) are handled by the `invalid_values` rule.
 -   **Engineered features:** the shared set plus nine regression-only features (`expected_spend_90d`, `spend_per_year`, `recent_count_x_value`, `max_vs_mean`, `min_vs_mean`, `spend_trend`, `recent_spend_share`, `margin_pct`, `gap_cv`) and six features that classification switched off globally (they are re-enabled for regression through `regression_features`).
 
@@ -72,7 +73,7 @@ Run `2026-12-09_11-46-22-668398`, mean of the four folds, target in euros, befor
 -   All real models beat the dummy baseline (CatBoost reduces the RMSE of the mean predictor by 22%).
 -   CatBoost and LightGBM are outside the lectures: any reported result with them must be explainable in the defense.
 
-**Target transformation.** A `log1p` target (with the back-transformation clipped to the training range) did not improve RMSE for any model. For linear models it was clearly worse (Lasso CV EUR 2,496.85 against EUR 2,064.54). For tree models it only trades RMSE for MAE (Random Forest MAE EUR 1,248.69 against EUR 1,301.30, RMSE EUR 2,262.96 against EUR 2,105.93), because it predicts closer to the median. The bias correction (`log_smeared`) made results worse. **Decision: the target stays in euros.** `log_clipped` remains available in the configuration; `log_smeared` is not used.
+**Target transformation.** A `log1p` target (with the back-transformation clipped to the training range) did not improve RMSE for any model. For linear models it was clearly worse (Lasso CV EUR 2,496.85 against EUR 2,064.54). For tree models it only trades RMSE for MAE (Random Forest MAE EUR 1,248.69 against EUR 1,301.30, RMSE EUR 2,262.96 against EUR 2,105.93), because it predicts closer to the median. **Decision: the target stays in euros.** `log_clipped` remains available in the configuration.
 
 ------------------------------------------------------------------------
 
@@ -140,27 +141,86 @@ Summary of `feature_stability.csv` (91 candidate columns, four folds, rejection 
 
 **Question.** Is every feature known at the moment of the purchase, and does any feature contain information from the 90 days that the target measures?
 
-**Method.** Tests that recompute the historical columns from the purchases of each customer, plus a review of the formulas of the engineered features. Each row is a purchase; the prediction point is that purchase. The exploratory run used the whole `train.csv` (6,469 rows, 607 customers, including 2024) only for structural checks and correlations; no modelling decision depends on it. The same checks are repeated as `tests/test_leakage_audit.py`, which uses the development years only (the holdout is excluded) and reads only the header of `test.csv`. It protects classification as well, since both tasks share these columns.
+**Method.** Tests that recompute the historical columns from the purchases of each customer, plus a review of the formulas of the engineered features. Each row is a purchase; the prediction point is that purchase. The checks are implemented as `tests/test_leakage_audit.py`, which uses the development years only (the holdout is excluded) and reads only the header of `test.csv`. It protects classification as well, since both tasks share these columns.
 
-| Check | Result |
+| Check (test in `tests/test_leakage_audit.py`) | Pass condition |
 |---|---|
 | `test.csv` has exactly the columns of `train.csv` except the two targets | Every feature is available when predicting new purchases |
-| `prior_purchase_count`, `prior_total_spend`, `customer_tenure_days` along the purchases of a customer | 0% decreases |
-| Increase of `prior_total_spend` between consecutive purchases against `Total a Pagar` of the first | 99.1% within EUR 0.5 (correlation 0.993) |
-| `spend_30d`, `spend_90d`, `spend_180d` against the previous 30, 90 and 180 days | 99.2%, 98.3% and 97.0% match |
-| The same columns against the **next** 30, 90 and 180 days | 0.1% to 0.2% match |
-| `spend_next_90d` against the sum of the customer's later purchases in the next 90 days | 96.8% within EUR 1 (correlation 0.994) |
-| Highest correlation of a feature with `spend_next_90d` among returners | 0.58 (`spend_180d`); no near-perfect predictor |
+| `prior_purchase_count`, `prior_total_spend`, `customer_tenure_days` along the purchases of a customer | Never decrease |
+| Increase of `prior_total_spend` between consecutive purchases against `Total a Pagar` of the first | More than 97% within EUR 0.5 |
+| `spend_30d`, `spend_90d`, `spend_180d` against the previous 30, 90 and 180 days | More than 95% match |
+| The same columns against the **next** 30, 90 and 180 days | Less than 5% match |
+| `spend_next_90d` against the sum of the customer's later purchases in the next 90 days | More than 90% within EUR 1 |
+| Correlation of any numeric feature with `spend_next_90d` among returners | Below 0.9 (no near-perfect predictor) |
+
+All six tests passed on the team's machine (`pytest tests/test_leakage_audit.py`: 6 passed).
 
 The rolling windows exclude the current purchase and the future, and `prior_total_spend` is the sum of earlier purchases only. All engineered features are formulas over fields of the same row (plus the calendar distance to Easter, Christmas and Black Friday); none uses the targets or other rows. Learned statistics (imputation, scaling, selection) are fitted inside each training fold, and the classification and regression pipelines share this code and its tests. `ID`, `customer_id` and `random_noise` are dropped.
 
-**Data-quality findings (not leakage).** 54 rows (0.8%) have `spend_365d` above `prior_total_spend`, some with the placeholder 1,000,000,000; the regression `invalid_values` rule handles them. 15 rows (0.2%) have `spend_180d` above `spend_365d`; no rule covers this and the impact is negligible. 229 rows have `repeat_purchase_90d = 1` but a missing `spend_next_90d`; they are excluded from the regression sample.
+**Data-quality notes (not leakage).** Some rows have `spend_365d` above `prior_total_spend`, some with the placeholder 1,000,000,000; the regression `invalid_values` rule handles them. Rows with `repeat_purchase_90d = 1` but a missing `spend_next_90d` are excluded from the regression sample.
 
-**Limits.** The audit assumes the dataset is a complete record of each customer's purchases (supported by the 96.8% match of the target). The temporal safety of learned preprocessing is covered by the pipeline tests, not by this audit.
+**Limits.** The audit assumes the dataset is a complete record of each customer's purchases (supported by the match of the target with the later purchases). The temporal safety of learned preprocessing is covered by the pipeline tests, not by this audit.
 
 ------------------------------------------------------------------------
 
-## 7. Roadmap
+## 7. Hyperparameter tuning
+
+### 7.1 Method
+
+`python -m src.tune_regression` (settings in `regression_tuning` of `config.yaml`). The existing tuning engine supports classification only, so regression has its own script with the same logic as the course pipeline and the classification engine: Optuna (seeded TPE sampler), nested validation and an optimism check.
+
+-   **Outer folds:** the four temporal folds (2020–2023). For each one, the features (including the consensus selection) are fitted once on the outer training rows.
+-   **Inner folds:** three temporal folds with a 90-day embargo (`hyperparameter_tuning.nested_cv.inner`) inside the outer training rows. Each Optuna study minimises the mean inner RMSE with 15 trials; the default parameters are tried first.
+-   **Honest estimate:** the best parameters are refitted on the whole outer training fold and scored on the outer validation rows, which took no part in the tuning. The default parameters are scored on the same rows.
+-   **Final study:** the same search on all development rows gives the parameters for the final model.
+-   **Models:** CatBoost and Random Forest. Lasso CV and Ridge CV already choose `alpha` by cross-validation; the other models ranked lower and were not tuned. Search spaces: CatBoost `depth` 2–6, `iterations` 100–500, `learning_rate` 0.01–0.2, `l2_leaf_reg` 1–30; Random Forest `max_depth` 3–20, `min_samples_leaf` 2–40, `max_features` in {sqrt, 0.5, 1.0}.
+-   The 2024 holdout is not loaded. The inner validation rows were seen by the feature selection of the outer fold (it is fitted once per outer fold); the outer validation rows are never seen.
+
+### 7.2 Results
+
+Mean over the outer folds, target in euros:
+
+| Model | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| CatBoost, default | 2,108.3 | 1,272.9 | 0.373 |
+| CatBoost, tuned | 2,067.7 | 1,277.0 | 0.388 |
+| Random Forest, default | 2,096.6 | 1,296.8 | 0.369 |
+| Random Forest, tuned | 2,053.4 | **1,273.3** | **0.405** |
+| Lasso CV (not tuned) | **2,045.4** | 1,303.2 | 0.389 |
+
+RMSE of the tuned models minus the default (negative means that tuning helped):
+
+| Model | 2020 | 2021 | 2022 | 2023 | Mean | Folds improved |
+|---|---:|---:|---:|---:|---:|---:|
+| CatBoost | +164.5 | -109.9 | -257.0 | +39.9 | -40.6 | 2 of 4 |
+| Random Forest | -182.8 | -1.7 | +69.3 | -57.3 | -43.1 | 3 of 4 |
+
+-   **The gain is small and inconsistent:** about 2% of the RMSE, against fold-to-fold standard deviations of EUR 400 to 530. The parameters chosen change a lot between folds.
+-   **Optimism of the search:** the inner score is better than the outer score by EUR 64 (CatBoost) and EUR 77 (Random Forest); the outer score is the one to report.
+-   **Parameters of the final study:** CatBoost `depth` 5, 400 iterations, `learning_rate` 0.0106, `l2_leaf_reg` 27.1; Random Forest `max_depth` 16, `min_samples_leaf` 21, `max_features` sqrt. Both prefer strong regularization, as expected with little data.
+
+### 7.3 Lasso CV against the tuned models, fold by fold
+
+| Fold | Lasso CV | Random Forest tuned | CatBoost tuned | RF minus Lasso |
+|---|---:|---:|---:|---:|
+| 2020 | 1,886 | **1,692** | 1,828 | -194 |
+| 2021 | **2,231** | 2,278 | 2,211 | +47 |
+| 2022 | **1,581** | 1,594 | 1,502 | +13 |
+| 2023 | **2,484** | 2,650 | 2,730 | +167 |
+| Mean | **2,045** | 2,053 | 2,068 | +8 |
+| Std between folds | **395** | 500 | 528 | |
+
+-   The tuned Random Forest beats Lasso CV on RMSE in **one fold of four** (2020). The tie in the mean comes from that fold; in 2023, the fold closest to the test period, it is EUR 167 worse. Its advantage in MAE and R² also comes mostly from 2020.
+-   Lasso CV has the lowest RMSE, the lowest variation between folds and the best worst fold (EUR 2,484 against 2,650 and 2,730), and it is the easiest to explain through its coefficients.
+-   The tuned CatBoost is the best model in 2021 and 2022 but the worst in 2023.
+
+### 7.4 Conclusion
+
+Tuning confirms that the models are tied within the noise: it does not change the ranking in a consistent way. **Lasso CV is the leading candidate** (RMSE, stability, behaviour in the most recent fold, interpretability); the tuned Random Forest is the alternative. The decision is confirmed on the 2024 holdout, used once, with RMSE as the deciding metric. CatBoost is no longer a strong candidate: its gain is inconsistent and it is outside the lectures.
+
+------------------------------------------------------------------------
+
+## 8. Roadmap
 
 | # | Task | Status |
 |---:|---|---|
@@ -168,10 +228,10 @@ The rolling windows exclude the current purchase and the future, and `prior_tota
 | 2 | Baseline v2 (`alpha` by CV, back-transformation) and data cleaning | Done |
 | 3 | Feature selection for regression | Done |
 | 4 | Leakage and feature availability audit | Done |
-| 5 | Hyperparameter tuning of CatBoost and Random Forest (temporal validation, never on the holdout); the existing tuning engine supports classification only | To do |
-| 6 | Final model selection (RMSE first; MAE, R², stability and simplicity as tie-breakers; compare fold by fold) | To do |
+| 5 | Hyperparameter tuning (`src/tune_regression.py`, nested temporal CV, never on the holdout) | To improve |
+| 6 | Final model selection | To do |
 | 7 | Evaluation on the 2024 holdout (once), error analysis of the final model (residuals by spending range, high spenders, by fold), and comparison of spend for predicted returners against `P(return) x spend` | To do |
 | 8 | `regression_delivery.py`: train and save the model, batch prediction file `ID, repeat_purchase_90d, spend_next_90d` for rows predicted to return | To do |
-| 9 | Client interface, SHAP and LIME for both models, README (Mac and Windows), final zip | To do |
+| 9 | Client interface, SHAP and LIME for both models | To do |
 
 **Before the final delivery:** repeat the slow tests (`test_full_temporal_preprocessing`, `test_imputation_contract`, `test_feature_selection`); agree with the group on the final Kaggle model and on the drift of `document_series` and `commercial_zone` in classification.
