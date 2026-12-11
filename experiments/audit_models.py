@@ -1,12 +1,14 @@
 """Experiment E10.4 - Saved-score and feature inspection.
 
-Preserves historical result-path assumptions; this is not the final training entry
-point.
+Inspect one explicitly selected experiment without discovering or combining runs.
+Use --scores-only to avoid loading raw data or fitting feature preparation.
 """
 
 
+import argparse
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from src.data_loader import load_config, load_data
@@ -19,26 +21,42 @@ from src.preprocessing import prepare_rows
 from src.validation import temporal_cv
 
 
-def run_audit():
-    """Print historical classification scores and original/encoded feature counts.
+def run_audit(results_path, *, scores_only=False):
+    """Print one experiment's scores and optionally inspect current-config features.
+
+    Parameters:
+        results_path: Explicit CSV path, relative to the working directory or absolute.
+            Requires fold/model keys and pr_auc, roc_auc, f1 scores.
+        scores_only: Skip configuration/raw-data loading and feature preparation.
 
     Returns:
-        None; reads saved scores/data and prints inspection tables.
+        None; prints tables without writing results or training a classifier.
 
     Notes:
-        Expects results/classification_cv.csv under the configured results path, not
-        automatic timestamp discovery. Uses the full-data loader and the first
-        configured fold; does not retrain the complete final pipeline.
+        Rejects empty inputs, missing keys, invalid scores, and repeated fold/model
+        pairs. Variants must be selected by the caller, never silently averaged.
+        Optional feature inspection uses the full-data loader and first configured
+        fold, not the historical CSV's fitted state or configuration.
     """
-    config = load_config()
-
-    results_path = (
-        Path(config["paths"]["results"])
-        / "classification_cv.csv"
-    )
-
+    results_path = Path(results_path)
     results = pd.read_csv(results_path)
+    required = {"fold", "model", "pr_auc", "roc_auc", "f1"}
+    missing = required.difference(results.columns)
+    if missing:
+        raise ValueError(f"Missing required score columns: {', '.join(sorted(missing))}")
+    if results.empty or results[["fold", "model"]].isna().any().any():
+        raise ValueError("Scores must contain rows with nonmissing fold/model keys.")
+    if results.duplicated(["fold", "model"]).any():
+        raise ValueError(
+            "Ambiguous fold/model combinations: select one experiment/variant; "
+            "scores will not be combined or averaged."
+        )
+    scores = results[["pr_auc", "roc_auc", "f1"]].apply(pd.to_numeric, errors="raise")
+    if not np.isfinite(scores.to_numpy()).all() or not (scores.ge(0) & scores.le(1)).all().all():
+        raise ValueError("pr_auc, roc_auc, and f1 must be finite values between 0 and 1.")
+    results[scores.columns] = scores
 
+    print(f"\nScore source: {results_path.resolve()}")
     print("\n=== RESULTS BY YEAR ===")
 
     for metric in ["pr_auc", "roc_auc", "f1"]:
@@ -52,7 +70,11 @@ def run_audit():
 
         print(comparison.round(4).to_string())
 
-    print("\n=== ORIGINAL MODEL FEATURES ===")
+    if scores_only:
+        return
+
+    config = load_config()
+    print("\n=== CURRENT-CONFIG FEATURES (NOT HISTORICAL RUN RECONSTRUCTION) ===")
 
     train, _, _ = load_data(config)
     train = prepare_rows(train, config)
@@ -99,4 +121,11 @@ def run_audit():
 
 
 if __name__ == "__main__":
-    run_audit()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results", type=Path, required=True, help="One saved score CSV.")
+    parser.add_argument("--scores-only", action="store_true", help="Skip raw-data/feature inspection.")
+    args = parser.parse_args()
+    try:
+        run_audit(args.results, scores_only=args.scores_only)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"Audit failed: {error}\n")

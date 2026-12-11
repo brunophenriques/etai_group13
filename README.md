@@ -12,7 +12,8 @@ See [integration and reproduction](docs/imputation.md), the executed
 
 For the complete current implementation, evidence, limitations, and professor
 questions, study [the defense guide](docs/DEFENSE_GUIDE.md). Classification is
-essentially complete; regression and the wider deployment/explainability work are
+complete as recorded in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12);
+regression and the wider deployment/explainability work are
 not presented as finished. See the [module map](docs/README.md) for shared code
 versus experimental scripts.
 
@@ -116,3 +117,10 @@ The project uses expanding-window temporal cross-validation (2020–2023) with a
 Temporal diagnostics identified changes in customer repurchase behavior and probability calibration during 2022. A three-year sliding-window alternative was evaluated but did not improve overall predictive performance.
 
 See [Temporal Validation Diagnostics](docs/temporal_validation.md) for the analysis and experimental comparison.
+
+Classification evidence is indexed in [the results inventory](results/README.md).
+Committed submission CSVs are available, but delivery `.joblib` files are ignored
+by Git and the audited checkout has no `models/` directory. `predict` requires a
+compatible saved pipeline: restore one or run the corresponding `train` command
+first. Historical reproduction checks are not a claim that those binaries ship
+with the repository. Training is not part of the saved-results audit.

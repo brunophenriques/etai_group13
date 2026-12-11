@@ -33,7 +33,7 @@ historical result snapshots can legitimately contain different values.
 
 | Component | Status on this branch | What can accurately be defended |
 | --- | --- | --- |
-| Classification | Essentially complete | Temporal model comparisons, selection/tuning studies, five finalist profiles, documented holdout follow-up, and recorded Kaggle submissions. |
+| Classification | Completed modelling in PR #12 | Temporal model comparisons, selection/tuning studies, five finalist profiles, documented holdout follow-up, and recorded Kaggle submissions. |
 | Shared preprocessing and validation | Implemented and covered by contracts | Training-only learned state, task-specific masks, label-free transformation, temporal embargo, and serialization checks. |
 | Regression | In progress | Estimator registry, conditional regression evaluation, target-transform comparisons, reusable prediction infrastructure, and preliminary imputation/anomaly experiments. No final regression recommendation is established here. |
 | Local classification delivery | Implemented | Batch train/predict CLI, joblib persistence, stored thresholds, and ordered submission CSV generation. |
@@ -685,6 +685,70 @@ requires the saved run's configuration, population, library versions, and profil
 Never compare a seven-feature run with a thirteen-feature baseline as if only
 hyperparameters changed.
 
+### How to defend the evidence and its provenance
+
+[PR #12](https://github.com/brunophenriques/etai_group13/pull/12) completed the
+classification modelling workflow. Its 77 added result files remain unchanged.
+The [result inventory](../results/README.md) provides exact paths for all five
+finalist development runs, all five exploratory 2024 runs, and earlier diagnostics.
+Completion here does not imply a deployed application or completed regression.
+
+Follow this evidence chain when explaining why we recommend a model:
+
+1. **Baseline:** [November comparison](../results/2026-11-28_13-00-22-945575/classification_cv.csv)
+   and its summary establish the original models/settings. The [December rerun](../results/rolling_calendar_2026-12-09_01-52-21/fold_results.csv)
+   adds training gaps and four feature variants. Filter `variant=baseline` before
+   discussing the original-feature rerun. These are separate records: XGBoost F1
+   is 0.7134 in November and 0.7121 in December; do not overwrite either result.
+2. **Feature candidates:** [selection by fold](../results/rolling_calendar_2026-12-09_01-52-21/selected_new_features.csv)
+   and the four saved `*_config.yaml` snapshots distinguish offered features from
+   retained features. A column being offered is not proof every model used it.
+   The best averages variant scored 0.7397 with oblique RF but retained a large
+   gap (0.2603); a small F1 gain alone did not settle the model choice.
+3. **Regularization:** the five linked summaries below compare each tuned model
+   against its own thirteen-candidate baseline. `outer_results.csv` preserves
+   years, train/validation sizes, parameters, and selected trial; `trials.csv`
+   records the search. Earlier `tuning_regularization_*` runs enforce a training
+   ceiling/gap rule. Finalist analysis instead maximizes inner validation F1;
+   these procedures cannot be described as the same search.
+4. **Thresholds:** stored outputs of notebook code cell 12 (zero-based cell index)
+   compare 0.50 with inner-selected thresholds on the same fitted models. Parameters
+   and preprocessing are not reselected using outer-year outcomes. This isolates
+   the decision-rule comparison from refitting differences, while repeated research
+   choices can still adapt to the overall development record. A lower threshold
+   changes the precision/recall trade-off, not the ranking metric for fixed scores.
+5. **2024:** the `tuning_finalist_holdout_*` CSVs contain fixed-0.50 results.
+   Notebook code cell 14 records the later selected-threshold comparison. The
+   5,403 training purchases precede the 757 evaluated purchases, with the embargo;
+   nevertheless prior review of 2024 means the later comparison is exploratory.
+   Temporal separation prevents direct label leakage but cannot undo analyst
+   adaptation to a previously inspected holdout.
+6. **Kaggle:** five `kaggle_submission_finalists_<model>.csv` files contain labels,
+   not local evaluation truth or probabilities. Public scores are reported in the
+   notebook/report and cannot be recomputed from those files alone. Refit uses
+   6,469 eligible labels before the prediction period; it creates predictions,
+   not another unbiased evaluation. The original three submissions remain separate.
+
+The original and rerun baseline support an RF F1 lead, whereas the gap and
+threshold comparisons support regularized Logistic Regression as the company
+recommendation. Interpretability here means accessible model coefficients, not a
+completed explanation of coefficient effects or causal business value. CatBoost
+at 0.450 is the five-finalist Kaggle recommendation (reported 0.80303). The earlier
+oblique 0.81025 record uses different settings and has overfitting concerns; it is
+not evidence that the final oblique model achieved that score.
+
+**Likely challenge:** "Is the 2024 winner your independently validated best model?"
+Answer: Histogram Gradient Boosting led the recorded exploratory 2024 comparison
+at its selected threshold, but that year was revisited. Our evidence includes
+multiple development years, training gaps, threshold sensitivity, and reported
+Kaggle performance; none establishes universally best future performance.
+
+**Likely challenge:** "Where is the final threshold result in this CSV?"
+Answer: first identify the run and its `experiment`/`threshold` columns. Finalist
+runner CSVs use 0.50. Later threshold results are preserved in executed notebook
+outputs; the inventory and report explicitly separate them. Do not invent a
+missing CSV or rerun training merely because an old diagnostic expects another path.
+
 ### Initial comparison: seven engineered candidates, threshold 0.50
 
 Selected rows from the [recorded rerun](../results/rolling_calendar_2026-12-09_01-52-21/fold_results.csv)
@@ -902,8 +966,10 @@ explainability component remains unfinished.
 Sources and original findings remain in [temporal diagnostics](temporal_validation.md).
 Several legacy diagnostic runners use the full-data loader and older matrix
 assembly. Rewriting them to the shared lifecycle could change experiments and is
-outside this structural refactor. `experiments.audit_models` also expects its historical
-`results/classification_cv.csv` path rather than discovering timestamped runs.
+outside this structural refactor. `experiments.audit_models` now requires an explicit
+`--results PATH`; `--scores-only` reads saved scores without raw-data access. Its
+optional feature inspection still uses the current configuration/full-data loader,
+not the selected experiment's historical fitted state.
 
 ## 17. Verification, compatibility, and limitations
 
@@ -913,6 +979,60 @@ calendar boundaries, and regularization policy. Standalone modules cover full
 temporal preparation, imputation, anomalies, and temporal windows. The legacy
 `python -m tests` runner launches scripts, including holdout/full-data checks, but
 does not execute ordinary pytest functions; it is not the development test command.
+
+### Saved-results consistency audit (current checkpoint)
+
+The branch contains PR #12's merge `9ee7c78`; remote `main` was verified at that
+commit during the audit. The 77 added result files and the complete tracked result
+artifact set are preserved; only `results/README.md` is updated as documentation.
+Configuration, operational `src/` modules, model choices, and regression code are
+outside the seven-file fix scope. No historical training, notebook execution,
+submission regeneration, or new leaderboard verification is part of this audit.
+
+The read-only inventory found 244 tracked result files, including 162 CSVs. The
+32 score CSVs with unique fold/model keys support the auditor's pivots; multi-run
+files with repeated keys must remain separate. Ten finalist summary F1 means were
+checked against their outer rows. All eight submissions have 986 binary labels
+in sample-ID order. Raw development loading excludes 2024 and later; validation
+remains expanding 2020-2023 with the strict 90-day label-availability rule.
+
+The pre-fix audit executed 47 pytest tests and two subtests, plus inner-CV,
+sliding-window, categorical-temporal-safety, and imputation contract modules.
+These include shared regression eligibility and serialization checks, not a final
+regression experiment. Current-fix verification adds explicit auditor validation
+and score-only CLI checks: **56 tests and two subtests passed**. All 32 compatible
+existing score CSVs passed the actual score-only audit. Root CLI invocations passed
+for both original and rerun baseline CSVs; the combined four-variant CSV failed
+with the intended ambiguity error. No historical results were rewritten.
+The nine auditor-specific tests also passed when repeated after the final test
+assertion review. Content-hash comparisons (accounting for Git line endings)
+confirmed all 243 protected tracked result files unchanged, including all 77
+PR #12 additions. Changed-document local file links resolve. The optional
+feature-inspection calculations have an identical AST to the pre-fix version.
+
+All 24 source/experimental modules imported successfully after the fix;
+operational delivery/evaluation/tuning and experimental rolling/calendar/audit CLI
+help also passed. These checks are distinct from the earlier migration's main-body
+and Windows spawn checks below, which were not newly repeated here.
+
+There is no `models/` directory in the audited checkout. Finalist paths are
+configured outputs, not available models; matrix caches are not delivery objects.
+Prior reload/reproduction claims describe historical checks. Current delivery
+prediction and byte-for-byte regeneration are not verified without compatible
+binaries; no training was authorized for this saved-results audit.
+
+To inspect existing scores without fitting preparation:
+
+```bash
+python -m experiments.audit_models --results results/2026-11-28_13-00-22-945575/classification_cv.csv --scores-only
+```
+
+The source is mandatory and printed. Missing columns/keys, empty data, repeated
+fold/model pairs, and nonnumeric/nonfinite/out-of-range scores fail explicitly.
+No automatic discovery, schema relabelling, aggregation, or result writes occur.
+Without `--scores-only`, preserved feature preparation is separately labelled as
+current-config inspection; its fitted feature counts do not describe the selected
+historical run. Regression, deployment, and full explainability remain unfinished.
 
 ### Standalone-experiment migration verification
 
@@ -954,10 +1074,11 @@ were limited in the subprocess environment for these checks; no configured model
 parameters or algorithm settings were changed. Tests and notebook code were not
 modified by the migration.
 
-The default `experiments.audit_models` invocation was also checked: it reaches the
-expected score-file read but cannot complete because `results/classification_cv.csv`
-is absent. This is a pre-existing input-path assumption, not a package/import
-failure. Its fixture-backed complete entry point passed. Other research commands
+At the migration checkpoint, the default `experiments.audit_models` invocation reached the
+expected score-file read but could not complete because `results/classification_cv.csv`
+was absent. That pre-existing input-path assumption has since been replaced by
+explicit `--results` selection (see the saved-results audit above). The migration
+fixture-backed complete entry point passed. Other research commands
 also require their experiment-specific data/settings; successful import or `--help`
 alone would not establish a successful research run.
 

@@ -3,6 +3,8 @@
 from copy import deepcopy
 import json
 import pickle
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -348,3 +350,66 @@ def test_pipeline_uses_configured_model_parameters(development, config, monkeypa
     for key, value in config["modeling"][section][model]["parameters"].items():
         assert seen[0][key] == value
         assert pipeline.model.get_params()[key] == value
+
+
+def test_saved_score_audit_never_loads_data_in_scores_only(tmp_path, monkeypatch, capsys):
+    import experiments.audit_models as audit
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Score inspection must not load configuration or raw data")
+
+    monkeypatch.setattr(audit, "load_config", forbidden)
+    monkeypatch.setattr(audit, "load_data", forbidden)
+    path = tmp_path / "scores.csv"
+    pd.DataFrame({"fold": [2020, 2021], "model": ["reference", "reference"],
+                  "pr_auc": [.8, .9], "roc_auc": [.7, .8], "f1": [.6, .7]}).to_csv(path, index=False)
+    original = path.read_bytes()
+    audit.run_audit(path, scores_only=True)
+    output = capsys.readouterr().out
+    assert str(path.resolve()) in output
+    assert "2020" in output and "2021" in output and "reference" in output
+    assert "ROC_AUC" in output and "CURRENT-CONFIG" not in output
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("problem,match", [
+    ("missing", "Missing required score columns"),
+    ("duplicate", "Ambiguous fold/model"),
+    ("empty", "must contain rows"),
+    ("key", "nonmissing fold/model"),
+    ("nan", "finite values"),
+    ("range", "between 0 and 1"),
+    ("text", "Unable to parse"),
+])
+def test_saved_score_audit_rejects_invalid_or_mixed_runs(tmp_path, problem, match):
+    from experiments.audit_models import run_audit
+
+    frame = pd.DataFrame({"fold": [2020], "model": ["reference"],
+                          "pr_auc": [.8], "roc_auc": [.7], "f1": [.6]})
+    if problem == "missing":
+        frame = frame.drop(columns="pr_auc")
+    elif problem == "duplicate":
+        frame = pd.concat([frame.assign(variant="baseline"), frame.assign(variant="calendar")])
+    elif problem == "empty":
+        frame = frame.iloc[:0]
+    elif problem == "key":
+        frame["model"] = None
+    else:
+        frame["f1"] = {"nan": np.nan, "range": 1.1, "text": "not-a-score"}[problem]
+    path = tmp_path / "scores.csv"
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match=match):
+        run_audit(path, scores_only=True)
+
+
+def test_saved_score_audit_cli_requires_explicit_source(tmp_path):
+    missing = subprocess.run([sys.executable, "-B", "-m", "experiments.audit_models"],
+                             capture_output=True, text=True)
+    assert missing.returncode == 2 and "--results" in missing.stderr
+    path = tmp_path / "scores.csv"
+    pd.DataFrame({"fold": [2020], "model": ["reference"],
+                  "pr_auc": [.8], "roc_auc": [.7], "f1": [.6]}).to_csv(path, index=False)
+    valid = subprocess.run([sys.executable, "-B", "-m", "experiments.audit_models",
+                            "--results", str(path), "--scores-only"], capture_output=True, text=True)
+    assert valid.returncode == 0, valid.stderr
+    assert "Score source:" in valid.stdout and "CURRENT-CONFIG" not in valid.stdout

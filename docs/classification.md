@@ -2,7 +2,7 @@
 
 For code navigation, stage-by-stage safeguards, tuning-profile differences, and
 oral-defense questions, see the [technical study guide](DEFENSE_GUIDE.md).
-Classification is essentially complete; this does not imply completed regression,
+Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12); this does not imply completed regression,
 production deployment, or a full explainability component.
 
 We set out to predict whether a customer would make another purchase within 90 days of their current one. Our five main models are Random Forest, Oblique Random Forest, Histogram Gradient Boosting, CatBoost and Logistic Regression. Regularization reduced the training-to-validation gaps across all five. Random Forest led the 2020–2023 development comparison, while Histogram Gradient Boosting led the 2024 follow-up at its selected threshold.
@@ -178,3 +178,48 @@ python -m src.classification_delivery predict --model catboost
 
 In a clean clone, run the same commands with `train` first to recreate the saved models. The earlier submission settings are in [config.yaml](../config.yaml), and the commands write the CSVs to `results/`.
 
+
+## 5. Evidence provenance and local availability
+
+The [current inventory](../results/README.md) identifies exact run directories.
+The original November comparison and the December baseline rerun are separate
+records: for example, XGBoost mean F1 is 0.7134 in the original comparison and
+0.7121 in the rerun. Do not silently substitute one run for the other. The initial
+table above uses the December rerun, including its recovered training scores.
+
+The five `tuning_finalist_analysis_*` directories contain fixed-0.50 development
+results, trial histories, and configuration snapshots in their text summaries.
+The corresponding `tuning_finalist_holdout_*` directories contain fixed-0.50
+2024 follow-ups. Later inner-selected-threshold comparisons are stored in the
+executed notebook (code cells 12 and 14, zero-based cell indices), not additional
+finalist CSVs. The 2024 follow-up remains exploratory even though threshold
+selection used earlier data: reviewing that year before later analyses weakens
+its independence. Repeated public-leaderboard comparisons also limit claims of
+future generalization.
+
+Eight committed submission CSVs contain 986 binary labels each in sample-ID order.
+Public Kaggle scores above are reported project evidence, not metrics computable
+from those label-only files. No live leaderboard verification or new prediction
+run was performed in the saved-results audit.
+
+The audited checkout has no `models/` directory. The artifact names above are
+output contracts, not available committed binaries; `.joblib` delivery artifacts
+are Git-ignored. The earlier byte-for-byte reproduction statement records prior
+verification. It does not describe a check newly performed in this audit. Restore
+compatible pipelines or train the matching profiles before invoking `predict`.
+No models or historical results were regenerated for this audit. Regression,
+production deployment, and complete explainability remain unfinished components.
+
+To inspect existing baseline scores without fitting or raw-data access:
+
+```bash
+python -m experiments.audit_models --results results/2026-11-28_13-00-22-945575/classification_cv.csv --scores-only
+```
+
+This selects the original comparison explicitly. To inspect the December baseline,
+use `results/rolling_calendar_2026-12-09_01-52-21/baseline/2026-12-09_01-58-07-292679/classification_cv.csv`.
+Do not pass the combined four-variant table: its repeated fold/model keys are
+intentionally rejected. The score auditor does not accept tuning's `outer_year`
+schema or relabel experiments automatically. Omitting `--scores-only` additionally
+fits the preserved current-config feature preparation for the first configured
+fold; those feature counts are not evidence about the selected historical model.

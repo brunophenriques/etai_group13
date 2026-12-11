@@ -1,7 +1,8 @@
 # Repository map and implementation status
 
 Start with the [technical defense study guide](DEFENSE_GUIDE.md). Classification is
-essentially complete; the entire ETAI project is not. Regression has shared
+complete in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12);
+the entire ETAI project is not. See the [verified result inventory](../results/README.md). Regression has shared
 preprocessing, estimators, and evaluation infrastructure, but no final regression
 recommendation or delivery product is asserted here. Local classification batch
 prediction exists; a production application and complete explainability component
@@ -75,7 +76,7 @@ and anomaly comparisons remain documented under 04 and 07 respectively.
 | **E10.1** | [analyze_feature_importance.py](../experiments/analyze_feature_importance.py) | Historical permutation/native importance and stability. |
 | **E10.2** | [diagnose_classification_threshold.py](../experiments/diagnose_classification_threshold.py) | Threshold sweeps and calibration diagnostics. |
 | **E10.3** | [analyze_monthly_drift.py](../experiments/analyze_monthly_drift.py) | Monthly analysis of saved validation predictions. |
-| **E10.4** | [audit_models.py](../experiments/audit_models.py) | Saved-score and feature-count inspection; expects its historical result path. |
+| **E10.4** | [audit_models.py](../experiments/audit_models.py) | Explicit saved-score inspection; optional current-config feature counts. |
 
 Run from the repository root using Python's module mode:
 
@@ -89,11 +90,13 @@ python -m experiments.diagnose_rfecv
 python -m experiments.analyze_feature_importance
 python -m experiments.diagnose_classification_threshold
 python -m experiments.analyze_monthly_drift
-python -m experiments.audit_models
+python -m experiments.audit_models --results results/2026-11-28_13-00-22-945575/classification_cv.csv --scores-only
 ```
 
-All ten basenames, E identifiers, function contracts, and result schemas are
-preserved. Their former `python -m src.<runner>` commands/import paths no longer
+All ten basenames, E identifiers, and historical result schemas are preserved.
+The audit now requires an explicit results path; its Python entry point accepts
+`run_audit(results_path, scores_only=False)` with `scores_only` passed by keyword.
+The runners' former `python -m src.<runner>` commands/import paths no longer
 exist; update external callers to `experiments.<runner>`. Operational `src.*`
 commands are unchanged. `experiments/` is a namespace package (no initializer or
 forwarding files); module execution from the root puts both packages on the import
@@ -101,8 +104,13 @@ path. Direct `python experiments/file.py` is not the supported invocation.
 
 The directory remains one level below the root, so monthly diagnostics' existing
 `__file__.parents[1]` calculations still resolve correctly. Run with the saved
-experiment's prerequisites: monthly analysis needs a prediction CSV and audit
-expects its historical classification score file. Imports alone do not prove a
+experiment's prerequisites: monthly analysis needs a prediction CSV. The audit
+requires one CSV with unique `fold`/`model` pairs and finite `pr_auc`, `roc_auc`,
+and `f1` scores in [0, 1]; it does not select, merge, or average experiments.
+Use a variant-specific CSV instead of a combined multi-variant table. With
+`--scores-only`, no configuration/raw data is loaded. Without it, the unchanged
+feature-inspection calculations use the current configuration and full-data loader;
+they do not reconstruct the selected historical run. Imports alone do not prove a
 full experiment ran. Output artifacts still use `paths.results`, never a new
 experiment-directory output convention.
 
