@@ -12,6 +12,8 @@ The goal is to predict how much a customer will spend in the 90 days after a pur
 
 ## 2. Current state in one table
 
+**Conclusion so far.** The models explain about 39% of the variation in spending (R² of 0.389 for the Lasso CV, RMSE of EUR 2,045) and perform alike within the variation between folds, so the leading candidate is the Lasso CV for its stability and interpretability, and the final choice is confirmed once on the 2024 holdout.
+
 | Topic | Decision or result | Section |
 |---|---|---|
 | Target form | Euros. The log target did not improve RMSE for any model | 4 |
