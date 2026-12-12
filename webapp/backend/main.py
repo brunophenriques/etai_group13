@@ -10,26 +10,31 @@ from fastapi.staticfiles import StaticFiles
 
 from .capabilities import get_capabilities
 from .inference import ClassificationService, InferenceFailed, InputError, ModelUnavailable, validate_purchase_context
+from .explanations import (DEFAULT_REFERENCE, ClassificationExplanationService,
+                           ExplanationFailed, ExplanationUnavailable)
 from .schemas import (
     ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction,
     ErrorResponse, HealthResponse, PredictionRequest, PredictionResponse,
-    RegressionPrediction, UnavailableResponse,
+    RegressionPrediction, UnavailableResponse, LocalExplanation, GlobalExplanation,
 )
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
-def create_app(artifact_path=None):
+def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
     """Create an isolated app. Artifact paths are operator configuration, never input."""
     service = ClassificationService(artifact_path)
+    explanations = ClassificationExplanationService(service, reference_path)
 
     @asynccontextmanager
     async def lifespan(_app):
         service.initialize()
+        explanations.initialize()
         yield
 
     application = FastAPI(title="Everything & Then Some - Customer Intelligence", version="2.0.0", lifespan=lifespan)
     application.state.classifier = service
+    application.state.explanations = explanations
     application.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
     @application.exception_handler(RequestValidationError)
@@ -52,7 +57,7 @@ def create_app(artifact_path=None):
 
     @application.get("/api/capabilities", response_model=CapabilitiesResponse)
     def capabilities():
-        return get_capabilities(service)
+        return get_capabilities(service, explanations)
 
     @application.post("/api/predict", response_model=PredictionResponse, responses={
         422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},
@@ -82,6 +87,32 @@ def create_app(artifact_path=None):
             response = ErrorResponse(error=ApiError(code="INFERENCE_FAILED",
                 message="The saved classifier could not process this purchase. No prediction was returned."))
             return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    @application.post("/api/explain/classification", response_model=LocalExplanation,
+                      responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}, 500: {"model": ErrorResponse}})
+    def explain_classification(purchase: PredictionRequest):
+        try:
+            return explanations.explain(purchase)
+        except InputError as error:
+            response = ErrorResponse(error=ApiError(code=error.code,
+                message="Review the required purchase-time information.", fields=error.fields))
+            return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+        except (ExplanationUnavailable, ModelUnavailable):
+            response = ErrorResponse(error=ApiError(code="EXPLANATION_UNAVAILABLE", message=explanations.reason))
+            return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+        except ExplanationFailed:
+            response = ErrorResponse(error=ApiError(code="EXPLANATION_FAILED",
+                message="The explanation could not be verified. No contributions were returned."))
+            return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    @application.get("/api/explain/classification/global", response_model=GlobalExplanation,
+                     responses={503: {"model": ErrorResponse}})
+    def explain_classification_global():
+        try:
+            return explanations.global_summary()
+        except ExplanationUnavailable:
+            response = ErrorResponse(error=ApiError(code="EXPLANATION_UNAVAILABLE", message=explanations.reason))
+            return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
 
     return application
 

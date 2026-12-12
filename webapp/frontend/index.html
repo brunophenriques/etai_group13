@@ -298,7 +298,7 @@
           </section>
         </section>
         <section id="view-explainability" class="view" aria-labelledby="explain-title" hidden>
-          <p class="eyebrow">MODEL TRANSPARENCY · PLANNED</p>
+          <p class="eyebrow">MODEL TRANSPARENCY · CLASSIFICATION</p>
           <h1 id="explain-title">Understand the<br>
             <span>reasoning.</span>
           </h1>
@@ -308,26 +308,51 @@
               <svg aria-hidden="true" focusable="false" class="icon">
                 <use href="#i-chart"/>
               </svg>
-              <span class="badge">Not implemented</span>
-              <h2>Classification explanations</h2>
-              <p>Global and local explanations are planned. Contributions will use the saved classifier and its exact transformed features, with the output scale stated explicitly.</p>
+              <span class="badge">Actual model SHAP</span>
+              <h2>Explain your last prediction</h2>
+              <p>Uses the exact successfully submitted purchase. Editing the Predictor clears this snapshot.</p>
+              <button type="button" class="primary-button" id="explain-last" disabled>Explain last prediction</button>
+              <p id="local-explanation-status" role="status" aria-live="polite">Submit a valid purchase in Predictor first.</p>
             </article>
             <article class="panel planned-card">
               <svg aria-hidden="true" focusable="false" class="icon">
                 <use href="#i-chart"/>
               </svg>
               <span class="badge">Not implemented</span>
-              <h2>Regression explanations</h2>
+              <h2>Regression explanations — pending</h2>
               <p>Methods and units depend on the finalized regression artifact. No explanations are available and no historical model importance is substituted.</p>
             </article>
           </div>
+          <article class="panel" id="local-explanation" hidden>
+            <h2>Local Classification SHAP</h2>
+            <p id="explanation-prediction"></p>
+            <p id="explanation-baseline"></p>
+            <p>Signed contributions in model log-odds: positive raises the score relative to the reference; negative lowers it. These are not probability percentage points or causal effects.</p>
+            <div id="local-shap-chart"></div>
+            <details><summary>All business-variable contributions</summary><ul id="local-shap-groups"></ul></details>
+            <details><summary>Exact selected transformed predictors</summary><ul id="local-shap-details"></ul></details>
+            <p id="explanation-identity"></p>
+          </article>
+          <article class="panel">
+            <h2>Global Classification SHAP</h2>
+            <button type="button" class="primary-button" id="load-global-explanation">Load global importance</button>
+            <p id="global-explanation-status" role="status" aria-live="polite">Load the verified historical reference summary.</p>
+            <div id="global-explanation" hidden>
+              <p id="global-reference-info"></p>
+              <p>Mean absolute grouped SHAP in log-odds. Signed contributions are summed within each purchase before taking absolute values and averaging.</p>
+              <div id="global-shap-chart"></div>
+              <details><summary>All business-variable importance</summary><ul id="global-shap-groups"></ul></details>
+              <details><summary>Transformed-feature importance</summary><ul id="global-shap-details"></ul></details>
+              <ul id="global-methodology"></ul>
+            </div>
+          </article>
           <div class="phase-banner">
             <svg aria-hidden="true" focusable="false" class="icon">
               <use href="#i-info"/>
             </svg>
             <p>
-              <strong>No explanation values have been generated.</strong>
-              <span>SHAP or LIME will be selected after fitted-model compatibility and reference data are verified.</span>
+              <strong>Independent linear SHAP explains the saved classifier.</strong>
+              <span>The reference contains only pre-2024 development purchases. The final model itself was fitted on later eligible data too; these explanations are not independent performance estimates.</span>
             </p>
           </div>
         </section>

@@ -4,6 +4,9 @@ const submit = document.querySelector('#submit-purchase');
 const summary = document.querySelector('#form-errors');
 let pendingPrediction = null;
 let requestVersion = 0;
+let lastSuccessfulPrediction = null;
+let pendingExplanation = null;
+let explanationVersion = 0;
 
 const purchaseFields = [
   ['gross_amount', 'Gross amount', 'EUR'], ['net_amount', 'Net amount', 'EUR'],
@@ -162,6 +165,7 @@ function syncContext() {
   field('history.as_of').required = manual;
 }
 function invalidateResult() {
+  invalidateExplanation();
   requestVersion += 1;
   pendingPrediction?.abort();
   pendingPrediction = null;
@@ -173,7 +177,7 @@ form.addEventListener('input', () => {
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
 });
-form.addEventListener('change', syncContext);
+form.addEventListener('change', () => { invalidateResult(); syncContext(); });
 form.addEventListener('reset', () => {
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
@@ -206,6 +210,7 @@ async function fetchJSON(url, options = {}) {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  invalidateExplanation();
   clearErrors();
   resetResult();
   const invalid = {};
@@ -223,9 +228,10 @@ form.addEventListener('submit', async event => {
   setBusy(true);
   setResult('Processing your purchase', 'Validating inputs and requesting the saved classifier. No training takes place.');
   try {
+    const snapshot = requestEnvelope();
     const {response, data} = await fetchJSON('/api/predict', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(requestEnvelope()), signal: controller.signal,
+      body: JSON.stringify(snapshot), signal: controller.signal,
     });
     if (version !== requestVersion) return;
     if (response.status === 422) {
@@ -237,6 +243,9 @@ form.addEventListener('submit', async event => {
       throw new Error(data.error?.message || 'The request could not be completed. Please retry.');
     } else {
       renderPrediction(data);
+      lastSuccessfulPrediction = {purchase: structuredClone(snapshot), classification: structuredClone(data.classification)};
+      document.querySelector('#explain-last').disabled = false;
+      document.querySelector('#local-explanation-status').textContent = 'Ready to explain this successful prediction.';
     }
   } catch (error) {
     if (version !== requestVersion) return;
@@ -304,6 +313,159 @@ async function refreshCapabilities() {
   }
 }
 document.querySelector('#retry-connection').addEventListener('click', refreshCapabilities);
+
+// Purchase snapshots stay in memory only. Any Predictor edit invalidates local XAI.
+function invalidateExplanation() {
+  explanationVersion += 1;
+  pendingExplanation?.abort();
+  pendingExplanation = null;
+  lastSuccessfulPrediction = null;
+  document.querySelector('#explain-last').disabled = true;
+  document.querySelector('#local-explanation').hidden = true;
+  for (const id of ['local-shap-chart', 'local-shap-groups', 'local-shap-details']) {
+    document.querySelector(`#${id}`).replaceChildren();
+  }
+  document.querySelector('#local-explanation-status').textContent = 'Submit a valid purchase in Predictor first.';
+}
+
+function explanationIsCurrent(version, snapshot) {
+  return version === explanationVersion && snapshot === lastSuccessfulPrediction;
+}
+
+function shapNumber(value) {
+  if (!Number.isFinite(value)) throw new Error('Invalid explanation value.');
+  return new Intl.NumberFormat('en-GB', {maximumSignificantDigits: 6}).format(value);
+}
+
+function renderShapList(id, items, describe) {
+  const list = document.querySelector(id);
+  list.replaceChildren();
+  for (const item of items) {
+    const row = document.createElement('li');
+    row.textContent = describe(item);
+    list.append(row);
+  }
+}
+
+function renderShapBars(id, items, key, signed) {
+  // SVG is supplementary: the expandable lists contain every exact numeric value.
+  const rows = [...items].sort((a, b) => Math.abs(b[key]) - Math.abs(a[key])).slice(0, 12);
+  if (!rows.length || rows.some(row => !Number.isFinite(row[key]))) throw new Error('Invalid explanation chart.');
+  const namespace = 'http://www.w3.org/2000/svg';
+  function node(name, attributes, text) {
+    const item = document.createElementNS(namespace, name);
+    for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, String(value));
+    if (text !== undefined) item.textContent = text;
+    return item;
+  }
+  const svg = node('svg', {viewBox: `0 0 900 ${rows.length * 38 + 40}`, width: '100%', role: 'img'});
+  svg.append(node('title', {}, `${signed ? 'Signed local' : 'Mean absolute global'} SHAP log-odds contributions; largest twelve shown`));
+  const maximum = Math.max(...rows.map(row => Math.abs(row[key])), Number.EPSILON);
+  const origin = signed ? 590 : 430;
+  svg.append(node('line', {x1: origin, x2: origin, y1: 10, y2: rows.length * 38 + 10, stroke: 'currentColor'}));
+  rows.forEach((row, index) => {
+    const y = index * 38 + 25;
+    const width = Math.abs(row[key]) / maximum * (signed ? 140 : 280);
+    svg.append(node('text', {x: 4, y, fill: 'currentColor', 'font-size': 14}, row.label));
+    svg.append(node('rect', {x: row[key] < 0 ? origin - width : origin, y: y - 15,
+      width, height: 20, fill: row[key] < 0 ? '#b54b43' : '#287a70'}));
+    svg.append(node('text', {x: 750, y, fill: 'currentColor', 'font-size': 14}, shapNumber(row[key])));
+  });
+  document.querySelector(id).replaceChildren(svg);
+}
+
+function renderLocalExplanation(data, prediction) {
+  const actual = data.classification;
+  if (data.output_scale !== 'log_odds' || data.method !== 'shap.LinearExplainer/independent'
+      || data.model_id !== prediction.model_id || actual.model_id !== prediction.model_id
+      || actual.probability !== prediction.probability || actual.decision !== prediction.decision
+      || actual.threshold !== prediction.threshold || !data.reference_id
+      || data.contributions.length !== 38 || !data.groups.length) {
+    throw new Error('Explanation does not match the submitted prediction. Predict again.');
+  }
+  const total = data.contributions.reduce((sum, item) => sum + item.contribution, 0);
+  if (!Number.isFinite(total) || Math.abs(data.baseline.log_odds + total - data.log_odds) > 1e-10
+      || Math.abs(data.groups.reduce((sum, item) => sum + item.contribution, 0) - total) > 1e-10) {
+    throw new Error('Explanation reconstruction failed.');
+  }
+  document.querySelector('#explanation-prediction').textContent =
+    `Actual repeat probability: ${shapNumber(actual.probability * 100)}%. ${actual.decision ? 'Repeat predicted' : 'No repeat predicted'}; saved threshold: ${actual.threshold}.`;
+  document.querySelector('#explanation-baseline').textContent =
+    `Reference log-odds: ${shapNumber(data.baseline.log_odds)}; sigmoid(reference): ${shapNumber(data.baseline.reference_probability * 100)}%. Final log-odds: ${shapNumber(data.log_odds)}. The reference is not an average predicted probability.`;
+  renderShapBars('#local-shap-chart', data.groups, 'contribution', true);
+  renderShapList('#local-shap-groups', data.groups, item => `${item.label}: ${shapNumber(item.contribution)} log-odds`);
+  renderShapList('#local-shap-details', data.contributions, item =>
+    `${item.label} [${item.feature_id}]: SHAP ${shapNumber(item.contribution)} log-odds; transformed value ${shapNumber(item.transformed_value)}, reference mean ${shapNumber(item.reference_mean)}, coefficient ${shapNumber(item.coefficient)}. Transformed values are not raw amounts.`);
+  document.querySelector('#explanation-identity').textContent = `${data.model_id}; ${data.reference_id}. Reconstruction residual: ${shapNumber(data.reconstruction.log_odds_residual)}.`;
+  document.querySelector('#local-explanation').hidden = false;
+}
+
+async function explainLastPrediction() {
+  if (!lastSuccessfulPrediction) return;
+  const snapshot = lastSuccessfulPrediction;
+  const version = ++explanationVersion;
+  pendingExplanation?.abort();
+  const controller = new AbortController();
+  pendingExplanation = controller;
+  const timer = setTimeout(() => controller.abort(), 10000);
+  document.querySelector('#explain-last').disabled = true;
+  document.querySelector('#local-explanation').hidden = true;
+  document.querySelector('#local-explanation-status').textContent = 'Computing verified SHAP for the submitted purchase…';
+  try {
+    const {response, data} = await fetchJSON('/api/explain/classification', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(snapshot.purchase), signal: controller.signal,
+    });
+    if (!explanationIsCurrent(version, snapshot)) return;
+    if (!response.ok) throw new Error(data.error?.message || 'Explanation unavailable.');
+    renderLocalExplanation(data, snapshot.classification);
+    document.querySelector('#local-explanation-status').textContent = 'Verified actual-model SHAP. No causal interpretation.';
+  } catch (error) {
+    if (!explanationIsCurrent(version, snapshot)) return;
+    document.querySelector('#local-explanation').hidden = true;
+    document.querySelector('#local-explanation-status').textContent = error.name === 'AbortError' ? 'Explanation timed out. Retry.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (explanationIsCurrent(version, snapshot)) {
+      document.querySelector('#explain-last').disabled = false;
+      pendingExplanation = null;
+    }
+  }
+}
+
+function renderGlobalExplanation(data) {
+  if (data.method !== 'shap.LinearExplainer/independent' || data.output_scale !== 'log_odds'
+      || !data.model_id || !data.reference_id || !data.groups.length || data.importance.length !== 38) {
+    throw new Error('Invalid global explanation contract.');
+  }
+  document.querySelector('#global-reference-info').textContent =
+    `${data.cohort.row_count} development purchases, ${data.cohort.date_min} to ${data.cohort.date_max}; ${data.cohort.weighting}. ${data.model_id}; ${data.reference_id}.`;
+  renderShapBars('#global-shap-chart', data.groups, 'mean_absolute_shap', false);
+  renderShapList('#global-shap-groups', data.groups, item => `${item.label}: ${shapNumber(item.mean_absolute_shap)} mean absolute log-odds`);
+  renderShapList('#global-shap-details', data.importance, item => `${item.label} [${item.feature_id}]: ${shapNumber(item.mean_absolute_shap)} mean absolute log-odds`);
+  renderShapList('#global-methodology', data.notes, item => item);
+  document.querySelector('#global-explanation').hidden = false;
+}
+
+async function loadGlobalExplanation() {
+  document.querySelector('#load-global-explanation').disabled = true;
+  document.querySelector('#global-explanation').hidden = true;
+  document.querySelector('#global-explanation-status').textContent = 'Loading verified reference summary…';
+  try {
+    const {response, data} = await fetchJSON('/api/explain/classification/global');
+    if (!response.ok) throw new Error(data.error?.message || 'Global explanation unavailable.');
+    renderGlobalExplanation(data);
+    document.querySelector('#global-explanation-status').textContent = 'Actual final-classifier reference summary. Descriptive, not performance evaluation.';
+  } catch (error) {
+    document.querySelector('#global-explanation').hidden = true;
+    document.querySelector('#global-explanation-status').textContent = error.message;
+  } finally {
+    document.querySelector('#load-global-explanation').disabled = false;
+  }
+}
+
+document.querySelector('#explain-last').addEventListener('click', explainLastPrediction);
+document.querySelector('#load-global-explanation').addEventListener('click', loadGlobalExplanation);
 syncContext();
 resetResult();
 navigate();

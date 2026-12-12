@@ -179,3 +179,86 @@ class ErrorResponse(Contract):
 
 class UnavailableResponse(ErrorResponse):
     predictions: PredictionResponse
+
+
+Finite = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class ExplanationFeature(Contract):
+    feature_id: str
+    label: str
+    group_id: str
+    group_label: str
+
+
+class Contribution(ExplanationFeature):
+    transformed_value: Finite
+    reference_mean: Finite
+    coefficient: Finite
+    contribution: Finite
+
+
+class GroupContribution(Contract):
+    group_id: str
+    label: str
+    contribution: Finite
+
+
+class Importance(ExplanationFeature):
+    mean_absolute_shap: Annotated[Finite, Field(ge=0)]
+
+
+class GroupImportance(Contract):
+    group_id: str
+    label: str
+    mean_absolute_shap: Annotated[Finite, Field(ge=0)]
+
+
+class ReferenceCohort(Contract):
+    row_count: int
+    date_min: str
+    date_max: str
+    date_rule: Literal["purchase_date < 2024-01-01"]
+    dataset_fingerprint: str
+    weighting: Literal["one vote per purchase"] = "one vote per purchase"
+
+
+class ExplanationBaseline(Contract):
+    log_odds: Finite
+    reference_probability: Annotated[Finite, Field(ge=0, le=1)]
+
+
+class Reconstruction(Contract):
+    tolerance: Finite
+    analytical_max_absolute_error: Finite
+    log_odds_residual: Finite
+    probability_residual: Finite
+
+
+class LocalExplanation(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    method: Literal["shap.LinearExplainer/independent"] = "shap.LinearExplainer/independent"
+    output_scale: Literal["log_odds"] = "log_odds"
+    model_id: str
+    reference_id: str
+    classification: ClassificationPrediction
+    baseline: ExplanationBaseline
+    log_odds: Finite
+    reconstruction: Reconstruction
+    contributions: list[Contribution]
+    groups: list[GroupContribution]
+    diagnostics: list[str]
+
+
+class GlobalExplanation(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    method: Literal["shap.LinearExplainer/independent"] = "shap.LinearExplainer/independent"
+    output_scale: Literal["log_odds"] = "log_odds"
+    model_id: str
+    reference_id: str
+    cohort: ReferenceCohort
+    baseline: ExplanationBaseline
+    importance: list[Importance]
+    groups: list[GroupImportance]
+    versions: dict[str, str]
+    notes: list[str]

@@ -2,12 +2,14 @@
 
 This is the development reference across Codex sessions. Read with [README.md](README.md)
 and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
-**Phase 2 real Classification backend verified on `bruno-etai-webapp` on
-12 December 2026; manual browser acceptance remains outstanding.** The separately
+**Phase 3 actual local/global Classification SHAP is implemented on
+`bruno-etai-webapp` on 12 December 2026; manual browser acceptance remains outstanding.** The separately
 approved final artifact was trained once and remains local, ignored and untracked.
 See README for its identity, environment and verification record. This roadmap is
 not authorization to retrain, distribute artifacts, integrate teammates' work or
-start the next phase.
+start the next phase. The user moved Classification XAI ahead of Regression;
+the phase ordering below follows that approval. Existing API phase=2/schema=1.0
+fields remain stable for client compatibility; capabilities describe readiness.
 
 ## Architecture Decisions and Non-Negotiable Invariants
 
@@ -165,7 +167,65 @@ calibration or performance for later dates without evidence.
 - No terminal/batch client, Regression, SHAP/LIME or Scenario Lab was added. Those
   remain separate later approvals. No source/config/result or visual redesign.
 
-## Phase 3 — Regression and coherent combined predictions
+## Phase 3 — actual local/global Classification SHAP
+
+**Status:** implemented using the actual final Logistic Regression and SHAP 0.54.1.
+Reference generation and numerical tests passed; visual browser acceptance remains
+manual. No training, model/configuration change or historical-result overwrite.
+
+**Method:** actual `shap.LinearExplainer` in the exact 38 selected transformed
+features, with an explicit independent masker. The complete 5,634-row pre-2024
+development cohort supplies reference means; default SHAP subsampling is disabled.
+Startup recreates independent linear SHAP from those means, which preserves this
+linear method exactly. An independent coefficient formula verifies every SHAP
+value. Baseline plus SHAP reconstructs decision_function and sigmoid reconstructs
+the authoritative probability within absolute tolerance 1e-10. Decisions retain
+the saved threshold. Contributions are log-odds, never probability point effects.
+
+**Deliverables:** `backend/explanations.py`, read-only classifier explanation
+context, typed local/global DTOs, two routes, independent XAI capabilities, actual
+SVG/list rendering and tests. Existing Predictor snapshots are kept in memory only;
+edits/reset/new submissions invalidate them and stale HTTP responses. The XAI
+page never explains an edited form under an older displayed prediction.
+
+**Reference artifact:** `webapp/artifacts/classification_explanations.json`, 27,107
+bytes, ignored/untracked. Explicit command:
+`python -B -m webapp.backend.explanations prepare` using webapp/.venv. Exclusive
+creation refuses existing paths. Reproduction for review uses a separately approved
+absent `--output` path, never overwriting this artifact. See README for hashes,
+reference identity, exact Windows command and full dependency/provenance record.
+The JSON contains means and aggregate metadata only, not purchase records. Its
+source/model/schema/mapping/version/cohort/baseline compatibility is checked once
+at startup. Missing/incompatible metadata or SHAP leaves predictions usable.
+
+**Global interpretation:** each group's signed contributions are summed per row
+before absolute averaging. Reference purchases are weighted equally; frequent
+customers have more weight. The final model was itself fitted on later eligible
+data, so pre-2024 reference selection does not make these explanations an
+independent performance evaluation. Correlated/derived predictors limit causal or
+conditional interpretations. Historical Random Forest importance is not reused.
+
+**Verification evidence:** reference SHAP/analytical maximum difference 0;
+score reconstruction maximum residual 3.552713678800501e-15; probability maximum
+residual 2.220446049250313e-16. Baseline 0.5640630502249984 log-odds, sigmoid
+0.6373921294904769, explicitly not mean predicted probability. Actual-artifact
+tests cover new/returning purchases, missing/unseen categories, global reproduction,
+alignment, no fits/mutation and safe failure. Node DOM doubles use actual response
+data but do not replace browser visual/runtime acceptance.
+
+Final verification: **91 passed, no skips** across the full webapp suite, including
+27 XAI cases. Dependency consistency, JS syntax, HTML/DOM bindings and documentation
+links passed. A live Uvicorn smoke check confirmed actual new/returning local
+explanations and global summaries (200), with invalid provenance rejected (422).
+The occupied port 8000 and its process were left untouched. All 382 protected
+project-file hashes, including the final model artifact, matched preflight.
+Existing dependency/source deprecation warnings remain documented in README.
+
+**Stop boundary:** review this phase. No Regression, Regression XAI, Scenario Lab,
+new terminal/batch client, combined spending rule or overall visual redesign.
+Generated model/reference distribution remains separate from source commits.
+
+## Phase 4 — Regression and coherent combined predictions
 
 **Status:** pending teammates' finalized contract/artifact and explicit approval.
 
@@ -190,25 +250,28 @@ probability/decision/spend are not contradictory due to hidden gating; missing
 Regression does not break valid Classification; new/returning and batch invariance
 tested; Classification unchanged. Do not merge colleagues' branches implicitly.
 
-## Phase 4 — global and local Explainable AI
+## Phase 5 — Regression XAI and consolidated explanation views
 
-**Status:** not started. No SHAP/LIME installed or implemented in Phase 1.
+**Status:** Regression XAI not started; Classification local/global SHAP is supplied
+by Phase 3. Do not infer Regression readiness from working Classification SHAP.
 
 **Objectives:** all four views (local/global × Classification/Regression) explain
 the actual served models, using commercial labels and correct scales.
 
 **Dependencies:** ready model artifacts; versioned, legitimate reference/background
 data/cohort; transformed-feature provenance; compatibility and latency evaluation.
-Logistic Regression can use LinearExplainer on selected transformed X; output is
-typically additive log-odds. Regression method depends on the real estimator and
+Classification uses LinearExplainer with additive log-odds, as verified in Phase 3.
+Regression method depends on the real estimator and
 wrappers. TreeExplainer cannot be assumed compatible with arbitrary custom objects.
 Model-agnostic methods must explain the actual served function when transforms
 or clipping change its output. SHAP/LIME is post-hoc, not retraining the predictor.
 
-**Expected deliverables:** `backend/explanations.py` when justified, dedicated tests,
-versioned global-summary preparation outside historical result paths, local/global
-API and SVG visualizations. Pick SHAP or LIME based on actual compatibility rather
-than installing both. Record artifact/background hash, method, seed and output units.
+**Expected deliverables:** extend the existing cohesive explanation module only
+after inspecting the final Regression artifact and output contract. Add dedicated
+real-artifact tests, reference provenance and local/global views. Pick an actual
+supported method rather than assuming a tree or linear regressor. Do not install
+LIME without a demonstrated need. Record artifact/background hash, method, seed
+where relevant and output units. Do not retrofit Classification-only assumptions.
 
 **Acceptance:** local baseline + contributions reconstruct the stated model output
 within a documented tolerance; grouped attributions preserve sums; global means
@@ -217,7 +280,7 @@ match exactly; inverse transforms not applied to contributions naively; stabilit
 and runtime checked; no request-driven background learning; unavailable states stay
 honest; no use of holdout outcomes to select pleasing explanations.
 
-## Phase 5 — Scenario Lab and sensitivity study
+## Phase 6 — Scenario Lab and sensitivity study
 
 **Status:** not started; navigation is informational only.
 
@@ -240,7 +303,7 @@ inputs handled explicitly; same artifacts/threshold used; batch composition cann
 change outcomes; delta units correct (percentage points versus relative percent);
 no sensitivity presented as causal uplift, guaranteed retention or profit.
 
-## Phase 6 — end-to-end testing and final reproducibility
+## Phase 7 — end-to-end testing and final reproducibility
 
 **Status:** not started beyond Phase 1 checks.
 

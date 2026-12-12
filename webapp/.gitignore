@@ -1,0 +1,2 @@
+# Generated aggregate SHAP metadata is reviewed separately from source commits.
+/artifacts/*.json

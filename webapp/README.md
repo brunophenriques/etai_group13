@@ -1,9 +1,10 @@
 # Everything & Then Some — Customer Intelligence
 
-**Phase 2 real Classification backend verification passed on 12 December 2026.**
+**Phase 3 actual Classification SHAP is implemented on 12 December 2026.**
 The separately approved final Logistic Regression artifact is provisioned locally;
 direct/API equivalence is verified. Manual browser acceptance remains outstanding.
-Regression, Explainable AI and Scenario Lab are not implemented in the application.
+Local/global Classification SHAP uses the actual saved estimator. Regression,
+Regression XAI and Scenario Lab are not implemented in the application.
 The ignored artifact is not committed or distributed with the application commit.
 
 Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
@@ -63,12 +64,14 @@ writes. Unknown mandatory history is rejected, never silently replaced.
 | [backend/schemas.py](backend/schemas.py) | Public envelope and consistent output validation |
 | [backend/capabilities.py](backend/capabilities.py) | Actual initialized model readiness |
 | [backend/inference.py](backend/inference.py) | Trusted load/checks, raw names/types, saved inference |
+| [backend/explanations.py](backend/explanations.py) | Actual LinearExplainer, reference preparation/validation, checked local/global SHAP |
 | [frontend/app.js](frontend/app.js) | Presentation/transport; no preprocessing or independent threshold |
 | [frontend/index.html](frontend/index.html) | Existing design, functional inputs and output bindings |
 | [tests/test_api.py](tests/test_api.py) | HTTP and missing-artifact baseline |
 | [tests/test_inference.py](tests/test_inference.py) | Explicit unit doubles and real-artifact acceptance gates |
+| [tests/test_explanations.py](tests/test_explanations.py) | Actual artifact/SHAP mathematics, reference provenance and UI state checks |
 
-There is no new batch endpoint, terminal client, Regression, SHAP/LIME or scenario
+There is no new batch endpoint, terminal client, Regression, LIME or scenario
 computation. Future clients should reuse this inference service, not duplicate it.
 
 ## Trusted artifact and startup readiness
@@ -106,11 +109,14 @@ prediction calls on the shared sklearn object.
 | --- | --- |
 | GET / and /static/* | Existing frontend assets |
 | GET /api/health | 200 liveness, phase 2; not model readiness |
-| GET /api/capabilities | Classification readiness; other components not implemented |
+| GET /api/capabilities | Separate Classification and Classification XAI readiness; Regression/scenarios not implemented |
 | POST /api/predict | 200 real Classification; 422 invalid/incomplete input; 503 unavailable model; sanitized 500 prediction failure |
+| POST /api/explain/classification | Existing PredictionRequest; actual checked local SHAP; 422/503/500 safe errors |
+| GET /api/explain/classification/global | Aggregate reference/global SHAP; 503 if reference or explainer is unavailable |
 
-OpenAPI is at <code>/docs</code>. The envelope remains schema version 1.0; phase 2
-describes the code stage, not completion of real-artifact verification. A Phase 1
+OpenAPI is at <code>/docs</code>. Existing health/capability phase=2 and envelope
+schema_version=1.0 remain unchanged for client compatibility; roadmap Phase 3 is
+the new Classification XAI scope. Read capability states for actual readiness. A Phase 1
 shape-valid input was never a promise of inference completeness.
 
 Example declared first-purchase input, not a prediction:
@@ -365,10 +371,196 @@ Visual browser verification remains unavailable from Phase 1's computer-use
 restriction; no new visual pass or website redesign is claimed. Review responsive
 rendering and actual browser success/error behavior manually before final UI acceptance.
 
+## Phase 3: actual Classification SHAP
+
+### Method and mathematical verification
+
+SHAP 0.54.1 supplies the actual `shap.LinearExplainer` over the saved estimator's
+38 selected transformed predictors, in `model.feature_names_in_` order. Its
+`shap.maskers.Independent` uses every reference row (`max_samples=5634`), avoiding
+the default background subsampling. Serving recreates the same independent linear
+explainer from one row of stored reference means: only these means affect this
+linear attribution. No raw reference rows are loaded or transformed per request.
+
+This is not a surrogate, raw-input conditional SHAP or an explanation of the binary
+decision function. It decomposes the classifier's class-1 log-odds score:
+
+~~~text
+score = intercept + sum(coefficient[j] * transformed_value[j])
+baseline = intercept + sum(coefficient[j] * reference_mean[j])
+analytical[j] = coefficient[j] * (transformed_value[j] - reference_mean[j])
+baseline + sum(actual_SHAP[j]) = decision_function(selected_X)
+sigmoid(reconstructed_score) = authoritative class-1 probability
+decision = probability >= saved threshold
+~~~
+
+Every explanation checks actual SHAP against the independent analytical formula,
+then checks score/probability reconstruction against the actual model and
+ClassificationService. Absolute tolerance is **1e-10**; failure returns no
+contributions. SHAP is the attribution source; the formula is the verification.
+See [LinearExplainer's documented independent formula](https://shap.readthedocs.io/en/stable/generated/shap.LinearExplainer.html).
+
+Positive contributions raise model log-odds relative to this reference; negative
+ones lower them. They are **not percentage-point probability changes**, confidence
+intervals, causal effects or evidence that changing a field will improve retention.
+Sigmoid(baseline) is not generally mean(reference probabilities). Coefficients of
+scaled variables are not effects per raw euro/day. Correlated rolling aggregates
+and derived ratios retain shared information; independent attribution does not
+estimate conditional or causal credit. Centred inactive one-hot levels can have
+nonzero SHAP values. Missing cells can contribute through saved replacement values;
+this does not quantify an intervention on missingness.
+
+### Fitted representation and traceable labels
+
+The saved pipeline applies domain rules and median replacement, 13 offered
+engineered features with saved replacement medians, fitted categorical encoding,
+RobustScaler, then saved consensus selection (115 candidates to 38 predictors).
+Regular categories are one-hot; rare transport/salesperson/zone levels are grouped
+before one-hot; payment type uses training-frequency encoding. No frequency column
+survived this final selection. Imputation flags are excluded; anomaly detection is
+off. No selection, encoding, scaling or preprocessing fit occurs during XAI.
+
+Mapping uses the fitted transformer branches, output indices and encoder category
+arrays, not splitting names on underscores. Exact technical names accompany
+business labels. The 38 predictors map to 33 groups; month/weekday and categorical
+levels are grouped by their original variable. Engineered predictors remain their
+own meaningful groups. A ratio's attribution is not arbitrarily distributed to its
+raw ingredients. Directly unselected raw columns can still affect derived features.
+The API exposes selected transformed values/reference means/coefficients, clearly
+distinguished from raw purchase amounts. Historical Random Forest importance under
+`results/feature_importance_2026-11-24_21-49-50-061826` is never used for this view.
+
+### Approved reference and aggregate artifact
+
+The reference contains all **5,634** valid development purchases from **2015-07-11
+to 2023-12-31**, one vote per purchase. `load_development_data` filters the training
+CSV before preparation; neither target nor ID enters the transform. Customer/date
+context is retained for existing frozen preprocessing. No outcomes are used to
+balance/select the reference. No 2024 holdout or Kaggle test purchase enters it.
+The final model's own approved training included later eligible data, so its frozen
+statistics reflect that population. This reference is descriptive and historical,
+not an independent test, a current-traffic sample or a customer-weighted population.
+
+Explicit preparation command, executed once successfully:
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m webapp.backend.explanations prepare
+~~~
+
+Output: `webapp/artifacts/classification_explanations.json`, **27,107 bytes**.
+SHA-256: `d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8`.
+Reference identity:
+`reference:sha256:5c4ef29c7bd22602a573691d43b98713ceec2673644318a422021583e4a9dc93`.
+The JSON is ignored by [webapp/.gitignore](.gitignore) and **not committed**. It
+contains means, mapping, aggregate statistics and provenance, not purchase records.
+
+Creation uses exclusive `open("x")` and refuses an existing destination before
+preparation; there is no overwrite flag or HTTP preparation route. For a separately
+approved regeneration/reproducibility review, select an absent alternative path:
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m webapp.backend.explanations prepare --output webapp/artifacts/classification_explanations_review.json
+~~~
+
+Do not delete/replace the current reference to make that command succeed. Compare
+new metadata explicitly before any separate deployment decision. An alternative
+can be checked with `ClassificationExplanationService(classifier, alternative_path)`;
+the app factory also accepts operator-only `reference_path`, never a request path.
+
+Startup validates JSON content identity, loaded model SHA/profile identity, source
+training-file SHA, ordered selected schema/mapping, means, baseline, global schema,
+fixed cohort dates/count and dependency versions. The reference fingerprint hashes
+the ordered predictor/context cohort serialization; the source-file hash also
+detects changed source data. These are integrity/provenance checks, not signatures
+against a malicious party able to rewrite metadata. Use trusted local files.
+The reference is loaded once per process; no background recalculation occurs.
+
+Reference baseline: **0.5640630502249984 log-odds**; sigmoid:
+**0.6373921294904769**. Across all reference rows:
+
+| Verification | Maximum absolute error |
+| --- | --- |
+| Actual SHAP versus coefficient formula | 0.0 |
+| Reconstructed decision score | 3.552713678800501e-15 |
+| Reconstructed probability | 2.220446049250313e-16 |
+
+Global importance is `mean(abs(SHAP))` per transformed predictor. For a business
+group, signed SHAP values are first summed **within each purchase**, then absolute
+values are averaged. Summing individual mean absolute importances is a different
+measure. The largest grouped reference importance is prior purchases over 180 days
+(0.29935482043222483 mean absolute log-odds); this is not predictive performance or
+an actionable causal effect. Global results and their identities come from this
+final Logistic Regression, not historical forest diagnostics.
+
+### Environment and availability
+
+Before installation, a binary-only pip dry run accepted SHAP's Windows abi3 wheel
+in Python 3.14.5 and retained NumPy 2.5.5, pandas 3.1.1, sklearn 1.9.1, SciPy 1.18.1
+and joblib 1.6.0. Installation added only **shap==0.54.1** and **slicer==0.0.8**;
+no working ML dependency was upgraded/replaced. Both are pinned only in the web
+requirements. Actual-estimator SHAP execution and dependency checks passed.
+
+Classifier and XAI readiness are separate. Missing/corrupt/stale references or a
+missing SHAP dependency yield structured explanation 503 responses while valid
+Classification prediction remains operational. Invalid purchase/history yields
+422; numerical/inference failures yield sanitized 500 responses. No stack traces,
+reference customer records or invented contributions are returned. The local
+response includes authoritative classification output, baseline, log-odds score,
+individual/grouped SHAP, technical/business names, identities and residuals. Global
+responses contain only cohort metadata, ranked importance and interpretation notes.
+
+### Frontend and verification boundary
+
+After a successful Predictor response, open Explainability and choose **Explain
+last prediction**. The browser uses that exact submitted snapshot, retained only
+in memory. Edits/reset/new submissions clear it and abort/invalidate older XAI
+requests. Returned model/probability/decision/threshold must match the saved result.
+No customer input is written to local/session storage. Local signed bars and global
+importance bars show up to twelve groups; expandable lists contain every group and
+all 38 transformed predictors. Values are actual API responses, not placeholders.
+
+The tests distinguish actual-artifact/SHAP evidence from explicit dependency-failure
+doubles and Node DOM doubles. Actual tests cover new/returning, missing/unseen,
+analytical parity, score/probability reconstruction, fitted feature order, grouped
+aggregation, complete reference reproduction, target/date isolation, fit guards,
+artifact/state immutability and safe errors. DOM-double tests use actual response
+data and exercise rendering and an input edit while an explanation is outstanding.
+They do **not** establish visual/browser acceptance, which remains manual.
+
+Final Phase 3 verification on 12 December 2026:
+
+- Complete suite: **91 passed, 0 skipped** (64 existing tests and 27 new XAI
+  cases). The old unavailable-model capability assertion now correctly expects
+  Classification XAI unavailable, while Regression XAI remains not implemented.
+- 156 unsuppressed warnings: the existing Starlette/HTTPX deprecation plus 155
+  Timestamp.dayofweek deprecations from unchanged ML source. No ML source or
+  dependency replacement was made to silence them.
+- `pip check`, JavaScript syntax, HTML IDs/static DOM bindings and documentation
+  links passed. The full suite includes actual reference reproduction in memory;
+  it does not overwrite the saved JSON.
+- A separate live Windows Uvicorn process served UI/JS/health and both XAI routes
+  with 200 responses. New/returning explanation probabilities matched Predictor
+  exactly; both local analytical residuals were zero. Invalid purchase-time
+  provenance returned 422. Port 8000 was occupied and left untouched; this smoke
+  check used an available loopback port and stopped only its own server afterward.
+- All **382 protected file hashes**, including the fitted model, match preflight.
+  No training/configuration, Regression, dataset, notebook or historical result
+  changed. Source work remains confined to webapp and the approved aggregate JSON.
+
+Restart an existing development server to load the new code, or start a separate
+loopback instance on an available port. A previously running process may still
+serve older loaded code. Neither generated model nor reference JSON is included
+in the source commit; fresh clones need separately reviewed trusted provisioning.
+
+Regression XAI awaits its final fitted estimator, target/inverse/clipping contract
+and conditional population. Do not exponentiate individual log-target SHAP values
+and present their sum as euros. Do not gate conditional spending on a negative
+Classification decision. No regressor-specific abstraction or integration is added.
+
 ## Next action
 
 Review this verification record and the local documentation/test commit. Review
 artifact distribution separately; do not commit the binary by implication. Manual
 browser acceptance and future mixed-customer batch semantics remain open.
-Regression, SHAP/LIME, scenarios, combined spending and new batch/terminal clients
-remain outside this phase. Do not proceed to Phase 3 automatically.
+Regression, Regression XAI, LIME, scenarios, combined spending and new batch/terminal
+clients remain outside this phase. Stop for review; do not begin another phase.

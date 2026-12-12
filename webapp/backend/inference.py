@@ -261,6 +261,21 @@ class ClassificationService:
         frame[pp.customer_] = pd.Series([customer], dtype="float64" if request.customer.kind == "new" else pp.history_[pp.customer_].dtype)
         return frame, notes
 
+    def explanation_context(self, request: PredictionRequest):
+        """Return a copied selected matrix using the same raw contract and lock.
+
+        Parameters:
+            request: Validated purchase-time facts, identical to prediction input.
+        Returns:
+            DataFrame: One row in the saved estimator's selected feature order.
+        Notes:
+            No learned state is fitted or changed. Explanation code must independently
+            check its reconstructed probability against this service's prediction.
+        """
+        frame, _ = self.raw_frame(request)
+        with self._lock:
+            return self.pipeline.features.transform(frame).copy(deep=True)
+
     def predict(self, request: PredictionRequest):
         try:
             frame, notes = self.raw_frame(request)

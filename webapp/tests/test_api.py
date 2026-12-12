@@ -37,7 +37,8 @@ def test_truthful_capabilities(client):
     assert data["classification"]["status"] == "unavailable"
     assert data["regression"]["status"] == "not_implemented"
     assert set(data["explainability"]) == {"classification_local", "classification_global", "regression_local", "regression_global"}
-    assert all(value["status"] == "not_implemented" for value in data["explainability"].values())
+    assert all(data["explainability"][name]["status"] == "unavailable" for name in ("classification_local", "classification_global"))
+    assert all(data["explainability"][name]["status"] == "not_implemented" for name in ("regression_local", "regression_global"))
     assert data["scenario_lab"]["status"] == "not_implemented"
 
 
