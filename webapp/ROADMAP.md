@@ -1,0 +1,225 @@
+# Customer Intelligence — persistent development roadmap
+
+This is the development reference across Codex sessions. Read with [README.md](README.md)
+and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
+**Phase 1 only** on `bruno-etai-webapp`. All later phases need explicit user
+approval. Do not silently integrate teammates' modelling work or follow this
+roadmap as authorization to train/publish anything.
+
+## Architecture Decisions and Non-Negotiable Invariants
+
+1. **One fitted ML implementation.** Website, future terminal single/batch clients,
+   explainers and Scenario Lab call the same inference service, which delegates
+   to existing fitted pipelines. No second preprocessing pipeline in Python or JS.
+2. **Prediction never retrains.** No `fit`, `fit_transform`, selector fitting,
+   training endpoint or automatic artifact regeneration in a prediction path.
+3. **Row independence.** Other test/request rows must never supply history, donors,
+   encodings or replacement statistics. A row predicted alone or in a batch must
+   agree. Saved state is read-only across requests.
+4. **No fabricated outputs.** Predictions/explanations must come from verified
+   fitted models. Null/unavailable is different from zero. Examples are labelled
+   fictional input, not fake users, scores, SHAP values or performance evidence.
+5. **Explicit task coherence.** Classification probability, saved-threshold decision
+   and conditional spending are different quantities. Do not zero conditional
+   spend solely because a binary classifier is negative. The eventual combined
+   rule needs team agreement, correct target units and explicit labelling. A
+   probability-weighted estimate is not automatically a calibrated expectation.
+6. **True model explanations.** Explain actual transformed selected inputs and the
+   served function/scale. Do not present log-odds contributions as probability
+   points, exponentiate contributions to obtain euros, or reuse importance from
+   an unrelated historical model. Keep background/cohort/artifact provenance.
+7. **Scenario sensitivity is not causality.** Restrict editable prediction-time
+   attributes, lock history/context and enforce internal consistency. Scenario
+   differences cannot establish an intervention's business effect.
+8. **Respect parallel work.** No changes to colleagues' branches, configurations,
+   methods or Regression code without explicit authorization. Coordinate semantic
+   integration, not wholesale replacement of shared modules.
+9. **Truthful capability states.** File presence does not mean ready. Successful
+   health does not mean inference works. Missing artifacts or unsupported layouts
+   must fail clearly; no silent model/profile fallback.
+10. **Approved scope only.** This foundation changes only `webapp/`. ML configuration,
+    models, results, root requirements and historical notebooks are protected.
+    Local commits are authorized; push/merge are not. Existing `bruno` stays intact.
+11. **Known information only.** No future labels, retrospective aggregates or
+    inference from a customer ID that the source cannot support. Unknown history
+    and no history differ. All history must be available before the purchase.
+12. **Small architecture.** Semantic HTML/CSS/vanilla ES modules, FastAPI/Pydantic,
+    same-origin delivery. No framework migration, DB/auth/cloud/Docker by default.
+    Public production exposure requires a separate design, not just another bind host.
+13. **Stable, versioned boundaries.** UI labels → API envelope → Python raw-schema
+    adapter → saved fitted transformations → output contract. Model details must
+    not leak into unrelated frontend logic. Phase 1 future output types are a
+    starting vocabulary, not a finalized Regression contract.
+14. **No outcome overstatement.** Classification completed in PR #12 does not mean
+    the complete application/Regression/XAI is done. Revisited 2024 comparisons
+    remain exploratory. Public Kaggle scores remain reported evidence.
+
+## Phase 1 — application foundation and Purchase Predictor
+
+**Status:** implemented; API tests and live HTTP checks pass. Browser visual/runtime
+verification remains blocked by computer-use policy and must be completed manually.
+
+**Objectives:** sustainable HTTP/UI structure, validated envelopes, progressive
+inputs, explicit availability and documentation for later sessions.
+
+**Dependencies:** Python 3.11+, pinned web/test dependencies, local browser for
+manual review. No ML data/model files are needed. Separate ignored environment.
+
+**Deliverables:** `backend/{main,schemas,capabilities}.py`, semantic frontend,
+API tests, isolated requirements, README and this roadmap. Navigation includes
+Explainability/Scenario Lab as labelled plans, not finished controls. Customer
+input covers all currently identified raw input groups through API-friendly names.
+
+**Acceptance:** startup and static serving work; health/capabilities truthful;
+valid requests return structured 503/null predictions; invalid envelopes return
+422; labelled example supplies no history/outputs; no ML imports/training; only
+webapp files added. Remaining manual review: desktop/mobile layout, keyboard
+navigation, sample validation, field errors, offline/retry and unavailable states.
+
+## Phase 2 — saved Classification integration
+
+**Status:** not started; requires explicit approval.
+
+**Objectives:** serve the company-recommended finalists Logistic Regression using
+its actual saved preprocessing and threshold, with matching web/terminal/batch
+semantics. No new model selection or training during HTTP requests.
+
+**Entry dependencies/blockers:**
+
+- Restore a trusted complete `classification_finalists_logistic_regression.joblib`
+  with verified provenance/environment. No local delivery artifact was available
+  during planning. Training requires separate explicit authorization and must not
+  overwrite recorded outputs just to make the app run.
+- Inspect the artifact's schema/selected features/threshold rather than relying on
+  current base config (base Logistic C differs from finalists C).
+- Agree returning-customer snapshot/ledger provenance and observation time. Saved
+  imputer history does not compute every rolling aggregate. Confirm cost/invoice
+  fields are available at prediction time. Do not change old feature definitions.
+- Validate identifier dtypes, dates, missing cells versus missing columns, new
+  customer structural representation and schema completeness.
+
+**Expected deliverables:** a substantive `backend/inference.py` with startup loading,
+artifact identity/readiness checks, raw-row adapter and shared inference calls;
+extend existing routes/schemas/frontend/tests. Add a terminal single/batch client
+only when approved, using the same service; do not duplicate the Kaggle CLI or
+create forwarding modules. Preserve existing `src.classification_delivery` commands.
+
+**Acceptance tests:** probability equals direct `TaskPipeline.predict` on identical
+inputs; decision uses `>=` saved threshold; known/new/unknown histories behave
+according to the fitted contract; no labels/features leak; no fitting or artifact
+writes; single/batch predictions agree; reordered requests retain identity/order;
+missing/incompatible artifact yields structured failure, not another model; saved
+state unchanged after requests; existing ML/results unchanged. No promise of
+calibration or performance for later dates without evidence.
+
+## Phase 3 — Regression and coherent combined predictions
+
+**Status:** pending teammates' finalized contract/artifact and explicit approval.
+
+**Objectives:** predict conditional next-90-day spending and communicate its
+relationship with Classification accurately. Support terminal/batch combined
+prediction as required by the final project brief.
+
+**Dependencies:** teammates' selected model and saved preprocessing; euro/log
+transformation and inverse contract; treatment of nonnegative clipping; training
+and inference population definitions; agreed input schema and terminal training
+entry point. `TaskPipeline` infrastructure is not proof of final Regression delivery.
+
+**Expected deliverables:** extend shared inference adapter, output types, status,
+UI labels and terminal/batch workflow. Add integration tests for the actual final
+artifact and written combination rule. Coordinate old imports in active branches
+(`feature_engineering`, `tuning_validation`, `tuning_cache`, moved runners), as
+documented in [REFACTOR_HANDOFF](../docs/REFACTOR_HANDOFF.md).
+
+**Acceptance:** outputs match teammates' reference path including inverse
+transformation/clipping; conditional estimate is not presented as unconditional;
+probability/decision/spend are not contradictory due to hidden gating; missing
+Regression does not break valid Classification; new/returning and batch invariance
+tested; Classification unchanged. Do not merge colleagues' branches implicitly.
+
+## Phase 4 — global and local Explainable AI
+
+**Status:** not started. No SHAP/LIME installed or implemented in Phase 1.
+
+**Objectives:** all four views (local/global × Classification/Regression) explain
+the actual served models, using commercial labels and correct scales.
+
+**Dependencies:** ready model artifacts; versioned, legitimate reference/background
+data/cohort; transformed-feature provenance; compatibility and latency evaluation.
+Logistic Regression can use LinearExplainer on selected transformed X; output is
+typically additive log-odds. Regression method depends on the real estimator and
+wrappers. TreeExplainer cannot be assumed compatible with arbitrary custom objects.
+Model-agnostic methods must explain the actual served function when transforms
+or clipping change its output. SHAP/LIME is post-hoc, not retraining the predictor.
+
+**Expected deliverables:** `backend/explanations.py` when justified, dedicated tests,
+versioned global-summary preparation outside historical result paths, local/global
+API and SVG visualizations. Pick SHAP or LIME based on actual compatibility rather
+than installing both. Record artifact/background hash, method, seed and output units.
+
+**Acceptance:** local baseline + contributions reconstruct the stated model output
+within a documented tolerance; grouped attributions preserve sums; global means
+state the cohort/scale; no invented narratives or causal claims; transformed names
+match exactly; inverse transforms not applied to contributions naively; stability
+and runtime checked; no request-driven background learning; unavailable states stay
+honest; no use of holdout outcomes to select pleasing explanations.
+
+## Phase 5 — Scenario Lab and sensitivity study
+
+**Status:** not started; navigation is informational only.
+
+**Objectives:** meaningful, reproducible creative component comparing original and
+valid alternative purchases using the shared inference service.
+
+**Dependencies:** working inference; approved editable prediction-time attributes;
+validated accounting/attribute dependencies; fixed historical context. A first
+study may compare legitimate payment alternatives. Discounts/amount sliders must
+wait for verified gross/net/tax/discount relationships, not invented formulas.
+
+**Expected deliverables:** side-by-side baseline/scenario UI, validated override
+schema, comparisons/deltas and threshold-crossing display, small reproducible
+study definition with actual findings only after execution. Extend existing files
+unless a cohesive scenario module becomes justified; no optimization framework.
+
+**Acceptance:** unchanged scenario reproduces baseline; context/history immutable;
+only approved attributes editable; dependent values consistent; out-of-support
+inputs handled explicitly; same artifacts/threshold used; batch composition cannot
+change outcomes; delta units correct (percentage points versus relative percent);
+no sensitivity presented as causal uplift, guaranteed retention or profit.
+
+## Phase 6 — end-to-end testing and final reproducibility
+
+**Status:** not started beyond Phase 1 checks.
+
+**Objectives:** reproducible demonstration from a clone, with all approved tasks
+available and evidence accurately recorded.
+
+**Dependencies:** finalized artifacts and provenance, installation/environment
+compatibility, coordinated Regression integration, approved combined rule and XAI
+background, tested scenario constraints. Obtain/verify the official statement.
+
+**Expected deliverables:** Windows and useful cross-platform commands, end-to-end
+tests, documented training and saved-model terminal/batch inference, browser manual
+matrix, complete model/task metadata, expanded user/defense docs. Store new app
+artifacts separately from historical experiments; never overwrite existing results.
+
+**Acceptance:** clean-clone startup; trusted model provisioning; no training on
+startup/requests; terminal/web/batch parity; new/returning customer flows; four
+explanation views validated; scenario study reproducible; desktop/mobile/keyboard
+and offline/error states verified; protected-file integrity; truthful remaining
+limits; no implication that serving a model establishes unbiased model performance.
+Any production hosting/security work remains a separately approved scope.
+
+## Checklist for the next Codex session
+
+1. Read this roadmap and README; inspect current branch/status before edits.
+2. Confirm which phase the user approved. Stop at its acceptance boundary.
+3. Preserve the existing `bruno` branch and modelling branches. Do not create
+   `bruno/etai-webapp` while the `bruno` ref exists. Work on `bruno-etai-webapp`.
+4. Check existing artifacts and interfaces rather than assuming anything is ready.
+5. Do not infer no history from missing history. Do not infer availability from a
+   model filename, or readiness from a healthy API.
+6. Run focused tests, report unexecuted/browser checks explicitly and update only
+   approved documentation with actual results.
+7. Commit only intended application files. Never commit `.venv`, caches or model
+   binaries; do not push/merge without explicit permission.

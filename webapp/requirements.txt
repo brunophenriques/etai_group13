@@ -1,0 +1,6 @@
+# Phase 1 is independent of the ML environment; no src imports or model loading.
+fastapi==0.168.0
+uvicorn==0.56.0
+pydantic==2.14.4
+httpx==0.29.0
+pytest==9.2.0
