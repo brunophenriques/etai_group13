@@ -24,6 +24,7 @@ The goal is to predict how much a customer will spend in the 90 days after a pur
 | Leakage and availability | Audited; no leakage found; automated in `tests/test_leakage_audit.py` | 6 |
 | Tuning | CatBoost and Random Forest tuned with nested temporal CV: gain of about EUR 40 RMSE, not consistent across folds | 7 |
 | Leading candidates | Lasso CV (RMSE EUR 2,045, most stable) and tuned Random Forest (EUR 2,053); decision pending the holdout | 7 |
+| Tuning of linear models and HistGradientBoosting | Lasso with `alpha` tuned on temporal folds is the new leading candidate (RMSE EUR 2,029, `alpha` = 28.48); HistGradientBoosting did not improve | 7.5 |
 | Not done yet | Final model, 2024 holdout, error analysis of the final model, delivery, client interface, SHAP and LIME, README | 8 |
 
 ------------------------------------------------------------------------
@@ -219,6 +220,38 @@ RMSE of the tuned models minus the default (negative means that tuning helped):
 ### 7.4 Conclusion
 
 Tuning confirms that the models are tied within the noise: it does not change the ranking in a consistent way. **Lasso CV is the leading candidate** (RMSE, stability, behaviour in the most recent fold, interpretability); the tuned Random Forest is the alternative. The decision is confirmed on the 2024 holdout, used once, with RMSE as the deciding metric. CatBoost is no longer a strong candidate: its gain is inconsistent and it is outside the lectures.
+
+### 7.5 Additional tuning and overall comparison 
+
+Two gaps in the first tuning round were closed. First, Lasso CV and Ridge CV choose `alpha` with an ordinary 5-fold cross-validation (`cv: 5`), which ignores time order and the 90-day embargo used everywhere else; plain Lasso and Ridge were therefore added to `src.tune_regression`, with `alpha` searched on a log scale (Lasso 0.1–2,000, Ridge 0.01–10,000) on the same temporal inner folds as the tree models. Second, HistGradientBoosting (covered in the lectures and tuned in classification) was tuned with `learning_rate` 0.01–0.3, `max_iter` 50–500, `max_leaf_nodes` 4–31 and `min_samples_leaf` 10–100. All studies used 15 Optuna trials, with the configured defaults tried first.
+
+**All tuned models.** Mean over the outer folds, target in euros (default = configured parameters):
+
+| Model | RMSE default | RMSE tuned | MAE tuned | R² tuned | Gain (folds improved) | Optimism (outer − inner) |
+|---|---:|---:|---:|---:|---|---:|
+| **Lasso, `alpha` on temporal folds** | 2,058.2 | **2,028.6** | 1,294.3 | 0.401 | -29.6 (4 of 4) | -0.7 |
+| Ridge, `alpha` on temporal folds | 2,060.2 | 2,041.3 | 1,301.3 | 0.392 | -19.0 (3 of 4) | +14.5 |
+| Random Forest | 2,096.6 | 2,053.4 | **1,273.3** | **0.405** | -43.1 (3 of 4) | +77 |
+| CatBoost | 2,108.3 | 2,067.7 | 1,277.0 | 0.388 | -40.6 (2 of 4) | +64 |
+| HistGradientBoosting | 2,173.3 | 2,180.0 | 1,347.0 | 0.326 | +6.7 (2 of 4) | +166.7 |
+| Lasso CV (`cv: 5`, reference) | — | 2,045.4 | 1,303.2 | 0.389 | — | — |
+
+**Lasso CV against the tuned Lasso, fold by fold:**
+
+| Fold | Lasso CV | Lasso tuned | Difference |
+|---|---:|---:|---:|
+| 2020 | 1,886 | 1,858 | -28 |
+| 2021 | 2,231 | 2,231 | 0 |
+| 2022 | 1,581 | 1,544 | -37 |
+| 2023 | 2,484 | 2,482 | -2 |
+
+-   **Lasso with `alpha` tuned on temporal folds has the lowest mean RMSE of all models.** It is better than Lasso CV in 2020 and 2022 and practically equal in 2021 and 2023 (differences below EUR 3), it improves on the default in all four folds, and its search shows no optimism.
+-   **Regularization helps.** With `alpha` = 1.0, a negligible penalty on the euro scale and close to ordinary least squares, Lasso had RMSE EUR 2,058.2; the tuned value lowered it to EUR 2,028.6. The chosen `alpha` is stable (28–38 in 2020–2022; 5.9 in 2023, where selection kept only 20 features) and larger than the values preferred by the 5-fold CV, so the temporal folds favour stronger regularization.
+-   **Tree models gain little or nothing from tuning.** Random Forest and CatBoost improve by about EUR 40 on average but not consistently, and HistGradientBoosting does not improve at all. Their searches are optimistic (EUR 64 to 167) and the chosen parameters change a lot between folds, which points to fitting noise with this amount of data. Random Forest keeps the best MAE and R², but RMSE is the primary metric.
+-   **Final study (all development rows):** Lasso `alpha` = 28.48; Ridge `alpha` = 246.6; Random Forest `max_depth` 16, `min_samples_leaf` 21, `max_features` sqrt; CatBoost `depth` 5, 400 iterations, `learning_rate` 0.0106, `l2_leaf_reg` 27.1; HistGradientBoosting `learning_rate` 0.193, `max_iter` 150, `max_leaf_nodes` 4, `min_samples_leaf` 70.
+
+**Decision:** the leading candidate becomes **Lasso with `alpha` tuned on temporal folds** (`alpha` = 28.48 for the final model), replacing Lasso CV, with the tuned Random Forest as the alternative. It has the lowest RMSE, is the most stable across folds, is consistent with the temporal validation used in the rest of the pipeline and is easy to explain through its coefficients, like the regularized Logistic Regression chosen for classification. The choice is confirmed once on the 2024 holdout.
+
 
 ------------------------------------------------------------------------
 

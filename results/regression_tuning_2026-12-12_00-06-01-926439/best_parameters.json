@@ -1,0 +1,11 @@
+{
+  "hist_gradient_boosting": {
+    "params": {
+      "learning_rate": 0.1931416159762818,
+      "max_iter": 150,
+      "max_leaf_nodes": 4,
+      "min_samples_leaf": 70
+    },
+    "inner_rmse": 2199.2878265200684
+  }
+}

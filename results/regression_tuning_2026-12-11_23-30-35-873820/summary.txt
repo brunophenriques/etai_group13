@@ -1,0 +1,32 @@
+REGRESSION TUNING (nested temporal cross-validation)
+============================================================
+Optuna trials per study: 15 | metric: RMSE in euros | outer folds: [2020, 2021, 2022, 2023]
+
+Mean over the outer folds (validation rows never seen by the tuning)
+   model variant     rmse      mae    r2
+   lasso default 2058.209 1310.637 0.379
+   lasso   tuned 2028.622 1294.303 0.401
+lasso_cv default 2045.383 1303.210 0.389
+   ridge default 2060.241 1312.476 0.378
+   ridge   tuned 2041.266 1301.270 0.392
+
+lasso
+  RMSE tuned minus default, by fold: {2020: -47.3, 2021: -1.7, 2022: -66.1, 2023: -3.3}  (negative = tuning helped)
+  mean gain -29.6 EUR in 4 of 4 folds
+  optimism check: inner RMSE 2029.4 vs outer RMSE 2028.6 (optimism -0.7); report the outer one
+  parameters chosen by fold:
+    2020: {"alpha": 28.4845844185308}
+    2021: {"alpha": 31.424137164799504}
+    2022: {"alpha": 37.57059713802644}
+    2023: {"alpha": 5.934416773070735}
+
+ridge
+  RMSE tuned minus default, by fold: {2020: -37.2, 2021: 12.5, 2022: -34.1, 2023: -17.1}  (negative = tuning helped)
+  mean gain -19.0 EUR in 3 of 4 folds
+  optimism check: inner RMSE 2026.8 vs outer RMSE 2041.3 (optimism +14.5); report the outer one
+  parameters chosen by fold:
+    2020: {"alpha": 150.2127580139648}
+    2021: {"alpha": 246.5832945854911}
+    2022: {"alpha": 246.5832945854911}
+    2023: {"alpha": 39.07967156822882}
+
