@@ -2,10 +2,12 @@
 
 This is the development reference across Codex sessions. Read with [README.md](README.md)
 and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
-**Phase 2 application code on `bruno-etai-webapp`, INCOMPLETE pending the final
-artifact and real-artifact verification.** Artifact creation has a separate explicit
-approval checkpoint; no training or model writes have been authorized yet. Do not silently integrate teammates' modelling work or follow this
-roadmap as authorization to train/publish anything.
+**Phase 2 real Classification backend verified on `bruno-etai-webapp` on
+12 December 2026; manual browser acceptance remains outstanding.** The separately
+approved final artifact was trained once and remains local, ignored and untracked.
+See README for its identity, environment and verification record. This roadmap is
+not authorization to retrain, distribute artifacts, integrate teammates' work or
+start the next phase.
 
 ## Architecture Decisions and Non-Negotiable Invariants
 
@@ -38,8 +40,9 @@ roadmap as authorization to train/publish anything.
 9. **Truthful capability states.** File presence does not mean ready. Successful
    health does not mean inference works. Missing artifacts or unsupported layouts
    must fail clearly; no silent model/profile fallback.
-10. **Approved scope only.** This foundation changes only `webapp/`. ML configuration,
-    models, results, root requirements and historical notebooks are protected.
+10. **Approved scope only.** Application changes stay in `webapp/`. The one separately
+    approved final Classification joblib was provisioned without overwriting an
+    artifact. ML configuration, other models, results, root requirements and historical notebooks are protected.
     Local commits are authorized; push/merge are not. Existing `bruno` stays intact.
 11. **Known information only.** No future labels, retrospective aggregates or
     inference from a customer ID that the source cannot support. Unknown history
@@ -80,9 +83,10 @@ navigation, sample validation, field errors, offline/retry and unavailable state
 
 ## Phase 2 — saved Classification integration
 
-**Status:** application implementation approved and implemented; final acceptance
-BLOCKED. The final Logistic Regression artifact is absent. No model was trained,
-saved or substituted; actual-artifact equivalence has not been established.
+**Status:** real-artifact backend acceptance verified; manual browser acceptance
+outstanding. The approved finalists Logistic Regression artifact is provisioned
+locally. Direct/API equivalence and saved-threshold decisions passed; no model was
+substituted. Artifact distribution is not approved by this result.
 
 **Objectives:** serve the company-recommended finalists Logistic Regression using
 its actual saved preprocessing and threshold, with matching web/terminal/batch
@@ -90,12 +94,12 @@ semantics. No new model selection or training during HTTP requests.
 
 **Entry dependencies/blockers:**
 
-- Restore a trusted complete `classification_finalists_logistic_regression.joblib`
-  with verified provenance/environment. No local delivery artifact was available
-  during planning. Training requires separate explicit authorization and must not
-  overwrite recorded outputs just to make the app run.
-- Inspect the artifact's schema/selected features/threshold rather than relying on
-  current base config (base Logistic C differs from finalists C).
+- Local artifact dependency is satisfied by the separately approved official
+  delivery command: 6,469 eligible purchases, frozen finalists parameters and
+  threshold 0.425. The artifact has 34 raw predictors and 38 selected predictors.
+  Fresh clones still need trusted provisioning; the binary is not in Git.
+- Actual schema/state/threshold inspection passed against the finalist profile
+  (base Logistic C differs). Do not overwrite or refit the artifact automatically.
 - Agree returning-customer snapshot/ledger provenance and observation time. Saved
   imputer history does not compute every rolling aggregate. Confirm cost/invoice
   fields are available at prediction time. Do not change old feature definitions.
@@ -130,21 +134,34 @@ calibration or performance for later dates without evidence.
   threshold and never supplies a separate classification threshold.
 - Web requirements reuse unchanged root ML pins inside webapp/.venv. The old root
   environment remains unchanged; its NumPy/pandas differ from declared pins.
-- Current verification: 59 unit/API tests passed; four real-artifact cases skipped
-  because the model is absent. Unit doubles are not real-model evidence. The
-  matrix must actually pass before Phase 2 can be marked complete.
+- Current verification: complete webapp suite **64 passed, no skips**. The four
+  formerly skipped actual-artifact cases now pass for new/returning purchases and
+  missing/unseen categories. Direct/API probabilities were exactly equal; saved
+  threshold, column order, fit guards and state/file integrity passed. Unit doubles
+  remain explicitly distinct from this evidence. See README for actual probabilities.
 - The original Phase 1 import prohibition has become the correct Phase 2 invariant:
   inference imports are allowed, but initialization and HTTP requests never fit.
-- Artifact preflight verified destination absence, data/config fingerprints, 6,469
-  eligible purchases, frozen C/solver/threshold and the prepared dependency versions.
-  Full details and the exact NOT-YET-EXECUTED training command are in README.
-- STOP for explicit user approval before training or any write under models/.
-  Recheck destination absence immediately before a future approved run. Only the
-  intended joblib and its writer's transient temporary file are expected; do not
-  run submission generation or overwrite historical outputs.
-- After provisioning: run actual-artifact direct/API equality, new/returning,
-  missing/unseen categories, schema/order, request independence, fit guards and
-  state/artifact integrity. Report any failure; do not hide skips or use a toy model.
+- Artifact preflight reconfirmed destination absence and matching data/config
+  fingerprints immediately before the single approved run. The official command
+  exited 0; only its intended permanent joblib was written. Size 319,772 bytes;
+  SHA-256 28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7.
+  Full command, parameters and dependency versions are recorded in README.
+- All 986 historical Logistic Regression Kaggle labels and the in-memory CSV bytes
+  matched the existing reference; zero differences. No CSV was written and no
+  leaderboard score or historical development/2024 experiment was re-evaluated.
+  Historical probability parity is unmeasurable from that binary reference.
+- Mixed new/returning HTTP request sequences and valid same-kind distinct-row
+  batches pass. A concatenated cross-kind raw batch promotes customer IDs to
+  float64 and fails the unchanged history join. A real test records this existing
+  limitation. No batch endpoint exists; any future mixed batch contract requires
+  separate review rather than silent input repair or an unauthorized ML change.
+- Live Uvicorn UI/static/health/capabilities and real prediction returned 200;
+  invalid provenance returned 422. Actual response rendering passed a DOM-double
+  check, not browser acceptance. Deprecation warnings remain documented.
+- All 381 protected project-file hashes matched preflight. Existing branches,
+  configuration, ML source, notebooks and historical results are unchanged.
+- STOP after review. Another training run, artifact distribution/commit and later
+  phases require separate approval. The existing destination must not be overwritten.
 - No terminal/batch client, Regression, SHAP/LIME or Scenario Lab was added. Those
   remain separate later approvals. No source/config/result or visual redesign.
 

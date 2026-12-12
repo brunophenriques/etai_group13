@@ -377,10 +377,36 @@ def test_actual_artifact_direct_api_and_request_independence(real_service, first
         assert result["decision"] == bool(direct >= service.threshold)
         assert result["threshold"] == service.threshold
         # A different request must not donate information to this one.
-        client.post("/api/predict", json=(returning if kind == "new" else first_purchase).model_dump(mode="json"))
+        other = returning if kind == "new" else first_purchase
+        other_response = client.post("/api/predict", json=other.model_dump(mode="json"))
+        assert other_response.status_code == 200, other_response.text
         again = client.post("/api/predict", json=request.model_dump(mode="json"))
         assert again.json()["classification"] == result
     double_frame = pd.concat([frame, frame], ignore_index=True)
     np.testing.assert_allclose(service.pipeline.predict(double_frame), [direct, direct], rtol=0, atol=1e-12)
+    # Keep the saved customer-ID dtype: mixed new/returning raw batching is not
+    # supported by the existing history join (the HTTP service predicts one row).
+    neighbour = request.model_copy(deep=True)
+    neighbour.purchase.amount_paid = 900
+    other_frame, _ = service.raw_frame(neighbour)
+    other_direct = service.pipeline.predict(other_frame)[0]
+    mixed = pd.concat([frame, other_frame], ignore_index=True)
+    np.testing.assert_allclose(service.pipeline.predict(mixed), [direct, other_direct], rtol=0, atol=1e-12)
+    np.testing.assert_allclose(service.pipeline.predict(mixed.iloc[::-1]), [other_direct, direct], rtol=0, atol=1e-12)
     assert joblib.hash(service.pipeline) == digest
     assert sha256(service.path.read_bytes()).hexdigest() == artifact_bytes
+
+
+def test_actual_artifact_mixed_customer_raw_batch_limitation(real_service, first_purchase, returning):
+    """Record the existing dtype rejection, not support for a new batch API."""
+    import joblib
+    digest = joblib.hash(real_service.pipeline)
+    artifact_bytes = sha256(real_service.path.read_bytes()).hexdigest()
+    new_frame, _ = real_service.raw_frame(first_purchase)
+    returning_frame, _ = real_service.raw_frame(returning)
+    mixed = pd.concat([new_frame, returning_frame], ignore_index=True)
+    assert mixed["customer_id"].dtype == np.dtype("float64")
+    with pytest.raises(pd.errors.MergeError, match="incompatible merge keys"):
+        real_service.pipeline.predict(mixed)
+    assert joblib.hash(real_service.pipeline) == digest
+    assert sha256(real_service.path.read_bytes()).hexdigest() == artifact_bytes

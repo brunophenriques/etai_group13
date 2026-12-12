@@ -1,9 +1,10 @@
 # Everything & Then Some — Customer Intelligence
 
-**Phase 2 application integration is implemented, but real Classification acceptance
-is INCOMPLETE: the final fitted artifact is absent and provisioning awaits separate
-approval.** No classifier has been trained, saved or substituted. Regression,
-Explainable AI and Scenario Lab are not implemented.
+**Phase 2 real Classification backend verification passed on 12 December 2026.**
+The separately approved final Logistic Regression artifact is provisioned locally;
+direct/API equivalence is verified. Manual browser acceptance remains outstanding.
+Regression, Explainable AI and Scenario Lab are not implemented in the application.
+The ignored artifact is not committed or distributed with the application commit.
 
 Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
@@ -194,10 +195,12 @@ learning from query rows. Exact vocabulary remains artifact state. The saved
 prediction start is enforced; later dates do not guarantee future performance.
 Frozen history may be stale, and probabilities are not certified confidence intervals.
 
-## Artifact provisioning checkpoint — STOP before training
+## Approved artifact provisioning record — 12 December 2026
 
-**Separate approval is still required.** No file or directory under models has
-been created. The destination and its parent directory were absent at preflight.
+The user separately approved one controlled final refit. The destination and its
+parent directory were absent at preflight; destination absence was checked again
+immediately before execution. Training completed successfully without overwriting
+any existing artifact. This record is not authorization for another training run.
 
 Read-only preflight on 12 December 2026:
 
@@ -211,22 +214,51 @@ Read-only preflight on 12 December 2026:
 | Availability rule | purchase_date + 90 days < 2025-05-24; valid binary labels |
 | Final profile | finalists / logistic_regression; C=0.0010286911464514252; liblinear; max_iter=5000; threshold=0.425 |
 
-Exact command for a separately approved run, **not executed**:
+Exact command executed, exit code 0:
 
 ~~~powershell
 .\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression
 ~~~
 
-Recheck branch/data/config and absence of the exact destination immediately before
-running. Stop if it exists. The existing CLI atomically replaces its destination,
-so this absence check is mandatory. Do not overwrite any artifact.
+The existing CLI atomically replaces its destination, so the pre-execution absence
+guard was mandatory. The destination now exists: do not rerun this command or
+overwrite it. No training configuration or ML source was changed.
 
-Expected permanent output:
+Only permanent model output:
 <code>models/classification_finalists_logistic_regression.joblib</code>.
-The writer creates models if needed, writes a transient temporary file there,
-then atomically renames it. No submission CSV, experimental output or tuning cache
-is requested. Do not run the CLI predict command: it writes an existing submission
-path. Subsequent equivalence verification will be in memory.
+The writer created models, used its transient temporary file, and atomically saved
+the artifact. No submission CSV, experimental output or tuning cache was written.
+Do not run the CLI predict command: it writes an existing submission path.
+All subsequent comparisons used memory, not the submission writer.
+
+| Saved artifact property | Verified value |
+| --- | --- |
+| Size | 319,772 bytes |
+| SHA-256 | 28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7 |
+| Pipeline / estimator | src.imputation.TaskPipeline / sklearn.linear_model.LogisticRegression |
+| Fitted training rows / donor-history rows | 6,469 / 6,469 |
+| Raw predictors / encoded candidates / final selected predictors | 34 / 115 / 38 |
+| Saved threshold / prediction start | 0.425 / 2025-05-24 |
+
+The artifact contains fitted numeric medians, categorical encoding/scaling state,
+and the mRMR/RFECV/Boruta/L1 selection decisions. RFECV reported best inner F1
+0.7502 and retained 98/115 candidates; this is an internal selector score, not a
+new unbiased performance estimate. Final consensus retained 38 predictors.
+Neither target occurs in the raw predictors, selected predictors or saved donor
+history. Donor history contains customer_id, purchase_date, payment_type, warehouse
+and salesperson, and satisfies the existing label-availability cutoff. These
+checks do not establish that every caller-supplied snapshot has honest provenance.
+
+All saved estimator parameters, including current sklearn defaults:
+
+~~~json
+{"C":0.0010286911464514252,"class_weight":null,"dual":false,"fit_intercept":true,"intercept_scaling":1,"l1_ratio":0.0,"max_iter":5000,"n_jobs":null,"penalty":"deprecated","random_state":42,"solver":"liblinear","tol":0.0001,"verbose":0,"warm_start":false}
+~~~
+
+The penalty value above is the installed sklearn version's reported default;
+no parameter was changed for provisioning. The artifact remains ignored and
+untracked. Its Git/distribution policy requires separate review; a fresh clone
+without trusted provisioning still reports Classification unavailable.
 
 This is substantive training: fitted preprocessing and enabled selectors are
 refitted as well as Logistic Regression. It is not just loading an estimator.
@@ -236,7 +268,9 @@ No existing ML algorithm/configuration changes are proposed.
 
 Use the isolated web environment for both the approved training and serving.
 Python 3.14.5, 64-bit Windows. Its ML dependencies now match all exact pins in the
-unchanged root requirements; pip check passes.
+unchanged root requirements; pip check passes. All 64 distinct declared package
+requirements across the root and web requirements were checked against installed
+versions, with no mismatches. HTTPX is 0.29.0 and pytest is 9.2.0.
 
 | Package | Web environment | Existing root environment |
 | --- | --- | --- |
@@ -250,10 +284,11 @@ unchanged root requirements; pip check passes.
 The old root environment also lacks the declared notebook tools
 nbformat==5.11.1 and nbclient==0.11.0. It has not been changed. The web environment
 includes those through the existing root requirements. NumPy/pandas differences
-matter to reproducibility: no claim is made that a fresh refit will reproduce
-every historical score or submission byte-for-byte.
+matter to reproducibility; they are not established causes of any historical
+differences. The specific submission comparison below passed, but does not prove
+reproduction of every historical score or artifact.
 
-## Verification and incomplete acceptance
+## Verification results and remaining acceptance
 
 Unit fixtures explicitly use mock loading/probabilities and manually declared
 schema/state. They never train or serialize a fitted model. They exercise
@@ -264,28 +299,76 @@ Real-artifact tests load the actual trusted file when present. New/returning
 declared test inputs, missing/unseen categories, reversed raw column order,
 direct/API agreement, repeated/mixed requests, row independence, fit guards and
 pipeline/artifact hashes are checked without training or result writes.
-With the artifact absent, these tests are explicitly skipped.
+With an absent artifact these tests explicitly skip; none skipped in this run.
 
-The current run has **59 passed, 4 skipped**; skipped cases are the real-artifact
-matrix. Phase 2 must not be marked complete until that matrix actually passes.
-The test-client HTTPX deprecation warning remains unsuppressed.
+The complete webapp suite has **64 passed, 0 skipped**, including the four
+previously skipped real-artifact cases and a new explicit raw-batch limitation
+test. The earlier isolated run had 59 passed and 4 deselected. Initial strengthened
+real tests failed on cross-kind raw batching; this unsupported path is documented
+below rather than repaired in protected ML code. Same-kind distinct-neighbour and
+reversed-row batches pass. Mixed new/returning HTTP request sequences also pass.
+The final suite reported 37 warnings: one Starlette HTTPX deprecation and 36
+Timestamp.dayofweek deprecations from unchanged ML source. None was suppressed.
 The Node presentation unit uses an explicit DOM double to verify returned-value
 rendering, threshold consistency and clearing results; it is not a browser test.
-JavaScript syntax, Python/HTML structure, DOM bindings, documentation links and
-dependency consistency passed. The documented Windows server command started;
-live UI/static/health/capabilities returned 200, complete input returned 503 with
-ARTIFACT_MISSING, and unconfirmed purchase-time availability returned 422.
-Tracked files outside webapp, training/config hashes and existing branch heads
-remain unchanged. No models directory was created.
+An actual API response was also rendered and checked with that DOM-double approach.
+JavaScript syntax and dependency consistency passed. A live Windows Uvicorn
+process returned 200 for UI/static/health/capabilities and valid prediction;
+unconfirmed purchase-time availability returned 422. Missing/corrupt/incompatible
+artifact and invalid-input cases remain covered by the complete suite.
+Fit-entry-point guards and object/file hashes passed during real inference.
+All 381 protected project-file SHA-256 hashes matched preflight, including existing
+data, configuration, notebooks, results and tracked files outside webapp.
+
+Declared synthetic test purchases (not real customers or performance evidence)
+used 2025-06-02, amount_paid=1250 and line_count=8; the returning fixture supplies
+an explicit dated history. See [test_inference.py](tests/test_inference.py) for all
+input values. Both null and explicitly unseen payment/transport categories gave:
+
+| Input kind | Direct probability | API probability | Decision at saved 0.425 |
+| --- | --- | --- | --- |
+| New | 0.35888532090638336 | 0.35888532090638336 | No repeat predicted |
+| Returning | 0.5539981764068871 | 0.5539981764068871 | Repeat predicted |
+
+Absolute direct/API differences were zero in all four cases. Raw column reversal,
+repeated/interleaved requests and valid same-schema batches passed at tolerance
+1e-12 without fitting or pipeline/artifact mutation.
+
+### Historical reproducibility: distinct claims
+
+- **Successful final training:** verified for this environment and eligible data.
+- **Direct/API equivalence:** verified on the actual artifact and declared inputs.
+- **Historical experiment metrics:** not rerun; development/2024 metrics and old
+  fitted artifacts are not claimed reproduced.
+- **Recorded Kaggle CSV reproduction:** predictions on the existing test rows,
+  aligned to the sample IDs in memory, matched
+  [the existing Logistic Regression CSV](../results/kaggle_submission_finalists_logistic_regression.csv)
+  on all 986 IDs/labels, with 768 positives and zero label differences. The
+  in-memory CSV bytes also matched the existing 11,856-byte file exactly. That
+  binary CSV has no probabilities, so historical probability differences cannot
+  be measured. No submission writer or leaderboard submission was executed, and
+  no leaderboard score was reverified. This does not imply byte-identical joblib
+  artifacts or equality of every historical experiment.
+
+### Existing raw-batch limitation
+
+The HTTP endpoint predicts one purchase at a time. Concatenating its new-customer
+raw frame (missing ID) and returning-customer raw frame (int64 ID) promotes the ID
+column to float64. The existing pandas history as-of join then rejects float64
+versus saved int64 IDs. An explicit real-artifact test records this rejection;
+it is not a passing batch-integration claim. No IDs are invented, no input is
+silently repaired and no ML source is changed. Future mixed-customer batch clients
+need a separately reviewed dtype/partition contract. Valid same-kind batches and
+separate new/returning requests are verified.
 
 Visual browser verification remains unavailable from Phase 1's computer-use
 restriction; no new visual pass or website redesign is claimed. Review responsive
-rendering and actual browser success/error behavior manually after provisioning.
+rendering and actual browser success/error behavior manually before final UI acceptance.
 
 ## Next action
 
-Review the application commit, then separately approve trusted artifact restoration
-or the documented training run. Real output parity, actual selected-column
-compatibility and empirical missing/unseen category behavior are still blocked.
+Review this verification record and the local documentation/test commit. Review
+artifact distribution separately; do not commit the binary by implication. Manual
+browser acceptance and future mixed-customer batch semantics remain open.
 Regression, SHAP/LIME, scenarios, combined spending and new batch/terminal clients
 remain outside this phase. Do not proceed to Phase 3 automatically.
