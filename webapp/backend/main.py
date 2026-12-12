@@ -1,5 +1,6 @@
-"""Phase 1 HTTP/static foundation. No ML imports, model loading, training or writes."""
+"""HTTP/static application; model initialization is read-only and never trains."""
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -8,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .capabilities import get_capabilities
+from .inference import ClassificationService, InferenceFailed, InputError, ModelUnavailable, validate_purchase_context
 from .schemas import (
     ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction,
     ErrorResponse, HealthResponse, PredictionRequest, PredictionResponse,
@@ -15,56 +17,73 @@ from .schemas import (
 )
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
-app = FastAPI(title="Everything & Then Some — Customer Intelligence", version="1.0.0")
-app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
 
-@app.exception_handler(RequestValidationError)
-async def invalid_request(_request: Request, exception: RequestValidationError):
-    """Return field paths without echoing submitted customer or purchase values."""
-    fields = {".".join(str(part) for part in e["loc"] if part != "body"): e["msg"]
-              for e in exception.errors()}
-    response = ErrorResponse(error=ApiError(
-        code="INVALID_REQUEST", message="Review the highlighted purchase details.", fields=fields,
-    ))
-    return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+def create_app(artifact_path=None):
+    """Create an isolated app. Artifact paths are operator configuration, never input."""
+    service = ClassificationService(artifact_path)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        service.initialize()
+        yield
+
+    application = FastAPI(title="Everything & Then Some - Customer Intelligence", version="2.0.0", lifespan=lifespan)
+    application.state.classifier = service
+    application.mount("/static", StaticFiles(directory=FRONTEND), name="static")
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, exception: RequestValidationError):
+        """Do not echo submitted customer/purchase values in validation errors."""
+        fields = {".".join(str(part) for part in e["loc"] if part != "body"): e["msg"]
+                  for e in exception.errors()}
+        response = ErrorResponse(error=ApiError(
+            code="INVALID_REQUEST", message="Review the highlighted purchase details.", fields=fields,
+        ))
+        return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+
+    @application.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(FRONTEND / "index.html")
+
+    @application.get("/api/health", response_model=HealthResponse)
+    def health():
+        return HealthResponse()
+
+    @application.get("/api/capabilities", response_model=CapabilitiesResponse)
+    def capabilities():
+        return get_capabilities(service)
+
+    @application.post("/api/predict", response_model=PredictionResponse, responses={
+        422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},
+        500: {"model": ErrorResponse},
+    })
+    def predict(purchase: PredictionRequest):
+        try:
+            validate_purchase_context(purchase)
+            classification, diagnostics = service.predict(purchase)
+            return PredictionResponse(classification=classification,
+                regression=RegressionPrediction(status=CapabilityState.NOT_IMPLEMENTED), diagnostics=diagnostics)
+        except InputError as error:
+            response = ErrorResponse(error=ApiError(code=error.code,
+                message="Review the required purchase-time information.", fields=error.fields))
+            return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+        except ModelUnavailable:
+            response = UnavailableResponse(
+                error=ApiError(code="CLASSIFIER_UNAVAILABLE", message=service.reason + " No prediction was generated."),
+                predictions=PredictionResponse(
+                    classification=ClassificationPrediction(status=CapabilityState.UNAVAILABLE),
+                    regression=RegressionPrediction(status=CapabilityState.NOT_IMPLEMENTED),
+                    diagnostics=[service.reason_code],
+                ),
+            )
+            return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+        except InferenceFailed:
+            response = ErrorResponse(error=ApiError(code="INFERENCE_FAILED",
+                message="The saved classifier could not process this purchase. No prediction was returned."))
+            return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    return application
 
 
-@app.get("/", include_in_schema=False)
-def index():
-    return FileResponse(FRONTEND / "index.html")
-
-
-@app.get("/api/health", response_model=HealthResponse)
-def health():
-    return HealthResponse()
-
-
-@app.get("/api/capabilities", response_model=CapabilitiesResponse)
-def capabilities():
-    return get_capabilities()
-
-
-@app.post("/api/predict", response_model=PredictionResponse, responses={
-    422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},
-})
-def predict(purchase: PredictionRequest):
-    """Validate the public envelope, then stop at the not-yet-built ML adapter.
-
-    Phase 2 must map this envelope to the saved schema and call TaskPipeline.predict.
-    It must not recreate preprocessing or fit anything. Unknown history remains
-    unknown; request validation does not certify full model-input completeness.
-    """
-    response = UnavailableResponse(
-        error=ApiError(code="CLASSIFIER_UNAVAILABLE", message=(
-            "Purchase details validated. Saved-model inference is not connected in Phase 1. "
-            "No prediction was generated."
-        )),
-        predictions=PredictionResponse(
-            classification=ClassificationPrediction(status=CapabilityState.UNAVAILABLE),
-            regression=RegressionPrediction(status=CapabilityState.NOT_IMPLEMENTED),
-            diagnostics=["No fitted model was loaded or trained.",
-                         "Validation does not establish historical-feature completeness."],
-        ),
-    )
-    return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+app = create_app()

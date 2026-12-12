@@ -1,298 +1,291 @@
 # Everything & Then Some — Customer Intelligence
 
-Phase 1 of the ETAI Group 13 application: a real HTTP and frontend foundation,
-not an inference demo. The Purchase Predictor validates inputs; **no predictions
-are generated**. Explainability and Scenario Lab are visible, labelled plans.
+**Phase 2 application integration is implemented, but real Classification acceptance
+is INCOMPLETE: the final fitted artifact is absent and provisioning awaits separate
+approval.** No classifier has been trained, saved or substituted. Regression,
+Explainable AI and Scenario Lab are not implemented.
 
-Start future development by reading this document and [ROADMAP.md](ROADMAP.md),
-especially **Architecture Decisions and Non-Negotiable Invariants**. Phase 2 needs
-explicit approval. The development branch is `bruno-etai-webapp`, created from
-refactor commit `bda9d067b92a1af2d9b0df940d714eb1d61a9a1c`. The name with a slash
-could not be used because the existing local `bruno` branch occupies that Git ref
-prefix. That branch has not been renamed, deleted, reset or changed.
+Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
+Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
+<code>webapp/</code>; existing ML/configuration/results and other branches are unchanged.
 
-## Purpose and project requirements
+## Run and test on Windows PowerShell
 
-For a purchase, the eventual application will present repeat-purchase probability,
-a saved-threshold decision and a conditional 90-day spending estimate. Global/local
-explanations and valid alternative scenarios will use the same fitted pipelines.
-The final product must support new/returning customers, terminal workflows and
-batch inference without learning from other test rows.
+From the repository root, reuse the isolated ignored environment:
 
-The requirements above come from the user's supplied ETAI requirements. No original
-project PDF was available in this checkout during planning; this is not a claim
-of independently verifying the assessment statement. Phase 1 contributes the
-application foundation, not completed Deployment/XAI assessment requirements or
-completed Classification/Regression modelling.
-
-Classification was finalized in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12).
-The company recommendation is the finalists Logistic Regression profile, whose
-configured threshold is 0.425. **That value is not a live prediction threshold in
-this phase**: no artifact is loaded, and the prediction response threshold is null.
-The saved artifact will own the threshold when integration is approved.
-Regression is being developed by teammates and is not integrated here.
-
-## Install and run on Windows PowerShell
-
-Run all commands from the **repository root**. Use Python 3.11 or newer; this
-implementation was verified with Python 3.14 on Windows. The separate web
-environment does not modify the existing ML environment or root requirements.
-
-```powershell
-# Fresh clone only: create the isolated environment. Reuse an existing valid one.
+~~~powershell
+# Fresh clone only; reuse a valid existing environment.
 python -m venv webapp/.venv
 .\webapp\.venv\Scripts\python.exe -m pip install -r webapp/requirements.txt
 .\webapp\.venv\Scripts\python.exe -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
-```
+~~~
 
-Open **http://127.0.0.1:8000/**. Stop with Ctrl+C. If port 8000 is occupied, choose
-another port, such as `--port 8001`, and use the matching browser URL. No activation,
-Node build, database, external fonts, CDN, raw datasets or model files are required.
-Do not expose the server on a public interface: authentication and production
-deployment are outside Phase 1.
+Open http://127.0.0.1:8000/. Stop with Ctrl+C. Select another port if occupied.
+No database, frontend build tool, external fonts/CDN, authentication or cloud
+deployment was added. Keep this development service on loopback. On Linux/macOS,
+substitute <code>webapp/.venv/bin/python</code>.
 
-The existing repository `.gitignore` already excludes nested `.venv/`, Python
-bytecode and pytest caches. Confirm before committing:
+The web requirements include the **unchanged root ML requirements** plus pinned
+web dependencies. They install into <code>webapp/.venv</code>, not the original
+root environment. This reuses the repository's declared dependency set, including
+its notebook tools, rather than introducing competing ML pins.
+The existing gitignore excludes nested environments, Python bytecode and caches.
 
-```powershell
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider webapp/tests
+node --check webapp/frontend/app.js
+.\webapp\.venv\Scripts\python.exe -m pip check
 git check-ignore webapp/.venv/pyvenv.cfg
-git status --short
-```
+~~~
 
-Do not commit the environment. Nothing outside `webapp/` needs editing.
-On Linux/macOS, substitute `webapp/.venv/bin/python` for the Windows executable.
+## Current behavior and architecture
 
-## What works now
+The Phase 1 visual design, navigation, progressive input fields, example workflow,
+validation/error states and static serving remain. Changes are functional, not a
+redesign. Example values are explicitly fictional input; they contain no customer
+history or model outputs and do not automatically confirm provenance.
 
-- FastAPI startup, same-origin static serving and OpenAPI at `/docs`.
-- Purchase Predictor, Model Explainability and Scenario Lab navigation.
-- New/returning context, progressive purchase/history fields and labelled example
-  input. Example data are fictional: 2025-06-02, EUR 1,250, eight purchase lines,
-  new customer. No history or results are supplied by the example.
-- Browser-native constraints plus structured backend validation, inline field
-  errors and keyboard-focused error summary.
-- Loading, blank, API-disconnected/retry and explicit inference-unavailable states.
-- Capability states reflect implementation, never just whether a file exists.
-- In-memory validation only: no purchase persistence, models, files or results
-  written by requests. Purchase values are not echoed in validation errors.
+~~~text
+Form → public PredictionRequest → availability/history checks
+  → exact raw schema mapping → saved TaskPipeline.predict
+  → saved threshold → PredictionResponse → existing result cards
+~~~
 
-Click **Validate purchase** to validate against the backend. A valid request
-returns 503 because inference is intentionally unavailable, not because input
-validation failed. The result area says that the details validated, with no
-numeric outputs. Missing/invalid details return 422 instead.
+The service does not calculate engineered features, impute statistics, encode,
+scale or fit/select anything. Those operations remain inside the fitted pipeline.
+It performs no request-time CSV/customer lookup, training, model saving or result
+writes. Unknown mandatory history is rejected, never silently replaced.
 
-The form labels its required versus optional fields. Optional does not mean that
-a missing value is safe for a future model: Phase 2 must establish the final raw
-schema, history completeness and imputation contract. No imputation, ratios,
-categorical encoding or feature selection happen in the browser or this backend.
-
-## Files and responsibilities
-
-```text
-webapp/
-  backend/
-    __init__.py
-    main.py           # Routes, static serving, validation error formatting
-    schemas.py        # Version 1.0 envelope, capabilities and reserved output types
-    capabilities.py   # Truthful implementation status; no artifact probing
-  frontend/
-    index.html        # Semantic structure and planned feature pages
-    styles.css        # Responsive visual system; no third-party assets
-    app.js            # ES module: form state, validation UI, API transport/navigation
-  tests/
-    test_api.py       # Lightweight contracts and model-import prevention
-  requirements.txt    # Pinned direct web/test dependencies, not ML dependencies
-  README.md
-  ROADMAP.md
-```
-
-`webapp` is a namespace package; run module commands from the repository root.
-There is deliberately no `inference.py` stub, model registry framework, explainer,
-scenario generator, CLI forwarding module or duplicated `src` implementation.
-Future substantive integration belongs beside the backend, not in JavaScript.
-
-## HTTP contract, schema version 1.0
-
-| Endpoint | Current response |
+| File | Responsibility |
 | --- | --- |
-| `GET /` | Frontend HTML |
-| `GET /static/styles.css`, `/static/app.js` | Static frontend assets only |
-| `GET /api/health` | 200 liveness; does not assert model readiness |
-| `GET /api/capabilities` | 200 per-task/component availability |
-| `POST /api/predict` | 422 invalid envelope; 503 validated envelope, inference unavailable |
+| [backend/main.py](backend/main.py) | App factory, read-only lifespan initialization, HTTP/static/error contracts |
+| [backend/schemas.py](backend/schemas.py) | Public envelope and consistent output validation |
+| [backend/capabilities.py](backend/capabilities.py) | Actual initialized model readiness |
+| [backend/inference.py](backend/inference.py) | Trusted load/checks, raw names/types, saved inference |
+| [frontend/app.js](frontend/app.js) | Presentation/transport; no preprocessing or independent threshold |
+| [frontend/index.html](frontend/index.html) | Existing design, functional inputs and output bindings |
+| [tests/test_api.py](tests/test_api.py) | HTTP and missing-artifact baseline |
+| [tests/test_inference.py](tests/test_inference.py) | Explicit unit doubles and real-artifact acceptance gates |
 
-No batch, explainability or scenario API is implemented. Do not treat visible
-navigation or the future output schema as completion of those capabilities.
+There is no new batch endpoint, terminal client, Regression, SHAP/LIME or scenario
+computation. Future clients should reuse this inference service, not duplicate it.
 
-Health response:
+## Trusted artifact and startup readiness
 
-```json
-{"status":"ok","service":"etai-webapp","phase":1}
-```
+Default path:
+<code>models/classification_finalists_logistic_regression.joblib</code>.
 
-Capability states are `available`, `unavailable`, `not_implemented`. Classification
-is currently `unavailable` (inference adapter not connected); Regression, all four
-explanation types and Scenario Lab are `not_implemented`. Each component has a
-machine-readable status and human-readable reason. A healthy API is not a ready
-classifier. The frontend shows task status as unknown if capability loading fails.
+An optional <code>ETAI_CLASSIFIER_PATH</code> is **operator-only** configuration,
+resolved relative to the repository root. No request-path/upload endpoint exists.
+Joblib deserialization can execute code: compatibility checks are not a sandbox;
+provision only a trusted artifact.
 
-Example input, not a model result:
+Initialization runs once per application process. Missing files/dependencies,
+corruption or incompatibility leave Classification unavailable while the UI and
+health API remain operational. No per-request reload, training or fallback model
+exists. Restart after trusted provisioning.
 
-```json
+Compatibility checks include:
+- Actual TaskPipeline/classification identity and LogisticRegression estimator.
+- Frozen finalist config, C/solver/max_iter/seed and saved threshold.
+- Fitted feature lifecycle, raw schema/types, medians, transformer, selected names,
+  model dimensions and finite coefficients.
+- Saved history precedes the prediction period with the existing 90-day rule.
+- sklearn version warnings cause rejection rather than silent reuse.
+
+Checks are intentionally strict against the frozen profile derived from current
+root configuration. Later intentional schema/profile changes need coordinated
+review. A valid object structure cannot establish arbitrary artifact training-data
+provenance or universal NumPy/pandas pickle compatibility. A lock serializes
+prediction calls on the shared sklearn object.
+
+## HTTP contract
+
+| Endpoint | Current behavior |
+| --- | --- |
+| GET / and /static/* | Existing frontend assets |
+| GET /api/health | 200 liveness, phase 2; not model readiness |
+| GET /api/capabilities | Classification readiness; other components not implemented |
+| POST /api/predict | 200 real Classification; 422 invalid/incomplete input; 503 unavailable model; sanitized 500 prediction failure |
+
+OpenAPI is at <code>/docs</code>. The envelope remains schema version 1.0; phase 2
+describes the code stage, not completion of real-artifact verification. A Phase 1
+shape-valid input was never a promise of inference completeness.
+
+Example declared first-purchase input, not a prediction:
+
+~~~json
 {
   "schema_version": "1.0",
+  "available_at_purchase": true,
   "customer": {"kind": "new"},
   "purchase": {"purchase_date": "2025-06-02", "amount_paid": 1250.0, "line_count": 8},
   "history": {"source": "none"}
 }
-```
+~~~
 
-For a returning customer, `customer_id` is a nonempty reference, **not a history
-lookup**. Use `history.source="not_provided"` when unknown. A manual snapshot uses
-`source="manual_snapshot"` plus `as_of`, no later than the purchase date. The
-snapshot must describe only information preceding the purchase; date validation
-alone cannot prove provenance or validate original aggregation/window boundaries.
+The new availability confirmation defaults to false. The caller must explicitly
+confirm that all supplied predictors existed at the purchase and history excludes
+the current purchase. This is an attestation, not independently verified ledger
+provenance. Extra fields, targets, random noise and engineered ratios are forbidden.
 
-Missing optional fields stay absent/null. New customers declare `source="none"`
-without historical values, rather than receiving fabricated aggregates. Returning
-customers cannot declare no prior history. No-history construction for the actual
-ML schema remains Phase 2 work.
+A successful classification contains actual probability, boolean decision,
+saved threshold and artifact SHA-256 identity. Its decision is validated against
+the unrounded probability using >=. The frontend formats probability for display
+but never uses its own threshold to produce a decision.
 
-Other validation includes nonnegative finite numeric values, positive integral
-purchase line/invoice counts, nonempty bounded category strings, monotone known
-history counts across wider windows and forbidden extra keys. Booleans and numeric
-strings are rejected for numeric inputs. The API does not infer accounting equations,
-validate category membership against a fitted model, certify snapshot completeness,
-or permit direct targets/engineered features. Those are integration/domain checks,
-not imaginary Phase 1 functionality.
+Regression remains not_implemented with null conditional spend; combined
+interpretation remains null. No gated/probability-weighted spending rule is added.
 
-Errors use:
+An unavailable response retains the structured error/predictions envelope:
+<code>CLASSIFIER_UNAVAILABLE</code>, null classification output fields, and a
+diagnostic code such as ARTIFACT_MISSING, ARTIFACT_INCOMPATIBLE or
+DEPENDENCIES_UNAVAILABLE. Input errors identify API field paths, not submitted
+values. Unexpected prediction failures return INFERENCE_FAILED without Python
+tracebacks, internal paths or raw exception messages.
 
-```json
-{"schema_version":"1.0","error":{"code":"INVALID_REQUEST","message":"Review the highlighted purchase details.","fields":{"purchase.amount_paid":"Input should be greater than or equal to 0"}}}
-```
+## Raw inputs, missing values and historical facts
 
-Exact validation wording may vary with Pydantic. Clients should use status/code and
-field paths, not match English messages. A valid request returns this 503 shape:
+The adapter supplies 34 raw predictors plus date/customer context. Column order
+comes from the saved imputer schema. Nullable cells become numeric/category
+missing values for fitted preparation; columns are not silently dropped.
 
-```json
-{
-  "schema_version": "1.0",
-  "error": {
-    "code": "CLASSIFIER_UNAVAILABLE",
-    "message": "Purchase details validated. Saved-model inference is not connected in Phase 1. No prediction was generated.",
-    "fields": {}
-  },
-  "predictions": {
-    "schema_version": "1.0",
-    "classification": {"status":"unavailable","probability":null,"decision":null,"threshold":null,"model_id":null},
-    "regression": {"status":"not_implemented","conditional_spend_90d":null,"model_id":null,"currency":"EUR"},
-    "combined_interpretation": null,
-    "diagnostics": ["No fitted model was loaded or trained.","Validation does not establish historical-feature completeness."]
-  }
-}
-```
-
-The reserved output contract anticipates probability, boolean decision, actual
-threshold, conditional euros and artifact identity. No successful prediction path
-exists. Final successful-response invariants and the combination rule are pending
-Phase 2/3 review; do not silently relabel conditional spend as unconditional spend.
-
-## Future UI → raw-model integration boundary
-
-```text
-HTML field labels → API envelope (schemas.py)
-  → future Python adapter validates/maps complete raw feature row
-  → saved TaskPipeline.predict (fitted transformations only)
-  → actual saved threshold / regression output contract
-  → versioned HTTP response → presentation
-```
-
-The frontend deliberately uses API names, not Portuguese training column names.
-The following is a **mapping specification for later implementation**, not a
-converter implemented now. The fitted artifact's schema will be authoritative.
-
-| API purchase field | Raw column |
+| Public fields | Raw fields |
 | --- | --- |
-| `purchase_date`, `amount_paid`, `line_count` | `purchase_date`, `Total a Pagar`, `N_ Detalhes` |
-| `gross_amount`, `net_amount`, `tax_amount`, `shipping_amount` | `Total Bruto`, `Total Liquido`, `Total Imp_`, `Total Portes` |
-| `global_discount`, `line_discount`, `cost`, `invoice_count` | `Total Desc_ Global`, `Total Desc_ Linha`, `Custo`, `invoice_count_current_purchase` |
-| `payment_type`, `salesperson`, `commercial_zone`, `transport_method`, `warehouse`, `document_series` | Same raw category names |
-| `customer.customer_id` | `customer_id`, with type normalized against the fitted contract |
+| purchase_date, amount_paid, line_count | purchase_date, Total a Pagar, N_ Detalhes |
+| gross_amount, net_amount, tax_amount, shipping_amount | Total Bruto, Total Liquido, Total Imp_, Total Portes |
+| global_discount, line_discount, cost, invoice_count | Total Desc_ Global, Total Desc_ Linha, Custo, invoice_count_current_purchase |
+| Six category fields | payment_type, salesperson, commercial_zone, transport_method, warehouse, document_series |
+| history.recency_days, tenure_days | days_since_previous_purchase, customer_tenure_days |
+| prior_count, prior_total, prior_mean, prior_std, prior_min, prior_max | prior_purchase_count, prior_total_spend, prior_mean_purchase_value, prior_std_purchase_value, prior_min_purchase_value, prior_max_purchase_value |
+| prior_mean_gap, prior_std_gap | prior_mean_gap_days, prior_std_gap_days |
+| count_30d/90d/180d/365d, spend_30d/90d/180d/365d | Corresponding purchase_count_* and spend_* columns |
+| customer.customer_id | Compatible numeric identity, excluded from model features |
 
-| API history field | Raw historical column |
+### New customers
+
+New plus history source none explicitly means first purchase in the source-data
+convention: prior counts, spending totals and tenure are zero. No existing ID is
+accepted. The internal identity is missing to avoid matching a real training
+customer accidentally. Undefined recency/statistics remain missing for the
+existing structural rules. No browser/backend median is calculated.
+The first-purchase convention was checked against source rows with prior count zero.
+
+### Returning customers
+
+Require a manual snapshot with as-of equal to purchase date, plus:
+- prior_count (at least one), prior_total and tenure_days;
+- all four rolling counts and all four rolling spending totals;
+- a numeric reference compatible with the saved int64 identity.
+
+Unknown history returns 422, never zero history. Missing descriptive statistics
+may use existing saved recovery/imputation and are noted in diagnostics.
+Neither an as-of date nor a confirmation proves upstream completeness or the
+exclusion of same-day/current purchases. No training/customer CSV is queried.
+
+Current purchase values remain finite/nonnegative; line/invoice counts positive
+integers. Known history counts must be coherent. No accounting identity or
+unverified aggregate formula is invented. Values unavailable at purchase time
+must not be supplied retrospectively; nullable nonmandatory fields remain missing.
+
+Category strings are passed exactly, not translated into invented model levels.
+Missing/unseen values use frozen Unknown/rare/frequency/one-hot behavior, with no
+learning from query rows. Exact vocabulary remains artifact state. The saved
+prediction start is enforced; later dates do not guarantee future performance.
+Frozen history may be stale, and probabilities are not certified confidence intervals.
+
+## Artifact provisioning checkpoint — STOP before training
+
+**Separate approval is still required.** No file or directory under models has
+been created. The destination and its parent directory were absent at preflight.
+
+Read-only preflight on 12 December 2026:
+
+| Item | Verified value |
 | --- | --- |
-| `recency_days`, `tenure_days` | `days_since_previous_purchase`, `customer_tenure_days` |
-| `prior_count`, `prior_total`, `prior_mean`, `prior_std`, `prior_min`, `prior_max` | `prior_purchase_count`, `prior_total_spend`, `prior_mean_purchase_value`, `prior_std_purchase_value`, `prior_min_purchase_value`, `prior_max_purchase_value` |
-| `prior_mean_gap`, `prior_std_gap` | `prior_mean_gap_days`, `prior_std_gap_days` |
-| `count_30d`, `spend_30d`, `count_90d`, `spend_90d`, `count_180d`, `spend_180d`, `count_365d`, `spend_365d` | `purchase_count_30d`, `spend_30d`, `purchase_count_90d`, `spend_90d`, `purchase_count_180d`, `spend_180d`, `purchase_count_365d`, `spend_365d` |
+| Training file | Project_data/train.csv, 2,537,097 bytes |
+| Training SHA-256 | 93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5 |
+| Config SHA-256 | 79dd468d45de0007f03bf6ae2b44e23b4cb9ade7be6aac5ed81f9b7f15e9cd6b |
+| Eligible rows | 6,469; labels 1: 3,621 and 0: 2,848 |
+| Eligible purchase dates | 2015-07-11 through 2025-02-15 |
+| Availability rule | purchase_date + 90 days < 2025-05-24; valid binary labels |
+| Final profile | finalists / logistic_regression; C=0.0010286911464514252; liblinear; max_iter=5000; threshold=0.425 |
 
-`history.source/as_of` are provenance metadata, not extra model columns. This
-covers the current 34 raw predictors plus date/customer context. Do not send API
-metadata, either target, `random_noise` or browser-calculated engineered ratios
-to the fitted model. The adapter will distinguish omitted columns from nullable
-cells and explicitly construct the saved schema; it must not fit replacements.
+Exact command for a separately approved run, **not executed**:
 
-The current saved imputer supports some historical recovery, **not generation of
-all rolling aggregates from an ID**. A dated snapshot/verified upstream ledger
-contract is required. Reassigning today's date to an old snapshot does not update
-its windows. Current request rows must never donate to one another.
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression
+~~~
 
-Relevant existing owners (unchanged): [delivery](../src/classification_delivery.py),
-[TaskPipeline/imputation](../src/imputation.py),
-[shared features](../src/pipeline_preprocessing.py),
-[engineering](../src/fold_preprocessing.py), [encoding](../src/feature_transformer.py).
-The expected classifier artifact is `models/classification_finalists_logistic_regression.joblib`;
-`models/` was absent at planning. Even adding a file there cannot enable Phase 1:
-there is no model-loading code. Restore/training provenance and compatibility must
-be reviewed before Phase 2; no automatic training is acceptable.
+Recheck branch/data/config and absence of the exact destination immediately before
+running. Stop if it exists. The existing CLI atomically replaces its destination,
+so this absence check is mandatory. Do not overwrite any artifact.
 
-## Verification
+Expected permanent output:
+<code>models/classification_finalists_logistic_regression.joblib</code>.
+The writer creates models if needed, writes a transient temporary file there,
+then atomically renames it. No submission CSV, experimental output or tuning cache
+is requested. Do not run the CLI predict command: it writes an existing submission
+path. Subsequent equivalence verification will be in memory.
 
-```powershell
-.\webapp\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider webapp/tests/test_api.py
-node --check webapp/frontend/app.js
-Invoke-RestMethod http://127.0.0.1:8000/api/health
-Invoke-RestMethod http://127.0.0.1:8000/api/capabilities
-```
+This is substantive training: fitted preprocessing and enabled selectors are
+refitted as well as Logistic Regression. It is not just loading an estimator.
+No existing ML algorithm/configuration changes are proposed.
 
-The 26 API tests passed during implementation. They cover startup, health,
-capabilities, strict values, missing/extra fields, customer/history consistency,
-future snapshot rejection, structured 422/503, null outputs, static serving/path
-isolation and OpenAPI. A fresh subprocess blocks `src`, sklearn, joblib, SHAP and
-LIME imports while serving health and prediction, protecting the Phase 1 boundary.
-This verifies the request path cannot enter those ML libraries; it is not a model
-equivalence test or a complete security audit.
+### Environment compatibility
 
-The documented Uvicorn command started successfully on Windows. Live HTTP health,
-capabilities and a valid purchase producing 503 were checked. Python imports and
-JavaScript syntax passed. The test client emits a dependency deprecation warning
-about its HTTPX integration; tests still pass. No warning suppression was added.
+Use the isolated web environment for both the approved training and serving.
+Python 3.14.5, 64-bit Windows. Its ML dependencies now match all exact pins in the
+unchanged root requirements; pip check passes.
 
-Visual/browser testing was attempted but blocked: the browser access host was
-unavailable, and native Firefox inspection was stopped by the computer-use tool's
-Windows URL-policy restriction. Desktop/mobile rendering, keyboard interaction
-and actual browser JS execution have **not** been visually verified. Responsive
-breakpoints and accessibility handling are implemented, but require a manual
-browser pass. No substitute screenshot or fabricated visual-test result is claimed.
+| Package | Web environment | Existing root environment |
+| --- | --- | --- |
+| NumPy | 2.5.5, declared pin | 2.5.4 |
+| pandas | 3.1.1, declared pin | 3.0.6 |
+| scikit-learn / joblib | 1.9.1 / 1.6.0 | Same |
+| SciPy / PyYAML | 1.18.1 / 6.0.3 | Same |
+| Boruta / mrmr_selection | 0.4.3 / 0.2.8 | Same |
+| FastAPI / Pydantic / Uvicorn | 0.168.0 / 2.14.4 / 0.56.0 | Not installed |
 
-Before final commit, verify only `webapp/` additions and no environment files:
+The old root environment also lacks the declared notebook tools
+nbformat==5.11.1 and nbclient==0.11.0. It has not been changed. The web environment
+includes those through the existing root requirements. NumPy/pandas differences
+matter to reproducibility: no claim is made that a fresh refit will reproduce
+every historical score or submission byte-for-byte.
 
-```powershell
-git diff --name-only refactor/python-codebase-organization -- . ':!webapp/'
-git diff --cached --name-only
-git check-ignore webapp/.venv/pyvenv.cfg
-```
+## Verification and incomplete acceptance
 
-## Remaining work and continuity
+Unit fixtures explicitly use mock loading/probabilities and manually declared
+schema/state. They never train or serialize a fitted model. They exercise
+compatibility rejection, raw mapping, load-once behavior, safe errors, threshold
+boundaries and no fitting. They are **not final-model equivalence evidence**.
 
-Phase 1 does not load models, perform inference/batch prediction, apply the 0.425
-threshold, calculate SHAP/LIME, compare scenarios, integrate Regression or offer
-production security/monitoring. Frontend API state handling is implemented but
-not browser-runtime verified. Monetary/domain consistency and fitted input types
-need Phase 2 validation; a current purchase's cost/aggregates must actually exist
-at the intended observation time.
+Real-artifact tests load the actual trusted file when present. New/returning
+declared test inputs, missing/unseen categories, reversed raw column order,
+direct/API agreement, repeated/mixed requests, row independence, fit guards and
+pipeline/artifact hashes are checked without training or result writes.
+With the artifact absent, these tests are explicitly skipped.
 
-Next: review this foundation and explicitly approve **Classification integration**.
-Use the roadmap's entry criteria. Do not infer approval for the next phase from
-the presence of its API field names, navigation or model recommendation.
+The current run has **59 passed, 4 skipped**; skipped cases are the real-artifact
+matrix. Phase 2 must not be marked complete until that matrix actually passes.
+The test-client HTTPX deprecation warning remains unsuppressed.
+The Node presentation unit uses an explicit DOM double to verify returned-value
+rendering, threshold consistency and clearing results; it is not a browser test.
+JavaScript syntax, Python/HTML structure, DOM bindings, documentation links and
+dependency consistency passed. The documented Windows server command started;
+live UI/static/health/capabilities returned 200, complete input returned 503 with
+ARTIFACT_MISSING, and unconfirmed purchase-time availability returned 422.
+Tracked files outside webapp, training/config hashes and existing branch heads
+remain unchanged. No models directory was created.
+
+Visual browser verification remains unavailable from Phase 1's computer-use
+restriction; no new visual pass or website redesign is claimed. Review responsive
+rendering and actual browser success/error behavior manually after provisioning.
+
+## Next action
+
+Review the application commit, then separately approve trusted artifact restoration
+or the documented training run. Real output parity, actual selected-column
+compatibility and empirical missing/unseen category behavior are still blocked.
+Regression, SHAP/LIME, scenarios, combined spending and new batch/terminal clients
+remain outside this phase. Do not proceed to Phase 3 automatically.

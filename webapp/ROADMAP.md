@@ -2,8 +2,9 @@
 
 This is the development reference across Codex sessions. Read with [README.md](README.md)
 and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
-**Phase 1 only** on `bruno-etai-webapp`. All later phases need explicit user
-approval. Do not silently integrate teammates' modelling work or follow this
+**Phase 2 application code on `bruno-etai-webapp`, INCOMPLETE pending the final
+artifact and real-artifact verification.** Artifact creation has a separate explicit
+approval checkpoint; no training or model writes have been authorized yet. Do not silently integrate teammates' modelling work or follow this
 roadmap as authorization to train/publish anything.
 
 ## Architecture Decisions and Non-Negotiable Invariants
@@ -56,8 +57,9 @@ roadmap as authorization to train/publish anything.
 
 ## Phase 1 — application foundation and Purchase Predictor
 
-**Status:** implemented; API tests and live HTTP checks pass. Browser visual/runtime
-verification remains blocked by computer-use policy and must be completed manually.
+**Status:** historical foundation implemented in `413ae31`; API/static behavior is
+retained. The current Phase 2 contract extends inputs/readiness without redesign.
+Browser visual/runtime verification remains blocked by computer-use policy.
 
 **Objectives:** sustainable HTTP/UI structure, validated envelopes, progressive
 inputs, explicit availability and documentation for later sessions.
@@ -78,7 +80,9 @@ navigation, sample validation, field errors, offline/retry and unavailable state
 
 ## Phase 2 — saved Classification integration
 
-**Status:** not started; requires explicit approval.
+**Status:** application implementation approved and implemented; final acceptance
+BLOCKED. The final Logistic Regression artifact is absent. No model was trained,
+saved or substituted; actual-artifact equivalence has not been established.
 
 **Objectives:** serve the company-recommended finalists Logistic Regression using
 its actual saved preprocessing and threshold, with matching web/terminal/batch
@@ -98,7 +102,7 @@ semantics. No new model selection or training during HTTP requests.
 - Validate identifier dtypes, dates, missing cells versus missing columns, new
   customer structural representation and schema completeness.
 
-**Expected deliverables:** a substantive `backend/inference.py` with startup loading,
+**Application deliverables implemented:** `backend/inference.py` with startup loading,
 artifact identity/readiness checks, raw-row adapter and shared inference calls;
 extend existing routes/schemas/frontend/tests. Add a terminal single/batch client
 only when approved, using the same service; do not duplicate the Kaggle CLI or
@@ -111,6 +115,38 @@ writes; single/batch predictions agree; reordered requests retain identity/order
 missing/incompatible artifact yields structured failure, not another model; saved
 state unchanged after requests; existing ML/results unchanged. No promise of
 calibration or performance for later dates without evidence.
+
+### Phase 2 checkpoint for the next session
+
+- One trusted saved pipeline is initialized per application process, with strict
+  finalist/profile/schema/state checks. Missing/corrupt/incompatible artifacts fail
+  closed; the UI and health endpoint remain usable. No fallback model.
+- Requests explicitly confirm prediction-time availability. Returning customers
+  need a snapshot for the purchase date and the declared mandatory history facts;
+  ID-only/unknown history is rejected. First-purchase facts match the verified
+  source convention. Optional descriptors remain missing for saved preprocessing.
+- The raw adapter, existing endpoint and frontend success/error rendering are
+  implemented. The frontend displays the actual returned probability/decision/
+  threshold and never supplies a separate classification threshold.
+- Web requirements reuse unchanged root ML pins inside webapp/.venv. The old root
+  environment remains unchanged; its NumPy/pandas differ from declared pins.
+- Current verification: 59 unit/API tests passed; four real-artifact cases skipped
+  because the model is absent. Unit doubles are not real-model evidence. The
+  matrix must actually pass before Phase 2 can be marked complete.
+- The original Phase 1 import prohibition has become the correct Phase 2 invariant:
+  inference imports are allowed, but initialization and HTTP requests never fit.
+- Artifact preflight verified destination absence, data/config fingerprints, 6,469
+  eligible purchases, frozen C/solver/threshold and the prepared dependency versions.
+  Full details and the exact NOT-YET-EXECUTED training command are in README.
+- STOP for explicit user approval before training or any write under models/.
+  Recheck destination absence immediately before a future approved run. Only the
+  intended joblib and its writer's transient temporary file are expected; do not
+  run submission generation or overwrite historical outputs.
+- After provisioning: run actual-artifact direct/API equality, new/returning,
+  missing/unseen categories, schema/order, request independence, fit guards and
+  state/artifact integrity. Report any failure; do not hide skips or use a toy model.
+- No terminal/batch client, Regression, SHAP/LIME or Scenario Lab was added. Those
+  remain separate later approvals. No source/config/result or visual redesign.
 
 ## Phase 3 — Regression and coherent combined predictions
 

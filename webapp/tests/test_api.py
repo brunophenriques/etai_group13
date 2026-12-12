@@ -1,4 +1,4 @@
-"""Phase 1 contract checks; no project data, ML libraries or fitted models required."""
+"""HTTP contracts with an explicitly missing artifact; no model training."""
 
 from copy import deepcopy
 from pathlib import Path
@@ -8,19 +8,19 @@ import sys
 from fastapi.testclient import TestClient
 import pytest
 
-from webapp.backend.main import app
+from webapp.backend.main import create_app
 
 
 @pytest.fixture
-def client():
-    with TestClient(app) as session:
+def client(tmp_path):
+    with TestClient(create_app(tmp_path / "absent.joblib")) as session:
         yield session
 
 
 @pytest.fixture
 def purchase():
     # Explicit fictional UI input, never a prediction or real customer record.
-    return {"schema_version": "1.0", "customer": {"kind": "new"},
+    return {"schema_version": "1.0", "available_at_purchase": True, "customer": {"kind": "new"},
             "purchase": {"purchase_date": "2025-06-02", "amount_paid": 1250.0, "line_count": 8},
             "history": {"source": "none"}}
 
@@ -28,12 +28,12 @@ def purchase():
 def test_health_and_startup(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "etai-webapp", "phase": 1}
+    assert response.json() == {"status": "ok", "service": "etai-webapp", "phase": 2}
 
 
 def test_truthful_capabilities(client):
     data = client.get("/api/capabilities").json()
-    assert data["schema_version"] == "1.0" and data["phase"] == 1
+    assert data["schema_version"] == "1.0" and data["phase"] == 2
     assert data["classification"]["status"] == "unavailable"
     assert data["regression"]["status"] == "not_implemented"
     assert set(data["explainability"]) == {"classification_local", "classification_global", "regression_local", "regression_global"}
@@ -88,9 +88,9 @@ def test_missing_required_date_and_bad_json_are_structured(client, purchase):
 
 
 def test_returning_reference_is_not_a_history_lookup(client, purchase):
-    purchase["customer"] = {"kind": "returning", "customer_id": "EXAMPLE-ONLY"}
+    purchase["customer"] = {"kind": "returning", "customer_id": "123"}
     purchase["history"] = {"source": "not_provided"}
-    assert client.post("/api/predict", json=purchase).status_code == 503
+    assert client.post("/api/predict", json=purchase).status_code == 422
     purchase["history"] = {"source": "none"}
     assert client.post("/api/predict", json=purchase).status_code == 422
     purchase["history"] = {"source": "not_provided"}
@@ -106,13 +106,15 @@ def test_new_context_does_not_invent_or_accept_history(client, purchase):
 
 
 def test_manual_snapshot_date_and_count_consistency(client, purchase):
-    purchase["customer"] = {"kind": "returning", "customer_id": "EXAMPLE-ONLY"}
-    purchase["history"] = {"source": "manual_snapshot", "as_of": "2025-06-01", "count_30d": 1,
-                            "count_90d": 2, "count_365d": 5, "prior_count": 5}
+    purchase["customer"] = {"kind": "returning", "customer_id": "123"}
+    purchase["history"] = {"source": "manual_snapshot", "as_of": "2025-06-02", "count_30d": 1, "spend_30d": 100,
+                            "count_90d": 2, "spend_90d": 200, "count_180d": 3, "spend_180d": 300,
+                            "count_365d": 5, "spend_365d": 500, "prior_count": 5,
+                            "prior_total": 1000, "tenure_days": 400}
     assert client.post("/api/predict", json=purchase).status_code == 503
     purchase["history"]["as_of"] = "2025-06-03"
     assert client.post("/api/predict", json=purchase).status_code == 422
-    purchase["history"]["as_of"] = "2025-06-01"
+    purchase["history"]["as_of"] = "2025-06-02"
     purchase["history"]["count_90d"] = 0
     assert client.post("/api/predict", json=purchase).status_code == 422
 
@@ -144,21 +146,23 @@ def test_openapi_documents_unavailability(client):
     assert "PredictionRequest" in schema["components"]["schemas"]
 
 
-def test_requests_cannot_import_model_libraries_or_train():
+def test_missing_artifact_path_never_imports_ml_or_trains():
     script = '''
 import builtins
 original = builtins.__import__
 def guarded(name, *args, **kwargs):
     if name.split('.')[0] in {'src', 'joblib', 'sklearn', 'shap', 'lime'}:
-        raise AssertionError('ML code must not be imported in Phase 1: ' + name)
+        raise AssertionError('Missing artifacts must not import ML: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
 from fastapi.testclient import TestClient
-from webapp.backend.main import app
-with TestClient(app) as client:
+from webapp.backend.main import create_app
+from tempfile import TemporaryDirectory
+from pathlib import Path
+with TemporaryDirectory() as directory, TestClient(create_app(Path(directory) / "absent.joblib")) as client:
     assert client.get('/api/health').status_code == 200
     response = client.post('/api/predict', json={
-        'customer': {'kind': 'new'}, 'purchase': {
+        'available_at_purchase': True, 'customer': {'kind': 'new'}, 'purchase': {
             'purchase_date': '2025-06-02', 'amount_paid': 1250, 'line_count': 8},
         'history': {'source': 'none'}})
     assert response.status_code == 503

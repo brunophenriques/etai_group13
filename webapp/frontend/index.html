@@ -75,7 +75,7 @@
       </div>
       <div class="sidebar-footer">
         <span class="avatar">13</span>
-        <div>Group workspace<small>Academic project · Phase 1</small>
+        <div>Group workspace<small>Academic project · Classification</small>
         </div>
       </div>
     </aside>
@@ -100,9 +100,9 @@
               <p class="page-description">Start with a purchase. Build a clearer picture of customer<br class="desktop-break"> return and future spend, using one shared ML pipeline.</p>
             </div>
             <div class="phase-marker">
-              <span class="phase-number">01<span>/06</span>
+              <span class="phase-number">02<span>/06</span>
               </span>
-              <span>APPLICATION FOUNDATION</span>
+              <span>CLASSIFICATION INTEGRATION</span>
             </div>
           </div>
           <div class="phase-banner">
@@ -110,10 +110,10 @@
               <use href="#i-info"/>
             </svg>
             <p>
-              <strong>A working foundation. Inference comes next.</strong>
-              <span>You can enter and validate a purchase. No model is connected and no predictions are generated in this phase.</span>
+              <strong>Saved-model inference. No request-time training.</strong>
+              <span>Classification runs only when the approved fitted artifact is loaded. Check live readiness below; Regression is not integrated.</span>
             </p>
-            <span class="badge amber">Phase 1</span>
+            <span class="badge amber">Phase 2</span>
           </div>
           <div class="predictor-layout">
             <form id="purchase-form" class="panel form-panel" novalidate>
@@ -148,7 +148,7 @@
                   <label class="field">Customer reference <span class="required-note">Required</span>
                     <input name="customer.customer_id" autocomplete="off" maxlength="80" placeholder="Enter a customer reference" disabled aria-describedby="reference-help">
                   </label>
-                  <p class="field-hint" id="reference-help">A reference alone cannot recover purchase history. Supply a dated snapshot below, or mark history as not provided.</p>
+                  <p class="field-hint" id="reference-help">Use a numeric customer reference and a snapshot prepared for this purchase date. Unknown history cannot be predicted as no history.</p>
                 </div>
               </fieldset>
               <fieldset class="form-section">
@@ -195,7 +195,7 @@
                     </select>
                   </label>
                   <div id="manual-history" hidden>
-                    <label class="field history-date">Snapshot as-of date <span class="required-note">Required for a snapshot</span>
+                    <label class="field history-date">Snapshot as-of date <span class="required-note">Required · same date as purchase</span>
                       <input type="date" name="history.as_of" disabled>
                     </label>
                     <p class="field-hint">Only information preceding the current purchase belongs here. Unfilled values remain unknown; nothing is imputed by this form.</p>
@@ -205,14 +205,15 @@
                 </div>
               </details>
               <div class="form-actions">
+                <label class="field-hint"><input type="checkbox" name="available_at_purchase" required> I confirm all supplied information was available at this purchase, and historical values exclude the current purchase.</label>
                 <div>
-                  <button class="primary-button" type="submit" id="submit-purchase">Validate purchase<svg aria-hidden="true" focusable="false" class="icon">
+                  <button class="primary-button" type="submit" id="submit-purchase">Predict return<svg aria-hidden="true" focusable="false" class="icon">
                       <use href="#i-arrow"/>
                     </svg>
                   </button>
                   <button type="reset" class="text-button">Clear form</button>
                 </div>
-                <p>No prediction or training takes place.</p>
+                <p>Uses only a verified saved classifier. Never trains on a request.</p>
               </div>
             </form>
             <aside class="results-column" aria-label="Prediction status and results">
@@ -238,12 +239,12 @@
                 <dl class="prediction-metrics">
                   <div>
                     <dt>Repeat-purchase probability</dt>
-                    <dd>—<small>Model not connected</small>
+                    <dd><span id="probability-value">—</span><small id="probability-note">Awaiting a verified model prediction</small>
                     </dd>
                   </div>
                   <div>
                     <dt>Classification decision</dt>
-                    <dd>—<small>Saved threshold will be used</small>
+                    <dd><span id="decision-value">—</span><small id="threshold-note">Saved threshold will be used</small>
                     </dd>
                   </div>
                   <div>
@@ -252,7 +253,8 @@
                     </dd>
                   </div>
                 </dl>
-                <p class="outlook-footnote">Probability, a threshold-based decision, and spend conditional on returning are different outputs. No values are estimated in Phase 1.</p>
+                <ul class="field-hint" id="prediction-diagnostics" aria-label="Prediction diagnostics"></ul>
+                <p class="outlook-footnote">Probability, a threshold-based decision and spend conditional on returning are different outputs. Regression remains unavailable.</p>
               </section>
               <section class="readiness-panel" aria-labelledby="readiness-title">
                 <div class="readiness-heading">
@@ -360,12 +362,12 @@
         </section>
         <footer class="page-footer">
           <span>Everything &amp; Then Some <span class="footer-dot">·</span> Customer Intelligence</span>
-          <span>ETAI Group 13 <span class="footer-dot">·</span> Phase 1 foundation</span>
+          <span>ETAI Group 13 <span class="footer-dot">·</span> Phase 2 · Artifact verification pending</span>
         </footer>
       </main>
     </div>
     <noscript>
-      <div class="noscript">JavaScript is required for form validation and API status. No predictions are available in Phase 1.</div>
+      <div class="noscript">JavaScript is required for validation, API status and Classification predictions.</div>
     </noscript>
   </body>
 </html>

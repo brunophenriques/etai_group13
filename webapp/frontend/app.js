@@ -1,4 +1,4 @@
-// UI envelopes only. Raw ML mapping and fitted transformations belong to Phase 2.
+// UI envelopes and presentation only. All inference uses the saved backend pipeline.
 const form = document.querySelector('#purchase-form');
 const submit = document.querySelector('#submit-purchase');
 const summary = document.querySelector('#form-errors');
@@ -59,7 +59,7 @@ function field(name) { return form.elements.namedItem(name); }
 function setBusy(busy) {
   submit.disabled = busy;
   form.setAttribute('aria-busy', String(busy));
-  submit.firstChild.textContent = busy ? 'Validating purchase…' : 'Validate purchase';
+  submit.firstChild.textContent = busy ? 'Processing purchase…' : 'Predict return';
 }
 function clearErrors() {
   summary.hidden = true;
@@ -90,7 +90,7 @@ function showErrors(message, fields = {}) {
       error.textContent = text;
       input.setAttribute('aria-invalid', 'true');
       input.setAttribute('aria-describedby', `${input.getAttribute('aria-describedby') || ''} ${error.id}`.trim());
-      input.closest('.field')?.append(error);
+      (input.closest('.field') || input.parentElement).append(error);
       const details = input.closest('details');
       if (details) details.open = true;
     }
@@ -104,8 +104,40 @@ function setResult(title, message) {
   document.querySelector('#result-message').textContent = message;
 }
 function resetResult() {
-  setResult('Waiting for model integration', 'Validate your purchase details now. Predictions will appear here once a fitted pipeline is connected.');
+  document.querySelector('#probability-value').textContent = '—';
+  document.querySelector('#decision-value').textContent = '—';
+  document.querySelector('#threshold-note').textContent = 'Saved threshold will be used';
+  document.querySelector('#probability-note').textContent = 'Awaiting a verified model prediction';
+  document.querySelector('#prediction-diagnostics').replaceChildren();
+  setResult('Ready for a purchase', 'Predictions require the approved fitted classifier. Its readiness is shown below.');
 }
+function renderPrediction(result) {
+  const value = result.classification;
+  if (value?.status !== 'available' || typeof value.probability !== 'number' || !Number.isFinite(value.probability)
+      || value.probability < 0 || value.probability > 1 || typeof value.threshold !== 'number'
+      || !Number.isFinite(value.threshold) || value.threshold < 0 || value.threshold > 1
+      || typeof value.decision !== 'boolean' || value.decision !== (value.probability >= value.threshold)
+      || typeof value.model_id !== 'string' || !value.model_id) {
+    throw new Error('The server returned an invalid prediction contract. No values were displayed.');
+  }
+  document.querySelector('#probability-value').textContent = new Intl.NumberFormat('en-GB', {
+    style: 'percent', maximumFractionDigits: 2,
+  }).format(value.probability);
+  document.querySelector('#probability-note').textContent = 'Model estimate · not a confidence interval';
+  document.querySelector('#decision-value').textContent = value.decision ? 'Repeat predicted' : 'No repeat predicted';
+  document.querySelector('#threshold-note').textContent = `Saved threshold: ${value.threshold}`;
+  const diagnostics = document.querySelector('#prediction-diagnostics');
+  diagnostics.replaceChildren();
+  for (const note of result.diagnostics || []) {
+    const item = document.createElement('li');
+    item.textContent = note;
+    diagnostics.append(item);
+  }
+  setResult('Classification complete', 'Regularized Logistic Regression · next 90 days. Regression remains unavailable.');
+}
+const mandatoryHistory = new Set(['tenure_days', 'prior_count', 'prior_total',
+  'count_30d', 'spend_30d', 'count_90d', 'spend_90d',
+  'count_180d', 'spend_180d', 'count_365d', 'spend_365d']);
 function syncContext() {
   const returning = customerMode() === 'returning';
   document.querySelector('#returning-fields').hidden = !returning;
@@ -118,7 +150,15 @@ function syncContext() {
     : 'A first purchase: no prior purchase history is declared.';
   const manual = returning && field('history.source').value === 'manual_snapshot';
   document.querySelector('#manual-history').hidden = !manual;
-  document.querySelectorAll('#manual-history input').forEach(input => { input.disabled = !manual; });
+  document.querySelectorAll('#manual-history input').forEach(input => {
+    input.disabled = !manual;
+    if (input.name.startsWith('history.') && input.name !== 'history.as_of') {
+      const required = mandatoryHistory.has(input.name.split('.')[1]);
+      input.required = manual && required;
+      if (input.name === 'history.prior_count') input.min = '1';
+      input.closest('.field').querySelector('.required-note').textContent = required ? 'Required historical fact' : 'Optional; saved preprocessing handles missing values';
+    }
+  });
   field('history.as_of').required = manual;
 }
 function invalidateResult() {
@@ -144,11 +184,12 @@ form.addEventListener('reset', () => {
 function requestEnvelope() {
   const result = {
     schema_version: '1.0',
+    available_at_purchase: field('available_at_purchase').checked,
     customer: {kind: customerMode()},
     purchase: {},
     history: {source: customerMode() === 'new' ? 'none' : field('history.source').value},
   };
-  for (const input of form.querySelectorAll('input:not([type=radio]), select')) {
+  for (const input of form.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select')) {
     if (input.disabled || input.value.trim() === '') continue;
     const [group, key] = input.name.split('.');
     result[group][key] = input.type === 'number' ? input.valueAsNumber : input.value.trim();
@@ -166,6 +207,7 @@ async function fetchJSON(url, options = {}) {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   clearErrors();
+  resetResult();
   const invalid = {};
   for (const input of form.querySelectorAll('input, select')) {
     if (input.willValidate && !input.validity.valid) invalid[input.name] = input.validationMessage;
@@ -179,7 +221,7 @@ form.addEventListener('submit', async event => {
   pendingPrediction = controller;
   const timer = setTimeout(() => controller.abort(), 10000);
   setBusy(true);
-  setResult('Validating your purchase', 'Checking the request with the application API. No model is being run.');
+  setResult('Processing your purchase', 'Validating inputs and requesting the saved classifier. No training takes place.');
   try {
     const {response, data} = await fetchJSON('/api/predict', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -194,13 +236,13 @@ form.addEventListener('submit', async event => {
     } else if (!response.ok) {
       throw new Error(data.error?.message || 'The request could not be completed. Please retry.');
     } else {
-      // Do not accidentally render a future response before its contract is integrated.
-      throw new Error('This interface is Phase 1 only. Prediction output is not supported yet.');
+      renderPrediction(data);
     }
   } catch (error) {
     if (version !== requestVersion) return;
     const message = error.name === 'AbortError' ? 'The request timed out. Check the backend connection and retry.'
       : error instanceof TypeError ? 'Cannot reach the API. Check the server is running and retry.' : error.message;
+    resetResult();
     setResult('Request could not be completed', message);
     showErrors(message);
   } finally {
@@ -263,5 +305,6 @@ async function refreshCapabilities() {
 }
 document.querySelector('#retry-connection').addEventListener('click', refreshCapabilities);
 syncContext();
+resetResult();
 navigate();
 refreshCapabilities();

@@ -1,8 +1,4 @@
-"""Versioned UI/API contracts, deliberately separate from the raw ML feature row.
-
-Optional values are unknown, not zero. A valid Phase 1 request is not a promise
-that it contains enough historical data for a future fitted model.
-"""
+"""Versioned public envelopes, distinct from raw ML columns and fitted transforms."""
 
 from datetime import date
 from enum import StrEnum
@@ -91,6 +87,7 @@ class History(Contract):
 
 class PredictionRequest(Contract):
     schema_version: Literal["1.0"] = "1.0"
+    available_at_purchase: Annotated[bool, Field(strict=True)] = False
     customer: Customer
     purchase: Purchase
     history: History
@@ -120,7 +117,7 @@ class Capability(Contract):
 
 class CapabilitiesResponse(Contract):
     schema_version: Literal["1.0"] = "1.0"
-    phase: Literal[1] = 1
+    phase: Literal[2] = 2
     classification: Capability
     regression: Capability
     explainability: dict[Literal["classification_local", "classification_global", "regression_local", "regression_global"], Capability]
@@ -130,7 +127,7 @@ class CapabilitiesResponse(Contract):
 class HealthResponse(Contract):
     status: Literal["ok"] = "ok"
     service: Literal["etai-webapp"] = "etai-webapp"
-    phase: Literal[1] = 1
+    phase: Literal[2] = 2
 
 
 class ClassificationPrediction(Contract):
@@ -139,6 +136,18 @@ class ClassificationPrediction(Contract):
     decision: bool | None = None
     threshold: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None
     model_id: str | None = None
+
+    @model_validator(mode="after")
+    def check_output(self):
+        outputs = (self.probability, self.decision, self.threshold, self.model_id)
+        if self.status == CapabilityState.AVAILABLE:
+            if any(value is None for value in outputs):
+                raise ValueError("An available classifier requires actual outputs and artifact identity.")
+            if self.decision != (self.probability >= self.threshold):
+                raise ValueError("Decision must use the returned saved threshold.")
+        elif any(value is not None for value in outputs):
+            raise ValueError("An unavailable classifier cannot contain prediction values.")
+        return self
 
 
 class RegressionPrediction(Contract):
@@ -149,11 +158,7 @@ class RegressionPrediction(Contract):
 
 
 class PredictionResponse(Contract):
-    """Reserved output vocabulary; Phase 1 only emits null prediction fields in 503s.
-
-    Future successful-response invariants and the combined-spend rule require
-    separate Phase 2/3 approval. This is not a working inference implementation.
-    """
+    """Real Classification output; Regression and combination remain unimplemented."""
     schema_version: Literal["1.0"] = "1.0"
     classification: ClassificationPrediction
     regression: RegressionPrediction
