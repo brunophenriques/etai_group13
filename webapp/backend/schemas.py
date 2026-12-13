@@ -122,6 +122,7 @@ class CapabilitiesResponse(Contract):
     regression: Capability
     explainability: dict[Literal["classification_local", "classification_global", "regression_local", "regression_global"], Capability]
     scenario_lab: Capability
+    customer_explorer: Capability
 
 
 class HealthResponse(Contract):
@@ -306,3 +307,59 @@ class ScenarioComparison(Contract):
     selected_features_changed: list[str]
     representation_changed: bool
     warnings: list[str]
+
+
+class CatalogueSource(Contract):
+    sha256: str
+    snapshot_as_of: None = None
+    geography: Literal["fictionalized_codes"] = "fictionalized_codes"
+    history_available: Literal[False] = False
+    metadata_used_by_classifier: Literal[False] = False
+    notes: list[str]
+
+
+class CustomerSummary(Contract):
+    customer_id: str
+    company_name: str | None
+    commercial_region: str | None
+    country_or_region: str | None
+
+
+class CustomerProfile(CustomerSummary):
+    municipality: str | None
+    city: str | None
+    island: str | None
+    postal_area: str | None
+    customer_since_year: int | None
+
+
+class CustomerProfileResponse(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    customer: CustomerProfile
+    source: CatalogueSource
+
+
+class CustomerSearchResponse(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    items: list[CustomerSummary]
+    total_matches: int
+    limit: int
+    offset: int
+    next_offset: int | None
+    source: CatalogueSource
+
+
+class TerritoryCount(Contract):
+    territory: str | None
+    customer_count: int
+    share: Annotated[Finite, Field(ge=0, le=1)]
+
+
+class CustomerTerritories(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    total_customers: int
+    represented_territories: int
+    missing_territory_customers: int
+    denominator: Literal["all catalogue customers, including missing commercial_region"] = "all catalogue customers, including missing commercial_region"
+    items: list[TerritoryCount]
+    source: CatalogueSource

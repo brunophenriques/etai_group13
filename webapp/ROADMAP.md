@@ -2,14 +2,15 @@
 
 This is the development reference across Codex sessions. Read with [README.md](README.md)
 and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
-**Phase 4 restricted Scenario Lab is implemented on `bruno-etai-webapp`;
-the full retrospective study awaits separate explicit approval.** The user reports
-successful Classification and Classification XAI manual browser testing. Scenario
-Lab manual browser acceptance remains separate. The separately
+**Phase 5 Customer Explorer and coded Territory Intelligence are implemented on
+`bruno-etai-webapp`.** The user reports successful Predictor, Classification XAI
+and Scenario Lab manual browser testing; Customer Explorer browser review remains
+separate. The Phase 4 study was subsequently approved, executed and accepted,
+and its aggregate artifacts remain unchanged and ignored. The separately
 approved final artifact was trained once and remains local, ignored and untracked.
 See README for its identity, environment and verification record. This roadmap is
 not authorization to retrain, distribute artifacts, integrate teammates' work or
-start the next phase. The user moved Classification XAI and Scenario Lab ahead of Regression;
+start the next phase. The user moved Classification XAI, Scenario Lab and Customer Explorer ahead of Regression;
 the phase ordering below follows that approval. Existing API phase=2/schema=1.0
 fields remain stable for client compatibility; capabilities describe readiness.
 
@@ -230,10 +231,11 @@ Generated model/reference distribution remains separate from source commits.
 
 ## Phase 4 — restricted Scenario Lab and sensitivity-study checkpoint
 
-**Status:** comparison API/frontend and reproducible study machinery implemented.
-Only read-only study preflight is authorized so far. No full real-data study or
-final study-output write has run. Do not equate functioning controls with completed
-academic results. Scenario Lab manual browser acceptance remains open.
+**Status:** comparison API/frontend, study execution and UX repair completed.
+The original preflight checkpoint below was followed by separate execution approval
+and acceptance. User-reported Scenario Lab browser testing passed. Do not rerun or
+overwrite the accepted study; distinguish its in-sample descriptive results from
+causal/generalization claims.
 
 **Approved operations:** identity, payment-type change and transport-method change.
 Exactly one typed categorical change; all monetary/history/identity/date/context
@@ -277,14 +279,15 @@ unchanged-representation fraction, controls and actual pair/exclusion counts.
 
 **Commands and protections:** read-only `python -B -m webapp.backend.scenarios
 preflight` chooses and fingerprints the sample but never predicts or writes.
-Full `study` execution needs separate explicit user approval. The proposed output
-is webapp/artifacts/scenario_lab/phase4_seed42_v1, which must be absent. Only
+Full `study` execution required separate approval, which was subsequently granted.
+The approved output is webapp/artifacts/scenario_lab/phase4_seed42_v1; absence was
+verified before creation and it now exists. Only
 aggregate manifest.json/summary.json are written, with exclusive directory/file
 creation; no IDs, histories or pair-level records are exported. Source/model/cohort
 hashes, sample rules, arms, versions, dates, counts and limitations are recorded.
 See README for exact Windows commands and the final preflight findings.
 
-**Stop boundary:** commit verified source locally, present the read-only preflight,
+**Historical stop boundary:** commit verified source locally, present the read-only preflight,
 then request explicit approval before the full study/final output writes. Do not
 begin Regression, Regression XAI, monetary scenarios or visual redesign.
 
@@ -302,10 +305,69 @@ is 300 (27 new/273 returning), dated 2015-07-12 to 2023-12-09. Planned pairs:
 identity/payment 300 each, Delivery 11 288, Delivery 68 290, equivalence 278.
 No scores/effects were calculated. Source/cohort/sample fingerprints and exact
 commands are in README. Proposed webapp/artifacts/scenario_lab/phase4_seed42_v1
-is absent. Only aggregate manifest.json/summary.json may be created after separate
-explicit study-execution approval; nothing has been written there.
+was absent at that checkpoint. After separate approval, aggregate manifest.json and
+summary.json were written there and accepted. No customer-level records were exported.
 
-## Phase 5 — Regression and coherent combined predictions
+**Accepted execution:** 1,456 valid comparisons. Identity/payment/equivalence
+controls had zero discrepancies and unchanged representations. Delivery 11 mean
+signed change +0.0905655257242962 percentage points with one negative-to-positive
+crossing; Delivery 68 -0.48746759395395195 with two positive-to-negative crossings.
+Full metrics, fingerprints and accepted output hashes are recorded in README and
+the original ignored JSON. No rerun occurred in Phase 5. The preflight test was
+isolated from the production path in cf63d12; Scenario Lab readiness/suggestions
+were repaired in cac7df2 (134 passing tests). Neither altered study methodology.
+
+## Phase 5 — Customer Explorer and coded Territory Intelligence
+
+**Status:** read-only directory integrated with existing FastAPI/vanilla UI. No
+database, map, dependency, model/pipeline change or history reconstruction.
+
+**Source:** actual clientes.csv schema verified before changes. 1,143 unique IDs;
+37 represented commercial regions and 114 missing-region customers, distinct from
+11 coded countries. IDs are strings for lookup (leading zeros preserved). Company
+names are not unique keys. All UI counts are computed from the loaded source.
+No coordinates or real geographic correspondence exist. The source snapshot date
+is unknown; registration year is not tenure or a verified historical profile.
+
+**Architecture:** backend/customers.py uses stdlib CSV, validates exact schema,
+unique IDs and record/year formats, loads once and returns allowlisted copies.
+Routes: GET /api/customers, /api/customers/territories and /api/customers/{id}.
+Exact numeric ID / case-insensitive literal partial-name search, intersecting
+commercial-region or missing-region filters, stable bounded pagination. Empty
+unfiltered search returns no catalogue dump. Unknown IDs return 404, invalid source
+503 without disabling model services. Profiles exclude address/street/postal-code
+and empty customer_type. No transaction/model access in this service.
+
+**Territories:** catalogue customer counts only, one ID per row; denominator is all
+customers including missing commercial_region. Accessible categorical bars/list
+filter search, with explicit coded-label notes. No regional outcomes, spending,
+predictions, real boundaries or coordinates are implied.
+
+**Handoff:** user selects a verified profile and explicitly declares first/returning
+purchase. Opening Predictor resets prior inputs/history/results. Returning mode
+fills only ID and requires the original validated snapshot; first-purchase ID/name
+remain UI context, not a model identity. No catalogue fields enter the fitted 34
+predictors. New/unknown standalone workflows remain. Search/profile/handoff use
+versioned abortable in-memory state, never browser storage or automatic prediction.
+
+**Future Fictional Territory Atlas:** optional separate synthetic/demo namespace
+after mandatory integrations. No arbitrary coordinates tied to actual IDs, no
+invented mapping between fictional shapes and real counts, and no synthetic
+geography entering prediction. No mapping package or map is added in Phase 5.
+
+**Stop boundary:** verify, commit only approved app source/tests/docs locally and
+wait for review. Regression and Regression XAI remain mandatory priorities requiring
+teammates' finalized artifacts/contracts and explicit integration approval. Final
+deployment, clean-clone artifact provisioning and visual polish remain separate.
+
+**Verified handoff:** full suite 158 passed, no skips (24 new catalogue/frontend
+cases); actual CSV counts/lookup and live API integration passed. Prediction, SHAP
+and Scenario Lab remain operational; a selected returning ID without history is
+still rejected. Source hashes show no dataset/model/SHAP/study/config/ML changes;
+no new artifact or dependency. Customer Explorer manual browser acceptance remains
+open. Restart the backend after updating code to expose the new routes.
+
+## Phase 6 — Regression and coherent combined predictions
 
 **Status:** pending teammates' finalized contract/artifact and explicit approval.
 
@@ -330,7 +392,7 @@ probability/decision/spend are not contradictory due to hidden gating; missing
 Regression does not break valid Classification; new/returning and batch invariance
 tested; Classification unchanged. Do not merge colleagues' branches implicitly.
 
-## Phase 6 — Regression XAI and consolidated explanation views
+## Phase 7 — Regression XAI and consolidated explanation views
 
 **Status:** Regression XAI not started; Classification local/global SHAP is supplied
 by Phase 3. Do not infer Regression readiness from working Classification SHAP.
@@ -360,7 +422,7 @@ match exactly; inverse transforms not applied to contributions naively; stabilit
 and runtime checked; no request-driven background learning; unavailable states stay
 honest; no use of holdout outcomes to select pleasing explanations.
 
-## Phase 7 — end-to-end testing and final reproducibility
+## Phase 8 — end-to-end testing and final reproducibility
 
 **Status:** not started beyond Phase 1 checks.
 

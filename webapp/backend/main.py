@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Query, Path as ApiPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,33 +14,38 @@ from .explanations import (DEFAULT_REFERENCE, ClassificationExplanationService,
                            ExplanationFailed, ExplanationUnavailable)
 from .scenarios import (ClassificationScenarioService, ScenarioConflict,
                         ScenarioFailed, ScenarioUnavailable)
+from .customers import CustomerCatalogueService, CatalogueUnavailable, CustomerNotFound
 from .schemas import (
     ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction,
     ErrorResponse, HealthResponse, PredictionRequest, PredictionResponse,
     RegressionPrediction, UnavailableResponse, LocalExplanation, GlobalExplanation,
     ScenarioRequest, ScenarioComparison, ScenarioOptions,
+    CustomerSearchResponse, CustomerProfileResponse, CustomerTerritories,
 )
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
-def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
+def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_path=None):
     """Create an isolated app. Artifact paths are operator configuration, never input."""
     service = ClassificationService(artifact_path)
     explanations = ClassificationExplanationService(service, reference_path)
     scenarios = ClassificationScenarioService(service)
+    customers = CustomerCatalogueService(catalogue_path)
 
     @asynccontextmanager
     async def lifespan(_app):
         service.initialize()
         explanations.initialize()
         scenarios.initialize()
+        customers.initialize()
         yield
 
     application = FastAPI(title="Everything & Then Some - Customer Intelligence", version="2.0.0", lifespan=lifespan)
     application.state.classifier = service
     application.state.explanations = explanations
     application.state.scenarios = scenarios
+    application.state.customers = customers
     application.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
     @application.exception_handler(RequestValidationError)
@@ -63,7 +68,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
 
     @application.get("/api/capabilities", response_model=CapabilitiesResponse)
     def capabilities():
-        return get_capabilities(service, explanations, scenarios)
+        return get_capabilities(service, explanations, scenarios, customers)
 
     @application.post("/api/predict", response_model=PredictionResponse, responses={
         422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},
@@ -150,6 +155,43 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
             response = ErrorResponse(error=ApiError(code="SCENARIO_FAILED",
                 message="The comparison could not be verified. No scenario result was returned."))
             return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    def catalogue_error(status, code, message):
+        return JSONResponse(status_code=status, content=ErrorResponse(
+            error=ApiError(code=code, message=message)).model_dump(mode="json"))
+
+    @application.get("/api/customers", response_model=CustomerSearchResponse,
+                     responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+    def customer_search(query: str = Query(default="", max_length=120),
+                        territory: str | None = Query(default=None, min_length=1, max_length=200),
+                        missing_territory: bool = False,
+                        limit: int = Query(default=20, ge=1, le=50),
+                        offset: int = Query(default=0, ge=0, le=1000000)):
+        try:
+            return customers.search(query, territory, missing_territory, limit, offset)
+        except CatalogueUnavailable:
+            return catalogue_error(503, "CATALOGUE_UNAVAILABLE", customers.reason)
+        except ValueError:
+            return catalogue_error(422, "INVALID_CUSTOMER_FILTER", "Choose one commercial territory filter, including either a named territory or missing territory.")
+
+    # Register the fixed path before the dynamic identifier route.
+    @application.get("/api/customers/territories", response_model=CustomerTerritories,
+                     responses={503: {"model": ErrorResponse}})
+    def customer_territories():
+        try:
+            return customers.territories()
+        except CatalogueUnavailable:
+            return catalogue_error(503, "CATALOGUE_UNAVAILABLE", customers.reason)
+
+    @application.get("/api/customers/{customer_id}", response_model=CustomerProfileResponse,
+                     responses={404: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+    def customer_profile(customer_id: str = ApiPath(pattern=r"^[0-9]+$", min_length=1, max_length=19)):
+        try:
+            return customers.profile(customer_id)
+        except CatalogueUnavailable:
+            return catalogue_error(503, "CATALOGUE_UNAVAILABLE", customers.reason)
+        except CustomerNotFound:
+            return catalogue_error(404, "CUSTOMER_NOT_FOUND", "No catalogue profile matches this identifier. Unknown catalogue membership does not establish a first purchase.")
 
     return application
 

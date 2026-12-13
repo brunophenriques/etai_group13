@@ -49,6 +49,9 @@
       <div class="workspace-label">WORKSPACE <span>01</span>
       </div>
       <nav aria-label="Main">
+        <a class="nav-link" href="#customers" data-view="customers">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-box"/></svg>Customer Explorer
+        </a>
         <a class="nav-link active" href="#predictor" data-view="predictor" aria-current="page">
           <svg aria-hidden="true" focusable="false" class="icon">
             <use href="#i-grid"/>
@@ -91,6 +94,53 @@
         </div>
       </header>
       <main id="main" tabindex="-1">
+        <section id="view-customers" class="view" aria-labelledby="customers-title" hidden>
+          <p class="eyebrow">CUSTOMER INTELLIGENCE · READ-ONLY CATALOGUE</p>
+          <h1 id="customers-title">Customer Explorer</h1>
+          <p class="page-description">Find a business profile, inspect coded commercial territories and start a purchase with an explicitly chosen customer context.</p>
+          <p>These are fictionalized geographic labels, not verified real-world locations. No coordinates, boundaries, spending or regional prediction performance are inferred.</p>
+          <p id="customer-status" role="status" aria-live="polite">Loading catalogue…</p>
+          <button type="button" class="text-button" id="customer-retry">Reload catalogue view</button>
+          <article class="panel">
+            <h2>Territory Intelligence</h2>
+            <p id="customer-territory-totals"></p>
+            <p id="customer-territory-denominator"></p>
+            <details><summary>Customer distribution by coded commercial territory — select to filter</summary>
+              <ul id="customer-territory-list"></ul>
+            </details>
+          </article>
+          <article class="panel">
+            <h2>Search customers</h2>
+            <form id="customer-search-form">
+              <label class="field">Exact customer ID or partial company name
+                <input id="customer-query" maxlength="120" autocomplete="off" placeholder="Enter an ID or company name">
+              </label>
+              <label class="field">Commercial territory (coded)
+                <select id="customer-territory-filter"><option value="all">All territories</option></select>
+              </label>
+              <button type="submit" class="primary-button" id="customer-search-button" disabled>Search customers</button>
+            </form>
+            <p id="customer-result-count" role="status">Enter a search or territory filter. An empty unfiltered search does not list the catalogue.</p>
+            <ul id="customer-results"></ul>
+            <button type="button" class="text-button" id="customer-previous" disabled>Previous page</button>
+            <button type="button" class="text-button" id="customer-next" disabled>Next page</button>
+          </article>
+          <article class="panel" id="customer-profile" hidden>
+            <h2>Verified catalogue profile</h2>
+            <dl id="customer-profile-fields"></dl>
+            <p id="customer-source-notes"></p>
+            <label class="field">Explicit purchase context — not inferred from catalogue membership
+              <select id="customer-purchase-kind">
+                <option value="">Choose what you know about this purchase</option>
+                <option value="new">I explicitly know this is a first purchase</option>
+                <option value="returning">Returning purchase — I will supply a valid dated history snapshot</option>
+              </select>
+            </label>
+            <p>Opening Predictor clears previous purchase/history inputs and all old predictions, explanations and scenarios. Only a verified ID can fill a returning reference. No history is reconstructed.</p>
+            <button type="button" class="primary-button" id="customer-open-predictor" disabled>Open Purchase Predictor</button>
+            <button type="button" class="text-button" id="customer-clear-selection">Clear profile selection</button>
+          </article>
+        </section>
         <section id="view-predictor" class="view" aria-labelledby="page-title">
           <div class="page-heading">
             <div>
@@ -116,6 +166,10 @@
             <span class="badge amber">Phase 2</span>
           </div>
           <div class="predictor-layout">
+            <aside class="panel" id="catalogue-predictor-context" hidden>
+              <p id="catalogue-predictor-description"></p>
+              <button type="button" class="text-button" id="clear-catalogue-context">Start without a catalogue selection</button>
+            </aside>
             <form id="purchase-form" class="panel form-panel" novalidate>
               <div class="panel-heading">
                 <div>

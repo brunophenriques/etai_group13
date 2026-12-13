@@ -1,13 +1,15 @@
 # Everything & Then Some — Customer Intelligence
 
-**Phase 4 restricted Scenario Lab is implemented; the full study awaits separate approval.**
+**Phase 5 Customer Explorer and data-grounded coded Territory Intelligence are implemented.**
 The separately approved final Logistic Regression artifact is provisioned locally;
 direct/API equivalence is verified. The user reports successful manual browser
-testing of Classification and Classification XAI. Scenario Lab needs its own
-browser acceptance beyond the automated DOM-double checks.
+testing of Predictor, Classification XAI and Scenario Lab. Customer Explorer needs
+its own browser acceptance beyond the automated DOM-double checks.
 Local/global Classification SHAP uses the actual saved estimator. Regression and
 Regression XAI are not implemented in the application.
-The ignored artifact is not committed or distributed with the application commit.
+The model, SHAP reference and accepted Phase 4 study outputs remain ignored and
+uncommitted. The completed sensitivity study was separately approved and accepted;
+this phase did not rerun or modify it.
 
 Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
@@ -68,12 +70,15 @@ writes. Unknown mandatory history is rejected, never silently replaced.
 | [backend/inference.py](backend/inference.py) | Trusted load/checks, raw names/types, saved inference |
 | [backend/explanations.py](backend/explanations.py) | Actual LinearExplainer, reference preparation/validation, checked local/global SHAP |
 | [backend/scenarios.py](backend/scenarios.py) | Restricted comparisons, model-bound categories and explicit offline study/preflight |
+| [backend/customers.py](backend/customers.py) | Read-only CSV directory, allowlisted profiles, bounded search and coded-region counts; no ML access |
+| [frontend/customers.js](frontend/customers.js) | Customer/territory interactions, pagination and stale-request cancellation |
 | [frontend/app.js](frontend/app.js) | Presentation/transport; no preprocessing or independent threshold |
 | [frontend/index.html](frontend/index.html) | Existing design, functional inputs and output bindings |
 | [tests/test_api.py](tests/test_api.py) | HTTP and missing-artifact baseline |
 | [tests/test_inference.py](tests/test_inference.py) | Explicit unit doubles and real-artifact acceptance gates |
 | [tests/test_explanations.py](tests/test_explanations.py) | Actual artifact/SHAP mathematics, reference provenance and UI state checks |
 | [tests/test_scenarios.py](tests/test_scenarios.py) | Actual model scenarios, read-only study selection, synthetic IO and DOM tests |
+| [tests/test_customers.py](tests/test_customers.py) | Isolated catalogue fixtures, actual CSV integration and frontend handoff/state tests |
 
 There is no new batch endpoint, terminal prediction client, Regression or LIME.
 Scenario comparisons reuse this inference service. The study CLI is explicitly
@@ -120,10 +125,14 @@ prediction calls on the shared sklearn object.
 | GET /api/explain/classification/global | Aggregate reference/global SHAP; 503 if reference or explainer is unavailable |
 | GET /api/scenarios/classification/options | Retained real model categories, identity, threshold and scientific notes |
 | POST /api/scenarios/classification | Checked categorical comparison; structured 422/409/503/500 errors |
+| GET /api/customers | Exact-ID/partial-name search, territory filters, bounded pagination |
+| GET /api/customers/territories | Actual unique-customer commercial-region counts and shares |
+| GET /api/customers/{customer_id} | Allowlisted business profile or 404; no history lookup |
 
 OpenAPI is at <code>/docs</code>. Existing health/capability phase=2 and envelope
 schema_version=1.0 remain unchanged for client compatibility. Roadmap Phase 3 is
-Classification XAI and Phase 4 is Scenario Lab. Read capabilities for readiness. A Phase 1
+Classification XAI, Phase 4 is Scenario Lab and Phase 5 is Customer Explorer.
+Read capabilities for readiness. A Phase 1
 shape-valid input was never a promise of inference completeness.
 
 Example declared first-purchase input, not a prediction:
@@ -377,7 +386,8 @@ separate new/returning requests are verified.
 During Phase 2, agent browser verification was unavailable under the computer-use
 restriction. The user subsequently reported successful manual Classification and
 Classification XAI browser testing. No agent visual pass or redesign is claimed;
-Scenario Lab requires a separate manual browser review.
+The user later reported Scenario Lab manual testing passed as well. Customer
+Explorer requires separate manual browser review.
 
 ## Phase 3: actual Classification SHAP
 
@@ -684,7 +694,7 @@ remain future work; no model, SHAP, Regression or study behavior changes here.
 UX-repair verification: full suite **134 passed, no skips**; JavaScript syntax and
 HTML/DOM bindings passed. Existing dependency/source deprecation warnings remain.
 
-### Offline study — separate execution approval required
+### Offline study — separately approved and completed; do not overwrite
 
 Research question: **How sensitive is the final classifier to controlled changes
 in transport categories, and how frequently do different raw categories produce an
@@ -736,7 +746,8 @@ Read-only preflight (no predictions, directories or output files):
 .\webapp\.venv\Scripts\python.exe -B -m webapp.backend.scenarios preflight --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1
 ~~~
 
-The following **future command requires separate explicit user approval**:
+The following command was **separately approved and executed once**. Its accepted
+destination now exists: do not rerun or overwrite it. Any new study needs review.
 
 ~~~powershell
 .\webapp\.venv\Scripts\python.exe -B -m webapp.backend.scenarios study --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1
@@ -747,8 +758,8 @@ and aggregates. No identifying or pair-level purchase records are exported. The
 destination must be a new child of webapp/artifacts/scenario_lab; outside paths
 and existing files/directories are rejected. Exclusive directory/file creation
 occurs after successful calculations and frozen model/state/hash checks. The
-generated study directory is ignored by Git. No real study or final study-output
-write has been executed.
+generated study directory is ignored by Git. The approved run completed with only
+manifest.json and summary.json. No study was executed or output changed in Phase 5.
 
 Tests distinguish actual saved-model operational comparisons from read-only study
 selection and a tiny synthetic writer fixture in pytest temporary storage. That
@@ -777,7 +788,7 @@ All **383 protected file hashes**, including classifier and SHAP reference, matc
 preflight. No ML/configuration, Regression, dataset, notebook or historical result
 changed. No dependencies were installed or changed in this phase.
 
-The final read-only study preflight found:
+The historical read-only study preflight found:
 
 | Item | Verified value |
 | --- | --- |
@@ -794,22 +805,159 @@ The final read-only study preflight found:
 | Planned identity / payment pairs | 300 / 300 |
 | Planned Delivery 11 / Delivery 68 pairs | 288 / 290; 12 / 10 no-op targets excluded |
 | Planned equivalent-transport pairs | 278; 22 selected-code baselines excluded |
-| Proposed output | webapp/artifacts/scenario_lab/phase4_seed42_v1, confirmed absent |
+| Approved output | webapp/artifacts/scenario_lab/phase4_seed42_v1; absent at preflight, now contains accepted outputs |
 
 These are selection/eligibility counts, **not sensitivity results**. The preflight
-did not predict scenarios or create output directories/files. The full study and
-its manifest/summary writes require the user's separate approval checkpoint.
+did not predict scenarios or create files. After separate approval, the study
+completed 1,456 comparisons. Identity/payment/equivalence controls had zero
+differences. Delivery 11's signed mean was +0.0905655257242962 percentage points
+(one negative-to-positive crossing); Delivery 68's was -0.48746759395395195
+(two positive-to-negative crossings). These accepted in-sample descriptive
+findings remain unchanged, not causal/generalization results. Full aggregates and
+provenance remain in the ignored study JSON files, not a new experiment here.
+Their SHA-256 hashes are:
+manifest.json `9c6e577b16ba5bc2d20797b1f0503935ec49ea648165775395de420a8ecd2c6c`;
+summary.json `cbc5dd36bb3a15e5e4edfc29e2df82d09695b3dd4bc7fbfc87617a40bdc48949`.
 
 Regression comparisons await its own verified fitted conditional-output contract.
 No estimator, target scale, inverse transform or combined rule is assumed. A
 negative classification must not silently zero conditional spending. Regression,
 Regression XAI and monetary scenarios remain outside Phase 4.
 
+## Phase 5: Customer Explorer and Territory Intelligence
+
+### Source and schema
+
+The sole catalogue source is unchanged `Project_data/clientes.csv`. Startup
+validates its exact column set, record widths, unique nonmissing numeric-string
+IDs and optional four-digit registration years. It reads once per app instance,
+keeps deterministic in-memory indexes, and never writes/joins transaction files or
+loads a model. No database or new dependency is used. Leading zeros are retained
+for exact lookup; integer values are used only for deterministic ID ordering.
+
+Reverified source schema (pandas inspection; application CSV loading keeps IDs as
+strings). Counts below describe the actual file; UI totals are computed, not pinned.
+
+| Column | Inspected dtype | Missing |
+| --- | --- | ---: |
+| customer_id | int64 | 0 |
+| country_or_region | str | 0 |
+| commercial_region | str | 114 |
+| island | str | 578 |
+| municipality | str | 159 |
+| city | str | 546 |
+| postal_area | str | 71 |
+| postal_code | str | 170 |
+| street | str | 598 |
+| address | str | 6 |
+| customer_type | float64 (entirely missing) | 1,143 |
+| company_name | str | 0 |
+| customer_since_year | int64 | 0 |
+
+There are 1,143 unique customer IDs, no duplicate records, 1,141 distinct company
+names, 37 nonmissing commercial regions and 11 coded countries. Company names are
+not keys. No coordinates or real geographic correspondence exist. The profile
+allowlist includes ID/name, commercial region, country, municipality/city/island,
+postal area and registration year; it omits full address, street, postal code and
+the empty customer_type field. Missing values are returned as null, displayed as
+Unavailable, and never replaced with invented source facts.
+
+### Search, profiles and territory statistics
+
+Open **Customer Explorer**. Search by an exact ID (numeric queries are IDs, not
+partial names) or literal partial company name, case-insensitive with normalized
+whitespace. Name matching is not a regex and does not remove accents. Catalogue
+IDs retain leading zeros. Select a territory to intersect it with the current
+query; a territory-only search browses that area. The missing-territory bucket is
+an explicit filter. An empty unfiltered search deliberately returns no records.
+API limit is 1–50, default 20; the UI uses pages of 20 with Previous/Next. Stable
+numeric-ID/string tie ordering makes pagination deterministic. Unknown profiles
+return 404 and are not classified as first purchases. Search results are a small
+allowlist; full profiles are loaded only after selection. Clear profile selection
+does not manufacture a Predictor context.
+
+Territory Intelligence groups **commercial_region**, not country_or_region or
+transaction commercial_zone. The actual catalogue has **37 represented territories
+and 114 missing-region customers**. Each share is group customer count divided by
+**all 1,143 catalogue customers**, including the missing bucket, so shares sum to
+one before display rounding. Counts are unique catalogue IDs, not purchases,
+return rates, spend or predictions. Click a labelled distribution bar/button to
+apply its filter to the current search. The accessible meter/list is categorical,
+not a geographic map; fictionalized codes are never placed on real boundaries.
+
+Routes are typed in OpenAPI. `/api/customers` supports `query`, `territory`,
+`missing_territory`, `limit` and `offset`; conflicting territory filters give 422.
+`/api/customers/territories` is registered before the identifier route. Responses
+include source SHA-256, unknown snapshot date, coded-geography label and explicit
+no-history/no-model-metadata notes. Missing/invalid catalogue gives structured 503;
+other app capabilities remain independent. Filesystem paths are operator/app-factory
+configuration for tests, never request inputs. No bulk addresses or source records
+are logged/returned by the directory. Keep this unauthenticated academic app on
+loopback; public deployment requires the separate access/artifact-distribution review.
+Reload catalogue view retries HTTP requests only; restart the backend after any
+separately approved catalogue-file provisioning/change to rebuild its immutable index.
+
+### Explicit customer-to-Predictor handoff and temporal limits
+
+Select a profile, then explicitly choose **first purchase** or **returning purchase**.
+Catalogue membership alone cannot decide which. Open Predictor clears old purchase
+and historical inputs, cancels old prediction/XAI/scenario requests and invalidates
+their results. Returning mode fills only the verified customer ID; source remains
+not_provided, every history fact stays empty and purchase-time availability stays
+unconfirmed. Existing validation still requires a genuine dated snapshot. First
+purchase mode keeps the catalogue ID/name only in a visible business-context banner:
+no ID is supplied as a first-purchase model identity. No catalogue fields enter
+the 34 raw predictors. Selecting another profile invalidates prior results before
+handoff; changing the handed-off ID clears its catalogue context/manual history.
+
+Registration year spans 2015–2026 but is not tenure or an exact registration date.
+No attribute valid-from/update timestamp exists, so the file is an undated snapshot,
+not verified geography at a historical purchase. The catalogue covers all IDs in
+train/test, but 511 catalogue customers appear in neither; unseen-in-train and
+catalogue membership do not prove zero prior history. The directory does not read
+those transactions to reconstruct any counts, spending, gaps or dates. The existing
+operational prediction-period rule remains unchanged. Users must independently
+verify supplied purchase-time facts. Start without catalogue selection or load
+the existing fictional example to retain the standalone unknown/new-customer flow.
+
+Search/profile operations have independent request versions, cancellation and
+timeouts. Criteria/customer changes clear stale profiles/results, and late responses
+cannot revive an old selection. Cross-response source hashes must match. No browser
+storage or automatic prediction is used. Company names/code labels use text nodes,
+not HTML interpolation. Synthetic maps, invented coordinates and fictional model
+outputs are absent. A future Fictional Territory Atlas must be a separately labelled
+demo namespace, with no arbitrary real-ID positioning or synthetic model inputs.
+
+Manual smoke test: open Customer Explorer, inspect totals, search an ID/name, use
+territory/missing filters and page controls, select a profile and choose returning.
+Open Predictor: verify empty purchase/history fields and the populated ID. Attempt
+prediction without history and confirm validation. Supply a legitimate snapshot
+and purchase facts to use the unchanged predictor/XAI/scenario flow. Repeat with
+explicit first purchase: the ID remains business context only. Switching profiles
+must remove stale results. Customer Explorer visual/browser acceptance remains a
+manual step; automated UI tests use explicit DOM doubles, not a claimed browser pass.
+
+Regression/Regression XAI remain pending their final artifacts and contracts.
+Customer profiles do not assume spending units, target transformations, estimator
+type or a combined interpretation rule. No fictitious spending cards are shown.
+
+Phase 5 verification: **158 passed, no skips**, including 24 catalogue/UI cases
+and all prior Classification, SHAP and Scenario Lab tests. A live Windows loopback
+server verified customer search/profile/territories, new module serving, unknown ID
+404, real prediction/SHAP/scenario 200 and returning-without-history 422. JS syntax,
+HTML/DOM bindings, documentation links and pip check passed. The 545 unsuppressed
+warnings are existing Starlette/HTTPX and ML Timestamp.dayofweek deprecations.
+All 396 other pre-existing file hashes, including datasets, ML/configuration,
+classifier, SHAP reference and accepted study JSON, matched preflight. No new
+artifacts, data rewrite or dependency change. Customer Explorer browser review is
+still a manual acceptance step; prior Predictor/XAI/Scenario browser success is
+user-reported.
+
 ## Next action
 
 Review this verification record and the local documentation/test commit. Review
 artifact distribution separately; do not commit the binary by implication. Review
-Scenario Lab in the browser and the read-only study preflight. Explicitly approve
-the full study before its execution or any final research-output writes.
+Customer Explorer in the browser. The accepted study is already complete and must
+not be rerun or overwritten. Any new research output requires separate approval.
 Regression, Regression XAI, LIME, monetary scenarios, combined spending and new
 batch/terminal clients remain outside this phase. Stop for review.

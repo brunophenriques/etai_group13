@@ -1,4 +1,5 @@
 // UI envelopes and presentation only. All inference uses the saved backend pipeline.
+import {createCustomerExplorer} from './customers.js';
 const form = document.querySelector('#purchase-form');
 const submit = document.querySelector('#submit-purchase');
 const summary = document.querySelector('#form-errors');
@@ -11,6 +12,7 @@ let scenarioVersion = 0;
 let scenarioBaseline = null;
 let scenarioOptions = null;
 let pendingScenario = null;
+let catalogueContext = null;
 
 const purchaseFields = [
   ['gross_amount', 'Gross amount', 'EUR'], ['net_amount', 'Net amount', 'EUR'],
@@ -178,12 +180,20 @@ function invalidateResult() {
   clearErrors();
   resetResult();
 }
-form.addEventListener('input', () => {
+form.addEventListener('input', event => {
+  if (event.target.name === 'customer.customer_id' && catalogueContext
+      && field('customer.customer_id').value.trim() !== catalogueContext.customer_id) {
+    clearCatalogueContext();
+    document.querySelectorAll('#manual-history input').forEach(input => { input.value = ''; });
+    field('history.source').value = 'not_provided';
+    syncContext();
+  }
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
 });
 form.addEventListener('change', () => { invalidateResult(); syncContext(); });
 form.addEventListener('reset', () => {
+  clearCatalogueContext();
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
   // Reset defaults are applied after the reset event.
@@ -278,7 +288,7 @@ document.querySelector('#load-example').addEventListener('click', () => {
 });
 
 function navigate() {
-  const name = ['predictor', 'explainability', 'scenarios'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'predictor';
+  const name = ['customers', 'predictor', 'explainability', 'scenarios'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'predictor';
   document.querySelectorAll('.view').forEach(view => { view.hidden = view.id !== `view-${name}`; });
   document.querySelectorAll('[data-view]').forEach(link => {
     const selected = link.dataset.view === name;
@@ -286,7 +296,7 @@ function navigate() {
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  const title = {predictor: 'Purchase Predictor', explainability: 'Model Explainability', scenarios: 'Scenario Lab'}[name];
+  const title = {customers: 'Customer Explorer', predictor: 'Purchase Predictor', explainability: 'Model Explainability', scenarios: 'Scenario Lab'}[name];
   document.querySelector('#breadcrumb').textContent = title;
   document.title = `${title} · Everything & Then Some`;
 }
@@ -722,6 +732,34 @@ document.querySelector('#scenario-operation').addEventListener('change', scenari
 document.querySelector('#scenario-category').addEventListener('change', scenarioCategoryChanged);
 document.querySelector('#scenario-terms').addEventListener('change', invalidateScenarioComparison);
 document.querySelector('#compare-scenario').addEventListener('click', compareScenario);
+
+function clearCatalogueContext() {
+  catalogueContext = null;
+  document.querySelector('#catalogue-predictor-context').hidden = true;
+  document.querySelector('#catalogue-predictor-description').textContent = '';
+}
+
+function openCustomerPredictor(profile, kind) {
+  if (!['new', 'returning'].includes(kind)) return;
+  // An explicit workflow choice, not a kind inferred from catalogue membership.
+  form.reset();
+  invalidateResult();
+  catalogueContext = {customer_id: profile.customer_id, company_name: profile.company_name};
+  field('customer.kind').value = kind;
+  field('customer.customer_id').value = kind === 'returning' ? profile.customer_id : '';
+  field('history.source').value = 'not_provided';
+  field('available_at_purchase').checked = false;
+  syncContext();
+  document.querySelector('#catalogue-predictor-description').textContent =
+    `Selected catalogue reference ${profile.customer_id}: ${profile.company_name ?? 'Company name unavailable'}. You explicitly chose ${kind === 'new' ? 'first purchase' : 'returning purchase'}. ${kind === 'returning' ? 'Only the verified ID was filled; a valid dated history snapshot is still required.' : 'The catalogue ID is business context only; it is not supplied as a first-purchase model identity.'} Names, coded geography and registration year are not predictors. Catalogue snapshot date is unknown: verify purchase-time availability independently.`;
+  document.querySelector('#catalogue-predictor-context').hidden = false;
+  location.hash = 'predictor';
+  navigate();
+}
+
+document.querySelector('#clear-catalogue-context').addEventListener('click', () => { form.reset(); invalidateResult(); syncContext(); });
+const customerExplorer = createCustomerExplorer({fetchJSON, onPredictor: openCustomerPredictor, onSelectionChange: invalidateResult});
+customerExplorer.initialize();
 syncContext();
 resetResult();
 navigate();
