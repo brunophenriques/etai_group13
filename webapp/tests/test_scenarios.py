@@ -182,18 +182,21 @@ def test_boundary_math_explicit_unit_double(before, after, crossing):
     assert actual == crossing and delta == 100 * (after-before)
 
 
-def test_read_only_preflight_determinism_and_label_independence(actual_scenarios, monkeypatch):
+def test_read_only_preflight_determinism_and_label_independence(actual_scenarios, monkeypatch, tmp_path):
     from src.data_loader import load_development_data
     classifier = actual_scenarios.classifier
     forbidden = Mock(side_effect=AssertionError("Preflight must never predict or transform"))
     monkeypatch.setattr(type(classifier.pipeline), "predict", forbidden)
     monkeypatch.setattr(type(classifier.pipeline.features), "transform", forbidden)
-    first, raw = prepare_study(classifier)
+    # Preflight writes nothing. Use a unique pytest-derived child while preserving
+    # the real workspace/output-root restrictions and existing production results.
+    output = DEFAULT_STUDY.parent / f"test-preflight-{sha256(str(tmp_path).encode()).hexdigest()}"
+    first, raw = prepare_study(classifier, output)
     data = load_development_data(classifier.pipeline.config)
     for name in (classifier.pipeline.config["columns"][key] for key in ("classification_target", "regression_target")):
         data[name] = "CHANGED LABELS THAT MUST NOT AFFECT SELECTION"
     monkeypatch.setattr("src.data_loader.load_development_data", lambda config: data.sample(frac=1, random_state=99))
-    second, repeated = prepare_study(classifier)
+    second, repeated = prepare_study(classifier, output)
     assert first["sample_fingerprint"] == second["sample_fingerprint"]
     pd.testing.assert_frame_equal(raw, repeated)
     assert first["sample_rows"] <= 300 and len(raw) == first["sample_rows"]
@@ -201,7 +204,7 @@ def test_read_only_preflight_determinism_and_label_independence(actual_scenarios
     assert pd.to_datetime(raw.purchase_date).lt("2024-01-01").all()
     assert not {"repeat_purchase_90d", "spend_next_90d", "ID"} & set(raw.columns)
     assert "customer_id" not in json.dumps(first)
-    assert not DEFAULT_STUDY.exists()
+    assert not output.exists()
     forbidden.assert_not_called()
 
 
