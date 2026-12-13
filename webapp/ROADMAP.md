@@ -458,3 +458,39 @@ Any production hosting/security work remains a separately approved scope.
    approved documentation with actual results.
 7. Commit only intended application files. Never commit `.venv`, caches or model
    binaries; do not push/merge without explicit permission.
+
+
+## Phase 6 ? controlled workflow and terminology cleanup
+
+Implemented customer-history ownership independent of catalogue context, clearing
+history on genuine identity/mode changes while retaining it for equivalent trimmed
+IDs. Existing request-version and abort protections remain in use. The catalogue
+context banner spans the Predictor grid; no visual redesign was introduced.
+Visible labels distinguish repeat-purchase probability, decision threshold,
+purchase-history snapshots, catalogue profiles, SHAP log-odds and scenario
+probability changes in percentage points. Regression/XAI remain unavailable.
+
+See the README's **Phase 6: local validation and clean-clone limitations** for the
+verified Python 3.14.5 environment, artifact hashes, Node prerequisite, test
+acceptance requirements and regeneration safeguards. Historical Phase 1 Python
+3.11+ guidance does not establish current saved-reference compatibility.
+The current Windows CRLF training-file hash differs from Git's LF blob despite
+identical parsed data; exact-version/raw-byte SHAP validation remains unchanged.
+The local application is validated, but clean-clone artifact provisioning and
+macOS compatibility remain unresolved. No artifact distribution, regeneration,
+fingerprint change, model/configuration change or Regression implementation was
+included. Accepted Phase 4 results remain intact.
+
+Customer Explorer and the identity/handoff/layout changes require manual browser
+acceptance in addition to DOM-double tests. Future Regression integration must
+verify its real input schema, conditioning target, output units/transforms and
+independent task states. No negative Classification decision should silently
+become a zero conditional-spend prediction. Final visual design remains separate.
+
+Phase 6 verification: **160 passed, no skips** in the full webapp suite; 545
+existing dependency deprecation warnings remain unsuppressed. Both JavaScript
+syntax checks, `pip check` and `git diff --check` passed. Actual startup reports
+Classification/local-global SHAP/Scenario Lab/Customer Explorer available,
+Logistic Regression threshold 0.425, and Regression/XAI not implemented.
+All 321 protected non-webapp tracked files and model/research artifacts match
+preflight hashes. No ML source, dataset, configuration or accepted output changed.

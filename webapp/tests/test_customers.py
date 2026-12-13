@@ -226,6 +226,116 @@ assert.equal(elements['#customer-status'].textContent,'Catalogue unavailable');
     assert completed.returncode==0,completed.stderr
 
 
+def test_identity_history_and_async_invalidation_event_sequences():
+    """Run production form listeners/state functions; DOM doubles are not browser acceptance."""
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node unavailable: identity event acceptance cannot execute')
+    source = (Path(__file__).resolve().parents[1] / 'frontend/app.js').read_text(encoding='utf-8')
+    names = ('syncCustomerIdentity', 'syncContext', 'invalidateResult', 'invalidateExplanation',
+             'explanationIsCurrent', 'invalidateScenarioComparison', 'syncScenarioReadiness',
+             'resetScenarioBaseline', 'scenarioIsCurrent', 'clearCatalogueContext', 'openCustomerPredictor')
+    functions = '\n'.join(re.search(r'^function ' + name + r'\([^)]*\) \{.*?^\}', source, re.S | re.M).group()
+                          for name in names)
+    listeners = source[source.index("form.addEventListener('input'"):source.index('function requestEnvelope()')]
+    submission = source[source.index("form.addEventListener('submit'"):source.index("document.querySelector('#load-example')")]
+    script = r'''
+const vm=require('node:vm'); const assert=require('node:assert/strict');
+const fields={}, elements={}, listeners={}; const microtasks=[];
+const field=name=>fields[name] ||= {name,value:'',checked:false,closest(){return {querySelector(){return {};}};}};
+const history=['history.as_of','history.prior_count','history.prior_total'].map(field);
+function element(){return {value:'',checked:false,hidden:false,disabled:false,textContent:'',replaceChildren(){}};}
+const context={JSON,field,customerMode:()=>field('customer.kind').value,
+ document:{querySelector:id=>elements[id] ||= element(),querySelectorAll:()=>history},
+ form:{querySelectorAll:()=>[],addEventListener:(name,fn)=>listeners[name]=fn,reset(){listeners.reset();Object.values(fields).forEach(f=>{f.value='';f.checked=false;});field('customer.kind').value='new';}},
+ mandatoryHistory:new Set(['prior_count','prior_total']),queueMicrotask:fn=>microtasks.push(fn),
+ setBusy(){},clearErrors(){},resetResult(){},navigate(){},location:{hash:''}};
+vm.createContext(context);
+vm.runInContext(`let historyIdentity=null,catalogueContext=null,pendingPrediction=null,pendingExplanation=null,
+ pendingScenario=null,lastSuccessfulPrediction=null,scenarioBaseline=null,scenarioOptions=null;
+ let requestVersion=0,explanationVersion=0,scenarioVersion=0;`,context);
+'''
+    script += 'vm.runInContext(' + json.dumps(functions + '\n' + listeners + '\n' + submission) + ',context);\n'
+    script += r'''
+function run(code){return vm.runInContext(code,context);}
+function input(name,value){field(name).value=value;listeners.input({target:field(name)});}
+function fill(){field('history.source').value='manual_snapshot';history.forEach(f=>f.value='7');}
+function assertCleared(){history.forEach(f=>assert.equal(f.value,''));assert.equal(field('history.source').value,'not_provided');}
+field('customer.kind').value='returning';field('customer.customer_id').value='001';context.syncContext();fill();
+// Same material identity, including whitespace, preserves the snapshot.
+input('customer.customer_id',' 001 ');assert.equal(field('history.prior_total').value,'7');
+listeners.change();assert.equal(field('history.prior_total').value,'7');
+// Seed real pending-state variables and verify cancellation and stale-response guards.
+run(`globalThis.aborts=0;pendingPrediction={abort(){aborts++;}};pendingExplanation={abort(){aborts++;}};
+ pendingScenario={abort(){aborts++;}};lastSuccessfulPrediction={purchase:{}};scenarioBaseline={purchase:{purchase:{}}};
+ globalThis.oldExplanation=lastSuccessfulPrediction;globalThis.oldScenario=scenarioBaseline;
+ globalThis.oldExplanationVersion=explanationVersion;globalThis.oldScenarioVersion=scenarioVersion;
+ globalThis.oldRequestVersion=requestVersion;`);
+input('customer.customer_id','002');assertCleared();
+assert.equal(run('aborts'),3);assert(run('requestVersion>oldRequestVersion'));
+assert.equal(run('lastSuccessfulPrediction'),null);assert.equal(run('scenarioBaseline'),null);
+assert.equal(context.explanationIsCurrent(run('oldExplanationVersion'),run('oldExplanation')),false);
+assert.equal(context.scenarioIsCurrent(run('oldScenarioVersion'),run('oldScenario')),false);
+assert.equal(elements['#explain-last'].disabled,true);assert.equal(elements['#local-explanation'].hidden,true);
+assert.equal(elements['#scenario-result'].hidden,true);assert.equal(elements['#compare-scenario'].disabled,true);
+// Rapid identity edits cannot resurrect history, including a return to the original ID.
+fill();input('customer.customer_id','003');assertCleared();input('customer.customer_id','001');assertCleared();
+fill();field('customer.customer_id').value='change-only';listeners.change();assertCleared();
+fill();input('customer.customer_id','');assertCleared();
+// Mode changes also invalidate snapshots; first purchases disable historical inputs.
+fill();input('customer.kind','new');assertCleared();assert.equal(field('customer.customer_id').disabled,true);
+assert.equal(field('history.source').disabled,true);
+input('customer.kind','returning');assertCleared();assert.equal(field('customer.customer_id').required,true);
+// Native reset + queued synchronization preserves both explicit catalogue handoff modes.
+for(const kind of ['returning','new']){
+ fill();context.openCustomerPredictor({customer_id:'009',company_name:'Catalogue'},kind);
+ while(microtasks.length)microtasks.shift()();
+ assert.equal(field('customer.kind').value,kind);assertCleared();
+ assert.equal(elements['#catalogue-predictor-context'].hidden,false);
+ assert.equal(field('customer.customer_id').value,kind==='returning'?'009':'');
+ assert.equal(field('available_at_purchase').checked,false);
+ if(kind==='returning'){
+  fill();input('customer.customer_id',' 009 ');assert.equal(field('history.prior_total').value,'7');
+  input('customer.customer_id','010');assertCleared();assert.equal(elements['#catalogue-predictor-context'].hidden,true);
+ }
+}
+// Even if transport ignores abort and resolves successfully, an obsolete response
+// must not restore a prediction, explanation snapshot or scenario baseline.
+let resolveResponse, sentSignal, rendered=0;
+Object.assign(context,{AbortController,setTimeout,clearTimeout,structuredClone,
+ requestEnvelope:()=>({customer:{kind:field('customer.kind').value},purchase:{}}),
+ setResult(){},showErrors(){throw new Error('Stale response displayed an error');},
+ renderPrediction(){rendered++;},useScenarioBaseline(){throw new Error('Stale scenario restored');},
+ fetchJSON:(_url,options)=>{sentSignal=options.signal;return new Promise(resolve=>{resolveResponse=resolve;});}});
+(async()=>{
+ const pending=listeners.submit({preventDefault(){}});
+ input('customer.kind','returning');input('customer.customer_id','rapid-A');input('customer.customer_id','rapid-B');
+ assert.equal(sentSignal.aborted,true);
+ resolveResponse({response:{ok:true,status:200},data:{classification:{probability:.9}}});
+ await pending;
+ assert.equal(rendered,0);assert.equal(run('lastSuccessfulPrediction'),null);assert.equal(run('scenarioBaseline'),null);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+'''
+    completed = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=20)
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_predictor_banner_and_terminology_contract():
+    frontend = Path(__file__).resolve().parents[1] / 'frontend'
+    html = (frontend / 'index.html').read_text(encoding='utf-8')
+    css = (frontend / 'styles.css').read_text(encoding='utf-8')
+    assert re.search(r'#catalogue-predictor-context\s*\{\s*grid-column:\s*1\s*/\s*-1;', css)
+    for identifier in ('catalogue-predictor-context', 'purchase-form', 'submit-purchase',
+                       'explain-last', 'compare-scenario', 'probability-value', 'threshold-note'):
+        assert html.count(f'id="{identifier}"') == 1
+    for label in ('First purchase', 'Returning purchase', 'Purchase-history snapshot',
+                  'Repeat-purchase probability', 'Why this prediction?', 'Model drivers', 'Customer catalogue profile',
+                  'Regression explanations', 'Regression remains unavailable'):
+        assert label in html
+    assert 'Phase 2' not in html and 'title="Planned"' not in html
+    assert 'return and future spend' not in html
+
+
 @pytest.mark.parametrize('kind',['new','returning'])
 def test_predictor_handoff_preserves_only_identity_and_explicit_kind(kind):
     node=shutil.which('node')

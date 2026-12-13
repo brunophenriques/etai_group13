@@ -292,7 +292,7 @@ vm.runInContext('let lastSuccessfulPrediction=null; let pendingExplanation=null;
 (async()=>{
 context.renderLocalExplanation(fixture.local,fixture.local.classification);
 assert.equal(elements['#local-explanation'].hidden,false);
-assert.match(elements['#explanation-prediction'].textContent,/saved threshold: 0.425/);
+assert.match(elements['#explanation-prediction'].textContent,/decision threshold: 0.425/);
 assert.equal(elements['#local-shap-details'].children.length,38);
 assert.match(elements['#local-shap-details'].children[0].textContent,/log-odds/);
 assert.equal(elements['#local-shap-chart'].children[0].attributes.role,'img');

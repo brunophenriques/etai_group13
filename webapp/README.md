@@ -15,6 +15,95 @@ Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
 <code>webapp/</code>; existing ML/configuration/results and other branches are unchanged.
 
+## Phase 6: local validation and clean-clone limitations
+
+The application is validated locally, **not yet fully reproducible from a clean
+clone without trusted artifact provisioning**. The model, SHAP reference and
+accepted study outputs are intentionally ignored. Do not force-add them to Git.
+
+The verified environment is Windows 64-bit, Python **3.14.5**, NumPy 2.5.5,
+pandas 3.1.1, scikit-learn 1.9.1, SciPy 1.18.1, joblib 1.6.0, SHAP 0.54.1,
+slicer 0.0.8, FastAPI 0.168.0, Pydantic 2.14.4 and pytest 9.2.0.
+Node 22.22.3 was used for frontend DOM-double tests. Node is a separate test
+prerequisite, not a Python dependency or frontend build requirement.
+Use the pinned requirements below; a generic Python installation is insufficient
+to establish compatibility. The SHAP reference checks the exact Python patch
+version and its recorded numerical/SHAP package versions.
+
+Required trusted local files and current SHA-256 values:
+
+| File | SHA-256 |
+|---|---|
+| `models/classification_finalists_logistic_regression.joblib` | `28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7` |
+| `webapp/artifacts/classification_explanations.json` | `d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8` |
+| `webapp/artifacts/scenario_lab/phase4_seed42_v1/manifest.json` | `9c6e577b16ba5bc2d20797b1f0503935ec49ea648165775395de420a8ecd2c6c` |
+| `webapp/artifacts/scenario_lab/phase4_seed42_v1/summary.json` | `cbc5dd36bb3a15e5e4edfc29e2df82d09695b3dd4bc7fbfc87617a40bdc48949` |
+
+The study files document accepted research, not a prerequisite for interactive
+scenario comparisons. Missing classifier: UI/health/catalogue can start, but
+prediction returns an explicit unavailable response (503). Missing/incompatible
+SHAP reference: Classification remains usable, explanations are unavailable.
+Scenarios require the initialized classifier. Regression and Regression
+Explainability remain unavailable; no conditional spend is displayed.
+
+**Cross-platform provenance limitation:** Git stores `Project_data/train.csv`
+with LF line endings (SHA-256
+`e8598a3402d81ce72966a4585dde79483be779be25542daf47d7a28fa7adc5a5`),
+while the verified Windows checkout uses CRLF (SHA-256
+`93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5`).
+The two copies parse identically, but the current SHAP reference records raw
+Windows bytes and rejects the LF hash. This is a known fail-closed limitation,
+not permission to disable validation, rewrite the dataset or edit the reference.
+Fingerprint portability and artifact distribution require separate approval.
+macOS installation, numerical behavior and artifact restoration are unverified;
+substituting `webapp/.venv/bin/python` only changes executable syntax.
+
+Validation from the repository root (read-only with respect to project artifacts):
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m pip check
+node --version
+node --check webapp/frontend/app.js
+node --check webapp/frontend/customers.js
+.\webapp\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider webapp/tests
+Get-FileHash models/classification_finalists_logistic_regression.joblib -Algorithm SHA256
+Get-FileHash webapp/artifacts/classification_explanations.json -Algorithm SHA256
+Get-FileHash webapp/artifacts/scenario_lab/phase4_seed42_v1/*.json -Algorithm SHA256
+git status --short
+~~~
+
+The suite includes isolated unit doubles **and** real-artifact acceptance checks.
+Most actual-model/reference fixtures skip if their artifacts are absent, while
+`test_actual_catalogue_source_counts_and_api` also requires the real classifier
+and currently fails without it. Node-based checks skip without Node. Therefore,
+a partial or skipped clean-clone run does not establish integration acceptance.
+With provisioned compatible artifacts and Node, require the entire suite to pass
+with **no skips**. Tests use temporary output directories and do not rerun the
+accepted sensitivity study. DOM doubles do not establish browser acceptance.
+
+**Regeneration is separate from startup and tests.** The delivery `train` command
+fits a new artifact; `webapp.backend.explanations prepare` writes a reference;
+`webapp.backend.scenarios study` writes research outputs. Do not run these to
+repair a missing-file error without separate approval. Before any approved run,
+verify branch, inputs, environment, hashes and that the destination does not
+exist. The Classification writer can replace a destination: an explicit absence
+check is essential. Reference/study writers reject existing destinations; do not
+delete accepted files to bypass protection. Use only a newly approved output
+location. No artifact was regenerated in Phase 6.
+
+Customer-history ownership now follows the trimmed customer ID and explicit
+first/returning purchase mode, independently of catalogue selection. A genuine
+change clears the previous snapshot and dependent prediction/XAI/scenario state;
+whitespace-only edits preserve the snapshot. Catalogue handoff still resets all
+purchase/history inputs and requires an explicit new snapshot for returning
+purchases. Catalogue metadata is not reconstructed transaction history.
+
+Manual browser acceptance remains required for Customer Explorer search/races,
+both handoffs, manual identity/history edits, prediction, explanation and scenario
+flows, keyboard access and desktop/mobile banner layout. Regression integration
+still needs its actual artifact, input/target/transformation contract, independent
+availability and appropriate explainability; no speculative contract was added.
+
 ## Run and test on Windows PowerShell
 
 From the repository root, reuse the isolated ignored environment:

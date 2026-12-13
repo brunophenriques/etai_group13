@@ -141,7 +141,7 @@ export function createCustomerExplorer({fetchJSON, onPredictor, onSelectionChang
       el('customer-result-count').textContent = data.total_matches
         ? `${data.total_matches} matches; showing ${data.offset + 1}–${data.offset + data.items.length}.`
         : 'No results. Enter an exact ID, partial company name or a territory filter. An empty unfiltered search does not list the whole catalogue.';
-      el('customer-status').textContent = 'Search complete. Select a result to inspect its verified catalogue fields.';
+      el('customer-status').textContent = 'Search complete. Select a result to inspect its catalogue fields.';
     } catch (error) {
       if (version !== searchVersion) return;
       el('customer-status').textContent = error.name === 'AbortError' ? 'Search canceled or timed out. Retry.' : error.message;
@@ -155,7 +155,7 @@ export function createCustomerExplorer({fetchJSON, onPredictor, onSelectionChang
     const version = profileVersion;
     const controller = new AbortController();
     profileController = controller;
-    el('customer-status').textContent = 'Loading verified catalogue profile…';
+    el('customer-status').textContent = 'Loading customer catalogue profile…';
     try {
       const {response, data} = await request(`/api/customers/${encodeURIComponent(identifier)}`, controller);
       if (version !== profileVersion) return;

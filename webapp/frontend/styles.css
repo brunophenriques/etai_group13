@@ -1289,3 +1289,8 @@ p {
     font-size:19px;
   }
 }
+
+/* Catalogue context spans both Predictor columns without displacing either panel. */
+#catalogue-predictor-context {
+  grid-column:1 / -1;
+}

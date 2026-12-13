@@ -13,6 +13,7 @@ let scenarioBaseline = null;
 let scenarioOptions = null;
 let pendingScenario = null;
 let catalogueContext = null;
+let historyIdentity = null;
 
 const purchaseFields = [
   ['gross_amount', 'Gross amount', 'EUR'], ['net_amount', 'Net amount', 'EUR'],
@@ -68,7 +69,7 @@ function field(name) { return form.elements.namedItem(name); }
 function setBusy(busy) {
   submit.disabled = busy;
   form.setAttribute('aria-busy', String(busy));
-  submit.firstChild.textContent = busy ? 'Processing purchase…' : 'Predict return';
+  submit.firstChild.textContent = busy ? 'Processing purchase…' : 'Predict repeat purchase';
 }
 function clearErrors() {
   summary.hidden = true;
@@ -115,8 +116,8 @@ function setResult(title, message) {
 function resetResult() {
   document.querySelector('#probability-value').textContent = '—';
   document.querySelector('#decision-value').textContent = '—';
-  document.querySelector('#threshold-note').textContent = 'Saved threshold will be used';
-  document.querySelector('#probability-note').textContent = 'Awaiting a verified model prediction';
+  document.querySelector('#threshold-note').textContent = 'Saved decision threshold will be used';
+  document.querySelector('#probability-note').textContent = 'Awaiting a model prediction';
   document.querySelector('#prediction-diagnostics').replaceChildren();
   setResult('Ready for a purchase', 'Predictions require the approved fitted classifier. Its readiness is shown below.');
 }
@@ -133,8 +134,8 @@ function renderPrediction(result) {
     style: 'percent', maximumFractionDigits: 2,
   }).format(value.probability);
   document.querySelector('#probability-note').textContent = 'Model estimate · not a confidence interval';
-  document.querySelector('#decision-value').textContent = value.decision ? 'Repeat predicted' : 'No repeat predicted';
-  document.querySelector('#threshold-note').textContent = `Saved threshold: ${value.threshold}`;
+  document.querySelector('#decision-value').textContent = value.decision ? 'Repeat purchase predicted' : 'No repeat purchase predicted';
+  document.querySelector('#threshold-note').textContent = `Decision threshold: ${value.threshold}`;
   const diagnostics = document.querySelector('#prediction-diagnostics');
   diagnostics.replaceChildren();
   for (const note of result.diagnostics || []) {
@@ -147,7 +148,19 @@ function renderPrediction(result) {
 const mandatoryHistory = new Set(['tenure_days', 'prior_count', 'prior_total',
   'count_30d', 'spend_30d', 'count_90d', 'spend_90d',
   'count_180d', 'spend_180d', 'count_365d', 'spend_365d']);
+function syncCustomerIdentity() {
+  // History belongs to a purchase mode and identity, never to the form itself.
+  const identity = JSON.stringify([customerMode(), customerMode() === 'returning'
+    ? field('customer.customer_id').value.trim() : null]);
+  if (historyIdentity !== null && historyIdentity !== identity) {
+    document.querySelectorAll('#manual-history input').forEach(input => { input.value = ''; });
+    field('history.source').value = 'not_provided';
+    clearCatalogueContext();
+  }
+  historyIdentity = identity;
+}
 function syncContext() {
+  syncCustomerIdentity();
   const returning = customerMode() === 'returning';
   document.querySelector('#returning-fields').hidden = !returning;
   document.querySelector('#history-details').hidden = !returning;
@@ -181,18 +194,13 @@ function invalidateResult() {
   resetResult();
 }
 form.addEventListener('input', event => {
-  if (event.target.name === 'customer.customer_id' && catalogueContext
-      && field('customer.customer_id').value.trim() !== catalogueContext.customer_id) {
-    clearCatalogueContext();
-    document.querySelectorAll('#manual-history input').forEach(input => { input.value = ''; });
-    field('history.source').value = 'not_provided';
-    syncContext();
-  }
+  if (['customer.customer_id', 'customer.kind'].includes(event.target.name)) syncContext();
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
 });
 form.addEventListener('change', () => { invalidateResult(); syncContext(); });
 form.addEventListener('reset', () => {
+  historyIdentity = null; // Native reset clears history; the next sync binds the new identity.
   clearCatalogueContext();
   invalidateResult();
   document.querySelector('#example-notice').hidden = true;
@@ -406,7 +414,7 @@ function renderLocalExplanation(data, prediction) {
     throw new Error('Explanation reconstruction failed.');
   }
   document.querySelector('#explanation-prediction').textContent =
-    `Actual repeat probability: ${shapNumber(actual.probability * 100)}%. ${actual.decision ? 'Repeat predicted' : 'No repeat predicted'}; saved threshold: ${actual.threshold}.`;
+    `Repeat-purchase probability: ${shapNumber(actual.probability * 100)}%. ${actual.decision ? 'Repeat purchase predicted' : 'No repeat purchase predicted'}; decision threshold: ${actual.threshold}.`;
   document.querySelector('#explanation-baseline').textContent =
     `Reference log-odds: ${shapNumber(data.baseline.log_odds)}; sigmoid(reference): ${shapNumber(data.baseline.reference_probability * 100)}%. Final log-odds: ${shapNumber(data.log_odds)}. The reference is not an average predicted probability.`;
   renderShapBars('#local-shap-chart', data.groups, 'contribution', true);
@@ -671,10 +679,10 @@ function renderScenarioComparison(data, snapshot) {
   }
   const crossing = before.decision === after.decision ? 'none' : after.decision ? 'negative_to_positive' : 'positive_to_negative';
   if (crossing !== data.threshold_crossing) throw new Error('Invalid threshold-crossing result.');
-  const describe = value => `${shapNumber(value.probability * 100)}% repeat probability; ${value.decision ? 'repeat predicted' : 'no repeat predicted'}; saved threshold ${value.threshold}.`;
+  const describe = value => `${shapNumber(value.probability * 100)}% repeat-purchase probability; ${value.decision ? 'repeat purchase predicted' : 'no repeat purchase predicted'}; decision threshold ${value.threshold}.`;
   document.querySelector('#scenario-before').textContent = describe(before);
   document.querySelector('#scenario-after').textContent = describe(after);
-  document.querySelector('#scenario-delta').textContent = `Signed probability difference: ${shapNumber(data.delta_probability_pp)} percentage points (alternative minus baseline).`;
+  document.querySelector('#scenario-delta').textContent = `Probability change (percentage points): ${shapNumber(data.delta_probability_pp)} (alternative minus baseline).`;
   document.querySelector('#scenario-crossing').textContent = `Classification decision change: ${crossing.replaceAll('_', ' ')}.`;
   document.querySelector('#scenario-representation').textContent = data.representation_changed
     ? 'Selected model representation changed. A probability change need not cross the saved threshold.'
@@ -751,7 +759,7 @@ function openCustomerPredictor(profile, kind) {
   field('available_at_purchase').checked = false;
   syncContext();
   document.querySelector('#catalogue-predictor-description').textContent =
-    `Selected catalogue reference ${profile.customer_id}: ${profile.company_name ?? 'Company name unavailable'}. You explicitly chose ${kind === 'new' ? 'first purchase' : 'returning purchase'}. ${kind === 'returning' ? 'Only the verified ID was filled; a valid dated history snapshot is still required.' : 'The catalogue ID is business context only; it is not supplied as a first-purchase model identity.'} Names, coded geography and registration year are not predictors. Catalogue snapshot date is unknown: verify purchase-time availability independently.`;
+    `Selected catalogue reference ${profile.customer_id}: ${profile.company_name ?? 'Company name unavailable'}. You explicitly chose ${kind === 'new' ? 'first purchase' : 'returning purchase'}. ${kind === 'returning' ? 'Only the catalogue ID was filled; a valid dated history snapshot is still required.' : 'The catalogue ID is business context only; it is not supplied as a first-purchase model identity.'} Names, coded geography and registration year are not predictors. Catalogue snapshot date is unknown: verify purchase-time availability independently.`;
   document.querySelector('#catalogue-predictor-context').hidden = false;
   location.hash = 'predictor';
   navigate();

@@ -59,13 +59,13 @@
         <a class="nav-link" href="#explainability" data-view="explainability">
           <svg aria-hidden="true" focusable="false" class="icon">
             <use href="#i-chart"/>
-          </svg>Model Explainability<span class="nav-dot" title="Planned">
+          </svg>Model Explainability<span class="nav-dot" title="Check live availability">
           </span>
         </a>
         <a class="nav-link" href="#scenarios" data-view="scenarios">
           <svg aria-hidden="true" focusable="false" class="icon">
             <use href="#i-lab"/>
-          </svg>Scenario Lab<span class="nav-dot" title="Planned">
+          </svg>Scenario Lab<span class="nav-dot" title="Check live availability">
           </span>
         </a>
       </nav>
@@ -126,7 +126,7 @@
             <button type="button" class="text-button" id="customer-next" disabled>Next page</button>
           </article>
           <article class="panel" id="customer-profile" hidden>
-            <h2>Verified catalogue profile</h2>
+            <h2>Customer catalogue profile</h2>
             <dl id="customer-profile-fields"></dl>
             <p id="customer-source-notes"></p>
             <label class="field">Explicit purchase context — not inferred from catalogue membership
@@ -136,7 +136,7 @@
                 <option value="returning">Returning purchase — I will supply a valid dated history snapshot</option>
               </select>
             </label>
-            <p>Opening Predictor clears previous purchase/history inputs and all old predictions, explanations and scenarios. Only a verified ID can fill a returning reference. No history is reconstructed.</p>
+            <p>Opening Predictor clears previous purchase/history inputs and all old predictions, explanations and scenarios. Only the catalogue ID can fill a returning reference. No history is reconstructed.</p>
             <button type="button" class="primary-button" id="customer-open-predictor" disabled>Open Purchase Predictor</button>
             <button type="button" class="text-button" id="customer-clear-selection">Clear profile selection</button>
           </article>
@@ -147,12 +147,12 @@
               <p class="eyebrow">PURCHASE INTELLIGENCE <span> / </span> 90-DAY OUTLOOK</p>
               <h1 id="page-title">Understand the<br>next <span>90 days.</span>
               </h1>
-              <p class="page-description">Start with a purchase. Build a clearer picture of customer<br class="desktop-break"> return and future spend, using one shared ML pipeline.</p>
+              <p class="page-description">Start with a purchase. Build a clearer picture of customer<br class="desktop-break"> repeat purchase, using the saved Classification pipeline.</p>
             </div>
             <div class="phase-marker">
-              <span class="phase-number">02<span>/06</span>
+              <span class="phase-number">ML
               </span>
-              <span>CLASSIFICATION INTEGRATION</span>
+              <span>CLASSIFICATION</span>
             </div>
           </div>
           <div class="phase-banner">
@@ -163,7 +163,7 @@
               <strong>Saved-model inference. No request-time training.</strong>
               <span>Classification runs only when the approved fitted artifact is loaded. Check live readiness below; Regression is not integrated.</span>
             </p>
-            <span class="badge amber">Phase 2</span>
+            <span class="badge amber">Classification</span>
           </div>
           <div class="predictor-layout">
             <aside class="panel" id="catalogue-predictor-context" hidden>
@@ -190,11 +190,11 @@
                 <div class="segmented-control">
                   <label>
                     <input type="radio" name="customer.kind" value="new" checked>
-                    <span>New customer</span>
+                    <span>First purchase</span>
                   </label>
                   <label>
                     <input type="radio" name="customer.kind" value="returning">
-                    <span>Returning customer</span>
+                    <span>Returning purchase</span>
                   </label>
                 </div>
                 <p class="field-hint" id="customer-help">A first purchase: no prior purchase history is declared.</p>
@@ -241,7 +241,7 @@
               </details>
               <details class="advanced" id="history-details" hidden>
                 <summary>
-                  <span>Historical snapshot<small>Returning customers only · never inferred from an ID</small>
+                  <span>Purchase-history snapshot<small>Returning customers only · never inferred from an ID</small>
                   </span>
                   <span class="expand-symbol" aria-hidden="true">+</span>
                 </summary>
@@ -264,13 +264,13 @@
               <div class="form-actions">
                 <label class="field-hint"><input type="checkbox" name="available_at_purchase" required> I confirm all supplied information was available at this purchase, and historical values exclude the current purchase.</label>
                 <div>
-                  <button class="primary-button" type="submit" id="submit-purchase">Predict return<svg aria-hidden="true" focusable="false" class="icon">
+                  <button class="primary-button" type="submit" id="submit-purchase">Predict repeat purchase<svg aria-hidden="true" focusable="false" class="icon">
                       <use href="#i-arrow"/>
                     </svg>
                   </button>
                   <button type="reset" class="text-button">Clear form</button>
                 </div>
-                <p>Uses only a verified saved classifier. Never trains on a request.</p>
+                <p>Uses the approved saved classifier. Never trains on a request.</p>
               </div>
             </form>
             <aside class="results-column" aria-label="Prediction status and results">
@@ -296,12 +296,12 @@
                 <dl class="prediction-metrics">
                   <div>
                     <dt>Repeat-purchase probability</dt>
-                    <dd><span id="probability-value">—</span><small id="probability-note">Awaiting a verified model prediction</small>
+                    <dd><span id="probability-value">—</span><small id="probability-note">Awaiting a model prediction</small>
                     </dd>
                   </div>
                   <div>
                     <dt>Classification decision</dt>
-                    <dd><span id="decision-value">—</span><small id="threshold-note">Saved threshold will be used</small>
+                    <dd><span id="decision-value">—</span><small id="threshold-note">Saved decision threshold will be used</small>
                     </dd>
                   </div>
                   <div>
@@ -381,7 +381,7 @@
             </article>
           </div>
           <article class="panel" id="local-explanation" hidden>
-            <h2>Local Classification SHAP</h2>
+            <h2>Why this prediction?</h2>
             <p id="explanation-prediction"></p>
             <p id="explanation-baseline"></p>
             <p>Signed contributions in model log-odds: positive raises the score relative to the reference; negative lowers it. These are not probability percentage points or causal effects.</p>
@@ -391,9 +391,9 @@
             <p id="explanation-identity"></p>
           </article>
           <article class="panel">
-            <h2>Global Classification SHAP</h2>
-            <button type="button" class="primary-button" id="load-global-explanation">Load global importance</button>
-            <p id="global-explanation-status" role="status" aria-live="polite">Load the verified historical reference summary.</p>
+            <h2>Model drivers</h2>
+            <button type="button" class="primary-button" id="load-global-explanation">Load model drivers</button>
+            <p id="global-explanation-status" role="status" aria-live="polite">Load the historical reference summary.</p>
             <div id="global-explanation" hidden>
               <p id="global-reference-info"></p>
               <p>Mean absolute grouped SHAP in log-odds. Signed contributions are summed within each purchase before taking absolute values and averaging.</p>
@@ -424,7 +424,7 @@
               <use href="#i-lab"/>
             </svg>
             <span class="badge">Frozen Classification model</span>
-            <h2>Compare a controlled categorical change</h2>
+            <h2>Compare a scenario</h2>
             <p>Run a real Predictor request first. Its exact submitted purchase becomes the locked baseline. Monetary values, customer history, identity and date cannot be edited here.</p>
             <div class="scenario-principles">
               <span>01 · Consistent inputs</span>

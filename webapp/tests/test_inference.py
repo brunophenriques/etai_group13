@@ -322,11 +322,11 @@ const payload = {classification:{status:'available', probability:.61, threshold:
   decision:true, model_id:'unit-double-only'}, diagnostics:['Test-only diagnostic']};
 context.renderPrediction(payload);
 assert.equal(elements['#probability-value'].textContent, '61%');
-assert.equal(elements['#threshold-note'].textContent, 'Saved threshold: 0.6');
+assert.equal(elements['#threshold-note'].textContent, 'Decision threshold: 0.6');
 payload.classification.threshold=.7;
 payload.classification.decision=false;
 context.renderPrediction(payload);
-assert.equal(elements['#decision-value'].textContent, 'No repeat predicted');
+assert.equal(elements['#decision-value'].textContent, 'No repeat purchase predicted');
 payload.classification.decision=true;
 assert.throws(() => context.renderPrediction(payload));
 context.resetResult();
