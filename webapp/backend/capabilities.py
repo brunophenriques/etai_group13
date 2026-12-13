@@ -3,7 +3,7 @@
 from .schemas import CapabilitiesResponse, Capability, CapabilityState
 
 
-def get_capabilities(service, explanations=None) -> CapabilitiesResponse:
+def get_capabilities(service, explanations=None, scenarios=None) -> CapabilitiesResponse:
     """Use initialized service readiness, not file existence, to report availability."""
     planned = Capability(status=CapabilityState.NOT_IMPLEMENTED, reason="Scheduled for a later approved phase.")
     explanation = Capability(status=CapabilityState.AVAILABLE if explanations and explanations.available else CapabilityState.UNAVAILABLE,
@@ -16,5 +16,6 @@ def get_capabilities(service, explanations=None) -> CapabilitiesResponse:
         regression=Capability(status=CapabilityState.NOT_IMPLEMENTED, reason="Final regression delivery is pending team integration."),
         explainability={"classification_local": explanation, "classification_global": explanation,
                         "regression_local": planned, "regression_global": planned},
-        scenario_lab=planned,
+        scenario_lab=Capability(status=CapabilityState.AVAILABLE if scenarios and scenarios.available else CapabilityState.UNAVAILABLE,
+                               reason=scenarios.reason if scenarios else "Scenario Lab is unavailable."),
     )

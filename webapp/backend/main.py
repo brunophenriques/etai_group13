@@ -12,10 +12,13 @@ from .capabilities import get_capabilities
 from .inference import ClassificationService, InferenceFailed, InputError, ModelUnavailable, validate_purchase_context
 from .explanations import (DEFAULT_REFERENCE, ClassificationExplanationService,
                            ExplanationFailed, ExplanationUnavailable)
+from .scenarios import (ClassificationScenarioService, ScenarioConflict,
+                        ScenarioFailed, ScenarioUnavailable)
 from .schemas import (
     ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction,
     ErrorResponse, HealthResponse, PredictionRequest, PredictionResponse,
     RegressionPrediction, UnavailableResponse, LocalExplanation, GlobalExplanation,
+    ScenarioRequest, ScenarioComparison, ScenarioOptions,
 )
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -25,16 +28,19 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
     """Create an isolated app. Artifact paths are operator configuration, never input."""
     service = ClassificationService(artifact_path)
     explanations = ClassificationExplanationService(service, reference_path)
+    scenarios = ClassificationScenarioService(service)
 
     @asynccontextmanager
     async def lifespan(_app):
         service.initialize()
         explanations.initialize()
+        scenarios.initialize()
         yield
 
     application = FastAPI(title="Everything & Then Some - Customer Intelligence", version="2.0.0", lifespan=lifespan)
     application.state.classifier = service
     application.state.explanations = explanations
+    application.state.scenarios = scenarios
     application.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
     @application.exception_handler(RequestValidationError)
@@ -57,7 +63,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
 
     @application.get("/api/capabilities", response_model=CapabilitiesResponse)
     def capabilities():
-        return get_capabilities(service, explanations)
+        return get_capabilities(service, explanations, scenarios)
 
     @application.post("/api/predict", response_model=PredictionResponse, responses={
         422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},
@@ -113,6 +119,37 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE):
         except ExplanationUnavailable:
             response = ErrorResponse(error=ApiError(code="EXPLANATION_UNAVAILABLE", message=explanations.reason))
             return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+
+    @application.get("/api/scenarios/classification/options", response_model=ScenarioOptions,
+                     responses={503: {"model": ErrorResponse}})
+    def scenario_options():
+        try:
+            return scenarios.options()
+        except ScenarioUnavailable:
+            response = ErrorResponse(error=ApiError(code="SCENARIO_UNAVAILABLE", message=scenarios.reason))
+            return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+
+    @application.post("/api/scenarios/classification", response_model=ScenarioComparison,
+                      responses={422: {"model": ErrorResponse}, 409: {"model": ErrorResponse},
+                                 503: {"model": ErrorResponse}, 500: {"model": ErrorResponse}})
+    def scenario_comparison(request: ScenarioRequest):
+        try:
+            return scenarios.compare(request)
+        except InputError as error:
+            response = ErrorResponse(error=ApiError(code=error.code,
+                message="Review the baseline and approved categorical change.", fields=error.fields))
+            return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+        except ScenarioConflict:
+            response = ErrorResponse(error=ApiError(code="SCENARIO_MODEL_CONFLICT",
+                message="The saved model identity differs from this snapshot. Run a fresh Predictor request."))
+            return JSONResponse(status_code=409, content=response.model_dump(mode="json"))
+        except (ScenarioUnavailable, ModelUnavailable):
+            response = ErrorResponse(error=ApiError(code="SCENARIO_UNAVAILABLE", message=scenarios.reason))
+            return JSONResponse(status_code=503, content=response.model_dump(mode="json"))
+        except ScenarioFailed:
+            response = ErrorResponse(error=ApiError(code="SCENARIO_FAILED",
+                message="The comparison could not be verified. No scenario result was returned."))
+            return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
 
     return application
 

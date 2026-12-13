@@ -357,7 +357,7 @@
           </div>
         </section>
         <section id="view-scenarios" class="view" aria-labelledby="scenarios-title" hidden>
-          <p class="eyebrow">SCENARIO LAB · PLANNED</p>
+          <p class="eyebrow">SCENARIO LAB · PREDICTIVE SENSITIVITY</p>
           <h1 id="scenarios-title">Explore a different<br>
             <span>possibility.</span>
           </h1>
@@ -366,15 +366,49 @@
             <svg aria-hidden="true" focusable="false" class="icon">
               <use href="#i-lab"/>
             </svg>
-            <span class="badge">Not implemented</span>
-            <h2>A place for considered comparisons</h2>
-            <p>Baseline and alternative purchases will appear side by side. Only permitted prediction-time attributes will be editable; customer history will remain fixed.</p>
+            <span class="badge">Frozen Classification model</span>
+            <h2>Compare a controlled categorical change</h2>
+            <p>Run a real Predictor request first. Its exact submitted purchase becomes the locked baseline. Monetary values, customer history, identity and date cannot be edited here.</p>
             <div class="scenario-principles">
               <span>01 · Consistent inputs</span>
               <span>02 · Shared inference</span>
               <span>03 · Transparent differences</span>
             </div>
           </div>
+          <article class="panel">
+            <h2>Baseline and approved modification</h2>
+            <p id="scenario-status" role="status" aria-live="polite">Run a valid prediction before comparing scenarios.</p>
+            <p id="scenario-baseline-summary"></p>
+            <details><summary>Locked baseline inputs (exact submitted values)</summary><pre id="scenario-baseline-inputs"></pre></details>
+            <label class="field">Operation
+              <select id="scenario-operation" disabled>
+                <option value="identity">Identity control — no change</option>
+                <option value="payment_type">Change payment type</option>
+                <option value="transport_method">Change transport method</option>
+              </select>
+            </label>
+            <label class="field">Alternative retained category
+              <select id="scenario-category" disabled></select>
+            </label>
+            <label class="field"><input type="checkbox" id="scenario-terms" disabled>
+              I confirm that this proposed category change leaves all other recorded purchase terms valid and unchanged.
+            </label>
+            <p>This is your assumption. The application cannot independently verify commercial feasibility, pricing, delivery availability or joint-distribution support.</p>
+            <button type="button" class="primary-button" id="compare-scenario" disabled>Compare with baseline</button>
+          </article>
+          <article class="panel" id="scenario-result" hidden>
+            <h2>Actual saved-model comparison</h2>
+            <div class="planned-grid">
+              <div><h3>Baseline</h3><p id="scenario-before"></p></div>
+              <div><h3>Alternative</h3><p id="scenario-after"></p></div>
+            </div>
+            <p id="scenario-delta"></p>
+            <p id="scenario-crossing"></p>
+            <p id="scenario-representation"></p>
+            <ul id="scenario-changes"></ul>
+            <details><summary>Changed selected model predictors</summary><ul id="scenario-selected-changes"></ul></details>
+            <ul id="scenario-warnings"></ul>
+          </article>
           <div class="phase-banner">
             <svg aria-hidden="true" focusable="false" class="icon">
               <use href="#i-info"/>
@@ -387,7 +421,7 @@
         </section>
         <footer class="page-footer">
           <span>Everything &amp; Then Some <span class="footer-dot">·</span> Customer Intelligence</span>
-          <span>ETAI Group 13 <span class="footer-dot">·</span> Phase 2 · Artifact verification pending</span>
+          <span>ETAI Group 13 <span class="footer-dot">·</span> Classification, SHAP and Scenario Lab · Regression pending</span>
         </footer>
       </main>
     </div>

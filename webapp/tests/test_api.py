@@ -39,7 +39,7 @@ def test_truthful_capabilities(client):
     assert set(data["explainability"]) == {"classification_local", "classification_global", "regression_local", "regression_global"}
     assert all(data["explainability"][name]["status"] == "unavailable" for name in ("classification_local", "classification_global"))
     assert all(data["explainability"][name]["status"] == "not_implemented" for name in ("regression_local", "regression_global"))
-    assert data["scenario_lab"]["status"] == "not_implemented"
+    assert data["scenario_lab"]["status"] == "unavailable"
 
 
 def test_valid_purchase_returns_unavailable_without_numbers(client, purchase):

@@ -1,10 +1,12 @@
 # Everything & Then Some — Customer Intelligence
 
-**Phase 3 actual Classification SHAP is implemented on 12 December 2026.**
+**Phase 4 restricted Scenario Lab is implemented; the full study awaits separate approval.**
 The separately approved final Logistic Regression artifact is provisioned locally;
-direct/API equivalence is verified. Manual browser acceptance remains outstanding.
-Local/global Classification SHAP uses the actual saved estimator. Regression,
-Regression XAI and Scenario Lab are not implemented in the application.
+direct/API equivalence is verified. The user reports successful manual browser
+testing of Classification and Classification XAI. Scenario Lab needs its own
+browser acceptance beyond the automated DOM-double checks.
+Local/global Classification SHAP uses the actual saved estimator. Regression and
+Regression XAI are not implemented in the application.
 The ignored artifact is not committed or distributed with the application commit.
 
 Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
@@ -65,14 +67,17 @@ writes. Unknown mandatory history is rejected, never silently replaced.
 | [backend/capabilities.py](backend/capabilities.py) | Actual initialized model readiness |
 | [backend/inference.py](backend/inference.py) | Trusted load/checks, raw names/types, saved inference |
 | [backend/explanations.py](backend/explanations.py) | Actual LinearExplainer, reference preparation/validation, checked local/global SHAP |
+| [backend/scenarios.py](backend/scenarios.py) | Restricted comparisons, model-bound categories and explicit offline study/preflight |
 | [frontend/app.js](frontend/app.js) | Presentation/transport; no preprocessing or independent threshold |
 | [frontend/index.html](frontend/index.html) | Existing design, functional inputs and output bindings |
 | [tests/test_api.py](tests/test_api.py) | HTTP and missing-artifact baseline |
 | [tests/test_inference.py](tests/test_inference.py) | Explicit unit doubles and real-artifact acceptance gates |
 | [tests/test_explanations.py](tests/test_explanations.py) | Actual artifact/SHAP mathematics, reference provenance and UI state checks |
+| [tests/test_scenarios.py](tests/test_scenarios.py) | Actual model scenarios, read-only study selection, synthetic IO and DOM tests |
 
-There is no new batch endpoint, terminal client, Regression, LIME or scenario
-computation. Future clients should reuse this inference service, not duplicate it.
+There is no new batch endpoint, terminal prediction client, Regression or LIME.
+Scenario comparisons reuse this inference service. The study CLI is explicitly
+retrospective analysis, not a second operational predictor or training command.
 
 ## Trusted artifact and startup readiness
 
@@ -109,14 +114,16 @@ prediction calls on the shared sklearn object.
 | --- | --- |
 | GET / and /static/* | Existing frontend assets |
 | GET /api/health | 200 liveness, phase 2; not model readiness |
-| GET /api/capabilities | Separate Classification and Classification XAI readiness; Regression/scenarios not implemented |
+| GET /api/capabilities | Separate Classification, XAI and Scenario Lab readiness; Regression not implemented |
 | POST /api/predict | 200 real Classification; 422 invalid/incomplete input; 503 unavailable model; sanitized 500 prediction failure |
 | POST /api/explain/classification | Existing PredictionRequest; actual checked local SHAP; 422/503/500 safe errors |
 | GET /api/explain/classification/global | Aggregate reference/global SHAP; 503 if reference or explainer is unavailable |
+| GET /api/scenarios/classification/options | Retained real model categories, identity, threshold and scientific notes |
+| POST /api/scenarios/classification | Checked categorical comparison; structured 422/409/503/500 errors |
 
 OpenAPI is at <code>/docs</code>. Existing health/capability phase=2 and envelope
-schema_version=1.0 remain unchanged for client compatibility; roadmap Phase 3 is
-the new Classification XAI scope. Read capability states for actual readiness. A Phase 1
+schema_version=1.0 remain unchanged for client compatibility. Roadmap Phase 3 is
+Classification XAI and Phase 4 is Scenario Lab. Read capabilities for readiness. A Phase 1
 shape-valid input was never a promise of inference completeness.
 
 Example declared first-purchase input, not a prediction:
@@ -367,9 +374,10 @@ silently repaired and no ML source is changed. Future mixed-customer batch clien
 need a separately reviewed dtype/partition contract. Valid same-kind batches and
 separate new/returning requests are verified.
 
-Visual browser verification remains unavailable from Phase 1's computer-use
-restriction; no new visual pass or website redesign is claimed. Review responsive
-rendering and actual browser success/error behavior manually before final UI acceptance.
+During Phase 2, agent browser verification was unavailable under the computer-use
+restriction. The user subsequently reported successful manual Classification and
+Classification XAI browser testing. No agent visual pass or redesign is claimed;
+Scenario Lab requires a separate manual browser review.
 
 ## Phase 3: actual Classification SHAP
 
@@ -525,7 +533,8 @@ analytical parity, score/probability reconstruction, fitted feature order, group
 aggregation, complete reference reproduction, target/date isolation, fit guards,
 artifact/state immutability and safe errors. DOM-double tests use actual response
 data and exercise rendering and an input edit while an explanation is outstanding.
-They do **not** establish visual/browser acceptance, which remains manual.
+They do **not** establish visual/browser acceptance. The user separately reported
+successful Classification and Classification XAI manual browser testing.
 
 Final Phase 3 verification on 12 December 2026:
 
@@ -557,10 +566,209 @@ and conditional population. Do not exponentiate individual log-target SHAP value
 and present their sum as euros. Do not gate conditional spending on a negative
 Classification decision. No regressor-specific abstraction or integration is added.
 
+## Phase 4: restricted categorical Scenario Lab
+
+### Allowed operations and interpretation
+
+Only identity, payment-type change and transport-method change are supported.
+Every monetary amount, historical fact, purchase date, customer identity/kind,
+salesperson, zone, warehouse, document series and derived predictor is locked.
+The typed modification permits exactly one field, not arbitrary overrides.
+
+An edit requires a known retained original category, a retained real replacement
+and strict `terms_unchanged_confirmed=true`. Missing/unseen originals and
+unknown/pooled/unseen replacements are rejected. Locked optional missing/unseen
+fields retain the existing prediction contract. Identity requires no fictitious
+change or confirmation; selecting the same original value is a checked no-op.
+Options come from saved encoders: six payment and 34 transport codes. Anonymized
+codes are not interpreted as cash/express/etc. without supporting documentation.
+
+The confirmation is **supplied by the user**. The app cannot verify fees, shipping
+charges, pricing, availability or physical feasibility. Retained categories do
+not establish joint-distribution support. No monetary equation is guessed: the
+observed gross-minus-discounts/net identity does not establish a complete tax,
+payable or shipping contract. Monetary, date and line-count scenarios are locked.
+
+This is predictive sensitivity, not causal retention/revenue uplift, an optimized
+category recommendation or a confidence interval. There is no search for the
+highest-probability payment/delivery choice.
+
+### Comparison contract
+
+Both purchases use independent calls to the existing ClassificationService.
+Selected matrices use its read-only fitted explanation-context method; there is
+no second engineering implementation or mixed-customer batch. Deep-copying and
+whole-envelope comparison preserve every locked input, null and provenance field.
+
+POST `/api/scenarios/classification` accepts:
+
+~~~text
+baseline: existing PredictionRequest
+expected_model_id: identity from the successful Predictor result
+modification: null OR {field: payment_type | transport_method, value: retained string}
+terms_unchanged_confirmed: strict boolean
+~~~
+
+The server recomputes the baseline instead of trusting browser scores. Responses
+contain model_id, saved threshold, baseline/alternative ClassificationPrediction,
+delta_probability_pp, threshold_crossing, exact raw/public changes,
+selected_features_changed, representation_changed and interpretation warnings.
+Delta is `100 * (alternative - baseline)` from unrounded probabilities. Crossing
+is `none`, `negative_to_positive` or `positive_to_negative`, using the inclusive
+saved threshold. A representation change need not cross that threshold.
+
+Invalid baseline/edit/confirmation gives structured 422; stale model identity
+gives 409 and requires a fresh prediction; unavailable classifier/category state
+gives 503; sanitized inference/consistency failure gives 500 with no partial result.
+Scenario readiness is independent of SHAP/reference readiness. Options are read
+from GET `/api/scenarios/classification/options`. No HTTP study route exists.
+
+The final model has no selected payment-frequency column or engineered payment
+dependency. Payment edits are negative controls. Transport has two selected
+indicators: Delivery 11 and Delivery 68, using their full saved names. Other
+retained codes can differ in raw input while having identical selected matrices.
+Equal representations must yield equal probabilities within 1e-12 percentage
+points. This expected behavior is displayed explicitly, not called an API error.
+
+### Frontend
+
+After a real Predictor success, Scenario Lab automatically clones and recursively
+freezes that exact submitted snapshot in memory. Locked inputs are inspectable.
+Model-bound options load from the backend. Select identity or one approved field,
+choose a category, confirm unchanged terms and compare actual predictions side by
+side. Raw change, representation change, percentage-point delta and decision
+change are separately labelled. Category changes require fresh terms confirmation.
+Predictor edits/reset/new submissions and scenario changes invalidate old results,
+abort outstanding operations and discard stale responses. No customer data enters
+browser storage. Existing design classes are reused; no global redesign or new
+SHAP comparison flow was added.
+
+### Offline study — separate execution approval required
+
+Research question: **How sensitive is the final classifier to controlled changes
+in transport categories, and how frequently do different raw categories produce an
+unchanged selected model representation?** Payment changes are negative controls.
+
+The study retains original pre-2024 dates/history and uses the existing frozen
+pipeline directly, one original row at a time with customer dtype preserved.
+It does not relax the operational HTTP rule rejecting dates before 2025-05-24.
+No holdout/Kaggle test rows are selected. The final model was fitted on this
+historical population and later eligible rows: results would be **in-sample
+descriptive sensitivity**, not generalization evaluation or causal evidence.
+
+Eligibility requires valid source purchase/history facts and retained known payment
+and transport categories. Missing required facts, invalid values or unsupported
+original categories exclude rows. Exact scalar conversions do not repair
+fractional counts, impute gaps or change dates. First-purchase source facts must
+not contradict zero prior history. The raw predictor/context frame is preserved.
+
+Selection uses **seed 42**, sorting eligible records by SHA256 of
+`42:<original ID>` (ID tie-break) and taking the first 300. IDs must be unique and
+nonmissing. Targets, scores, crossings and effects never influence selection.
+Fingerprints cover source bytes and ordered cohort/sample predictors/context;
+labels are excluded from cohort/sample fingerprints. The whole-source hash is
+an integrity check. Neither IDs nor customer/transaction histories are exported.
+
+| Predefined arm | Transformation / exclusions |
+| --- | --- |
+| identity | No raw change |
+| payment_control | Next category in sorted retained payment vocabulary, cyclically |
+| transport_11 | Replace with Maybe Tomorrow Delivery 11; exclude rows already using it |
+| transport_68 | Replace with Maybe Tomorrow Delivery 68; exclude rows already using it |
+| transport_equivalent | For a nonselected retained baseline code, use the next nonselected retained code cyclically; exclude selected-code baselines |
+
+These fixed transformations are not chosen by predicted benefit. Transport edits
+are hypothetical substitutions, not certified business interventions. The
+known-category/complete-fact sample and repeated customers limit interpretation;
+purchase-level summaries do not establish independent experimental units.
+
+Planned metrics: signed delta mean and 5th/50th/95th percentiles; mean/median
+absolute delta; 25th/75th/95th absolute percentiles and maximum; directional
+crossing counts/rate; unchanged-representation fraction; pair/exclusion counts;
+and discrepancies for identity/payment/equivalence controls. All deltas are
+percentage points. Empty arms report null statistics. Failed controls abort before
+academic outputs are written. No accuracy, profit or causal uncertainty is estimated.
+
+Read-only preflight (no predictions, directories or output files):
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m webapp.backend.scenarios preflight --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1
+~~~
+
+The following **future command requires separate explicit user approval**:
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m webapp.backend.scenarios study --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1
+~~~
+
+Only `manifest.json` and `summary.json` would be written, containing provenance
+and aggregates. No identifying or pair-level purchase records are exported. The
+destination must be a new child of webapp/artifacts/scenario_lab; outside paths
+and existing files/directories are rejected. Exclusive directory/file creation
+occurs after successful calculations and frozen model/state/hash checks. The
+generated study directory is ignored by Git. No real study or final study-output
+write has been executed.
+
+Tests distinguish actual saved-model operational comparisons from read-only study
+selection and a tiny synthetic writer fixture in pytest temporary storage. That
+fixture is not a real-data study or academic finding. Classification/XAI browser
+checks are user-reported; Scenario Lab DOM doubles do not replace manual review.
+
+### Verified implementation and read-only preflight
+
+The complete webapp suite passed **131 tests, no skips**: 91 prior tests plus 40
+Scenario Lab cases. Actual-artifact tests cover both customer types, nullable/unseen
+locked categories, payment/equivalence controls, selected transport changes,
+direct/API equality, locked-history preservation and no fits/model mutation.
+Explicit synthetic probability fixtures cover both inclusive threshold-crossing
+directions. Frontend DOM doubles use actual response data to test frozen snapshots,
+rendering, option/baseline edits during requests and model conflicts.
+
+The suite reports 516 unsuppressed existing deprecation warnings (one Starlette/
+HTTPX and 515 Timestamp.dayofweek occurrences). `pip check`, JavaScript syntax,
+HTML/DOM bindings and documentation links passed. A separate live loopback Uvicorn
+process returned 200 for options/comparisons, 409 for stale identity and 422 for
+unconfirmed terms; existing servers were left untouched. With the declared test
+purchase, identity/payment/equivalent-transport deltas were zero; changing Delivery
+10 to Delivery 11 changed selected representation and probability. These are
+synthetic-input integration checks, not results from the retrospective study.
+All **383 protected file hashes**, including classifier and SHAP reference, match
+preflight. No ML/configuration, Regression, dataset, notebook or historical result
+changed. No dependencies were installed or changed in this phase.
+
+The final read-only study preflight found:
+
+| Item | Verified value |
+| --- | --- |
+| Only source | Project_data/train.csv, restricted to pre-2024 development purchases |
+| Source SHA-256 | 93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5 |
+| Development / eligible / selected | 5,634 / 4,960 / 300 |
+| Category exclusions | 486 missing/nonretained original categories |
+| Fact-validation exclusions | 188 invalid/incomplete purchase or history records |
+| Eligible not sampled | 4,660 |
+| Selected new / returning | 27 / 273 |
+| Selected date range | 2015-07-12 through 2023-12-09 |
+| Cohort fingerprint | 598828d5e4e608ede2306f6846b6a2bac2568f9e9b9b2e23a13ed7e584116df0 |
+| Sample fingerprint | b0f73396c021ae926cd369b4ed39847fb49a0b87d1fe50c4c534defdc0ffb5a3 |
+| Planned identity / payment pairs | 300 / 300 |
+| Planned Delivery 11 / Delivery 68 pairs | 288 / 290; 12 / 10 no-op targets excluded |
+| Planned equivalent-transport pairs | 278; 22 selected-code baselines excluded |
+| Proposed output | webapp/artifacts/scenario_lab/phase4_seed42_v1, confirmed absent |
+
+These are selection/eligibility counts, **not sensitivity results**. The preflight
+did not predict scenarios or create output directories/files. The full study and
+its manifest/summary writes require the user's separate approval checkpoint.
+
+Regression comparisons await its own verified fitted conditional-output contract.
+No estimator, target scale, inverse transform or combined rule is assumed. A
+negative classification must not silently zero conditional spending. Regression,
+Regression XAI and monetary scenarios remain outside Phase 4.
+
 ## Next action
 
 Review this verification record and the local documentation/test commit. Review
-artifact distribution separately; do not commit the binary by implication. Manual
-browser acceptance and future mixed-customer batch semantics remain open.
-Regression, Regression XAI, LIME, scenarios, combined spending and new batch/terminal
-clients remain outside this phase. Stop for review; do not begin another phase.
+artifact distribution separately; do not commit the binary by implication. Review
+Scenario Lab in the browser and the read-only study preflight. Explicitly approve
+the full study before its execution or any final research-output writes.
+Regression, Regression XAI, LIME, monetary scenarios, combined spending and new
+batch/terminal clients remain outside this phase. Stop for review.

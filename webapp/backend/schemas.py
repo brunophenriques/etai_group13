@@ -262,3 +262,47 @@ class GlobalExplanation(Contract):
     groups: list[GroupImportance]
     versions: dict[str, str]
     notes: list[str]
+
+
+ScenarioField = Literal["payment_type", "transport_method"]
+
+
+class ScenarioModification(Contract):
+    field: ScenarioField
+    value: Text
+
+
+class ScenarioRequest(Contract):
+    baseline: PredictionRequest
+    expected_model_id: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    modification: ScenarioModification | None = None
+    terms_unchanged_confirmed: Annotated[bool, Field(strict=True)] = False
+
+
+class ScenarioOptions(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    model_id: str
+    threshold: Annotated[Finite, Field(ge=0, le=1)]
+    categories: dict[ScenarioField, list[str]]
+    notes: list[str]
+
+
+class ScenarioChange(Contract):
+    public_field: str
+    raw_field: str
+    before: str
+    after: str
+
+
+class ScenarioComparison(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    model_id: str
+    threshold: Annotated[Finite, Field(ge=0, le=1)]
+    baseline: ClassificationPrediction
+    alternative: ClassificationPrediction
+    delta_probability_pp: Finite
+    threshold_crossing: Literal["none", "negative_to_positive", "positive_to_negative"]
+    changes: list[ScenarioChange]
+    selected_features_changed: list[str]
+    representation_changed: bool
+    warnings: list[str]

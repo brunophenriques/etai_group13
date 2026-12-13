@@ -7,6 +7,10 @@ let requestVersion = 0;
 let lastSuccessfulPrediction = null;
 let pendingExplanation = null;
 let explanationVersion = 0;
+let scenarioVersion = 0;
+let scenarioBaseline = null;
+let scenarioOptions = null;
+let pendingScenario = null;
 
 const purchaseFields = [
   ['gross_amount', 'Gross amount', 'EUR'], ['net_amount', 'Net amount', 'EUR'],
@@ -165,6 +169,7 @@ function syncContext() {
   field('history.as_of').required = manual;
 }
 function invalidateResult() {
+  resetScenarioBaseline();
   invalidateExplanation();
   requestVersion += 1;
   pendingPrediction?.abort();
@@ -210,6 +215,7 @@ async function fetchJSON(url, options = {}) {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  resetScenarioBaseline();
   invalidateExplanation();
   clearErrors();
   resetResult();
@@ -246,6 +252,7 @@ form.addEventListener('submit', async event => {
       lastSuccessfulPrediction = {purchase: structuredClone(snapshot), classification: structuredClone(data.classification)};
       document.querySelector('#explain-last').disabled = false;
       document.querySelector('#local-explanation-status').textContent = 'Ready to explain this successful prediction.';
+      useScenarioBaseline();
     }
   } catch (error) {
     if (version !== requestVersion) return;
@@ -466,6 +473,194 @@ async function loadGlobalExplanation() {
 
 document.querySelector('#explain-last').addEventListener('click', explainLastPrediction);
 document.querySelector('#load-global-explanation').addEventListener('click', loadGlobalExplanation);
+
+function freezeScenarioSnapshot(value) {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(freezeScenarioSnapshot);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function invalidateScenarioComparison() {
+  scenarioVersion += 1;
+  pendingScenario?.abort();
+  pendingScenario = null;
+  document.querySelector('#scenario-result').hidden = true;
+  document.querySelector('#compare-scenario').disabled = !scenarioBaseline || !scenarioOptions;
+}
+
+function resetScenarioBaseline() {
+  invalidateScenarioComparison();
+  scenarioBaseline = null;
+  scenarioOptions = null;
+  document.querySelector('#scenario-operation').disabled = true;
+  document.querySelector('#scenario-operation').value = 'identity';
+  document.querySelector('#scenario-category').replaceChildren();
+  document.querySelector('#scenario-category').disabled = true;
+  document.querySelector('#scenario-terms').checked = false;
+  document.querySelector('#scenario-terms').disabled = true;
+  document.querySelector('#compare-scenario').disabled = true;
+  document.querySelector('#scenario-baseline-summary').textContent = '';
+  document.querySelector('#scenario-baseline-inputs').textContent = '';
+  document.querySelector('#scenario-status').textContent = 'Run a valid prediction before comparing scenarios.';
+}
+
+function scenarioIsCurrent(version, snapshot) {
+  return version === scenarioVersion && snapshot === scenarioBaseline;
+}
+
+async function useScenarioBaseline() {
+  resetScenarioBaseline();
+  if (!lastSuccessfulPrediction) return;
+  scenarioBaseline = freezeScenarioSnapshot(structuredClone(lastSuccessfulPrediction));
+  const snapshot = scenarioBaseline;
+  const version = scenarioVersion;
+  document.querySelector('#scenario-baseline-summary').textContent =
+    `Locked successful purchase dated ${snapshot.purchase.purchase.purchase_date}; ${snapshot.classification.model_id}.`;
+  document.querySelector('#scenario-baseline-inputs').textContent = JSON.stringify(snapshot.purchase, null, 2);
+  document.querySelector('#scenario-status').textContent = 'Loading model-bound scenario options…';
+  const controller = new AbortController();
+  pendingScenario = controller;
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const {response, data} = await fetchJSON('/api/scenarios/classification/options', {signal: controller.signal});
+    if (!scenarioIsCurrent(version, snapshot)) return;
+    if (!response.ok) throw new Error(data.error?.message || 'Scenario Lab unavailable.');
+    if (data.model_id !== snapshot.classification.model_id || data.threshold !== snapshot.classification.threshold) {
+      throw new Error('The saved model differs from this baseline. Run a fresh prediction.');
+    }
+    if (!Array.isArray(data.categories?.payment_type) || !Array.isArray(data.categories?.transport_method)) {
+      throw new Error('Invalid scenario options contract.');
+    }
+    scenarioOptions = data;
+    document.querySelector('#scenario-operation').disabled = false;
+    document.querySelector('#compare-scenario').disabled = false;
+    document.querySelector('#scenario-status').textContent = 'Ready for an identity control or one approved categorical edit.';
+  } catch (error) {
+    if (!scenarioIsCurrent(version, snapshot)) return;
+    document.querySelector('#scenario-status').textContent = error.name === 'AbortError' ? 'Scenario options timed out. Run a fresh prediction to retry.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (scenarioIsCurrent(version, snapshot)) pendingScenario = null;
+  }
+}
+
+function scenarioOperationChanged() {
+  invalidateScenarioComparison();
+  const operation = document.querySelector('#scenario-operation').value;
+  const select = document.querySelector('#scenario-category');
+  select.replaceChildren();
+  const identity = operation === 'identity';
+  select.disabled = identity;
+  document.querySelector('#scenario-terms').checked = false;
+  document.querySelector('#scenario-terms').disabled = identity;
+  if (!scenarioBaseline || !scenarioOptions) return;
+  if (!identity) {
+    const original = scenarioBaseline.purchase.purchase[operation];
+    const choices = scenarioOptions.categories[operation];
+    if (!choices || !choices.includes(original)) {
+      document.querySelector('#compare-scenario').disabled = true;
+      document.querySelector('#scenario-status').textContent = 'This edit requires a known retained original category. Missing/unseen baseline categories cannot be completed as a scenario.';
+      return;
+    }
+    for (const value of choices) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value === original ? `${value} (unchanged)` : value;
+      select.append(option);
+    }
+    select.value = original;
+  }
+  document.querySelector('#scenario-status').textContent = identity ? 'Identity control: all raw inputs remain unchanged.'
+    : 'Choose a category and confirm unchanged purchase terms. No commercial feasibility is independently established.';
+}
+
+function renderScenarioComparison(data, snapshot) {
+  const before = data.baseline;
+  const after = data.alternative;
+  const expected = snapshot.classification;
+  if (data.model_id !== expected.model_id || before.model_id !== expected.model_id || after.model_id !== expected.model_id
+      || before.probability !== expected.probability || before.decision !== expected.decision
+      || data.threshold !== expected.threshold || before.threshold !== data.threshold || after.threshold !== data.threshold
+      || !Number.isFinite(before.probability) || !Number.isFinite(after.probability)
+      || before.probability < 0 || before.probability > 1 || after.probability < 0 || after.probability > 1
+      || before.decision !== (before.probability >= data.threshold) || after.decision !== (after.probability >= data.threshold)
+      || !Number.isFinite(data.delta_probability_pp)
+      || Math.abs(data.delta_probability_pp - 100 * (after.probability - before.probability)) > 1e-10
+      || data.representation_changed !== (data.selected_features_changed.length > 0)) {
+    throw new Error('Scenario result does not match the successful baseline or saved-model contract. Predict again.');
+  }
+  const crossing = before.decision === after.decision ? 'none' : after.decision ? 'negative_to_positive' : 'positive_to_negative';
+  if (crossing !== data.threshold_crossing) throw new Error('Invalid threshold-crossing result.');
+  const describe = value => `${shapNumber(value.probability * 100)}% repeat probability; ${value.decision ? 'repeat predicted' : 'no repeat predicted'}; saved threshold ${value.threshold}.`;
+  document.querySelector('#scenario-before').textContent = describe(before);
+  document.querySelector('#scenario-after').textContent = describe(after);
+  document.querySelector('#scenario-delta').textContent = `Signed probability difference: ${shapNumber(data.delta_probability_pp)} percentage points (alternative minus baseline).`;
+  document.querySelector('#scenario-crossing').textContent = `Classification decision change: ${crossing.replaceAll('_', ' ')}.`;
+  document.querySelector('#scenario-representation').textContent = data.representation_changed
+    ? 'Selected model representation changed. A probability change need not cross the saved threshold.'
+    : data.changes.length ? 'Raw category changed, but the selected model representation and prediction are unchanged.'
+      : 'Identity control: no raw input or selected representation changed.';
+  renderShapList('#scenario-changes', data.changes, item => `${item.public_field} [${item.raw_field}]: ${item.before} → ${item.after}`);
+  renderShapList('#scenario-selected-changes', data.selected_features_changed, item => item);
+  renderShapList('#scenario-warnings', data.warnings, item => item);
+  document.querySelector('#scenario-result').hidden = false;
+}
+
+async function compareScenario() {
+  if (!scenarioBaseline || !scenarioOptions) return;
+  invalidateScenarioComparison();
+  const snapshot = scenarioBaseline;
+  const version = scenarioVersion;
+  const operation = document.querySelector('#scenario-operation').value;
+  const confirmed = document.querySelector('#scenario-terms').checked;
+  if (operation !== 'identity' && !confirmed) {
+    document.querySelector('#scenario-status').textContent = 'Confirm that every other recorded purchase term remains valid and unchanged.';
+    return;
+  }
+  const request = {baseline: snapshot.purchase, expected_model_id: snapshot.classification.model_id,
+    modification: operation === 'identity' ? null : {field: operation, value: document.querySelector('#scenario-category').value},
+    terms_unchanged_confirmed: confirmed};
+  const controller = new AbortController();
+  pendingScenario = controller;
+  const timer = setTimeout(() => controller.abort(), 10000);
+  document.querySelector('#compare-scenario').disabled = true;
+  document.querySelector('#scenario-status').textContent = 'Comparing two isolated purchases with the same frozen classifier…';
+  try {
+    const {response, data} = await fetchJSON('/api/scenarios/classification', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(request), signal: controller.signal,
+    });
+    if (!scenarioIsCurrent(version, snapshot)) return;
+    if (response.status === 409) {
+      resetScenarioBaseline();
+      document.querySelector('#scenario-status').textContent = data.error?.message || 'Model changed. Run a fresh prediction.';
+      return;
+    }
+    if (!response.ok) throw new Error(data.error?.message || 'Scenario comparison rejected.');
+    renderScenarioComparison(data, snapshot);
+    document.querySelector('#scenario-status').textContent = 'Actual predictive sensitivity only. No causal, retention or revenue recommendation.';
+  } catch (error) {
+    if (!scenarioIsCurrent(version, snapshot)) return;
+    document.querySelector('#scenario-result').hidden = true;
+    document.querySelector('#scenario-status').textContent = error.name === 'AbortError' ? 'Scenario comparison timed out. Retry.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (scenarioIsCurrent(version, snapshot)) {
+      pendingScenario = null;
+      document.querySelector('#compare-scenario').disabled = false;
+    }
+  }
+}
+
+document.querySelector('#scenario-operation').addEventListener('change', scenarioOperationChanged);
+document.querySelector('#scenario-category').addEventListener('change', () => {
+  invalidateScenarioComparison();
+  document.querySelector('#scenario-terms').checked = false;
+  document.querySelector('#scenario-status').textContent = 'Confirm unchanged purchase terms for this alternative category.';
+});
+document.querySelector('#scenario-terms').addEventListener('change', invalidateScenarioComparison);
+document.querySelector('#compare-scenario').addEventListener('click', compareScenario);
 syncContext();
 resetResult();
 navigate();
