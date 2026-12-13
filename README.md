@@ -17,6 +17,14 @@ regression and the wider deployment/explainability work are
 not presented as finished. See the [module map](docs/README.md) for shared code
 versus experimental scripts.
 
+For current delivery gates, see [submission readiness](docs/SUBMISSION_CHECKLIST.md),
+the [technical demonstration](docs/DEMONSTRATION_GUIDE.md), and the
+[Regression handoff requirements](docs/REGRESSION_HANDOFF.md). Classification API,
+SHAP and CLI have provisioned Windows clean-checkout evidence; Regression,
+actual browser/macOS acceptance, distribution permission and final packaging are
+not complete. `python -B -m webapp.submission_check` is a read-only candidate
+inventory, never permission to copy artifacts, create a ZIP or publish models.
+
 - `src/`: operational/shared ML pipeline, evaluation/tuning engines, and classification delivery.
 - `experiments/`: standalone research comparisons and diagnostic entry points.
 - `tests/`: automated verification plus retained legacy assertion/manual-check scripts.

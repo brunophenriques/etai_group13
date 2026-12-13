@@ -5,8 +5,14 @@ complete in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12);
 the entire ETAI project is not. See the [verified result inventory](../results/README.md). Regression has shared
 preprocessing, estimators, and evaluation infrastructure, but no final regression
 recommendation or delivery product is asserted here. Local classification batch
-prediction exists; a production application and complete explainability component
-are not implemented in the inspected source tree.
+prediction exists. The local `webapp/` now implements Classification API and
+local/global SHAP, scenarios and read-only Customer Explorer; Regression/XAI and
+public production hosting are not complete.
+
+Release preparation: [submission checklist](SUBMISSION_CHECKLIST.md),
+[Regression team handoff](REGRESSION_HANDOFF.md), and
+[technical demonstration guide](DEMONSTRATION_GUIDE.md). These distinguish actual
+Windows evidence from pending browser/macOS acceptance, packaging and permissions.
 
 ## Repository boundaries
 
@@ -15,7 +21,7 @@ are not implemented in the inspected source tree.
   and serialized class locations remain stable.
 - **`experiments/` (10 Python files):** standalone research comparisons and
   diagnostics. They call `src.*`; no core module imports these runners.
-- **`tests/` (25 Python files):** automated verification and retained legacy
+- **`tests/`:** automated verification and retained legacy
   assertion/manual checks. The four `check_*.py` print-oriented diagnostics remain
   legacy exceptions; moving them and changing their aggregate runner is outside
   this ten-file migration. No research runner was moved into tests.

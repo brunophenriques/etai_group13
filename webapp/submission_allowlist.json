@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "purpose": "Read-only proposed bundle inventory, not authorization to package or distribute",
+  "source_files": [".gitattributes", ".gitignore", "README.md", "requirements.txt", "config.yaml", "Project_data/train.csv", "Project_data/test.csv", "Project_data/clientes.csv", "Project_data/sample_submission.csv"],
+  "source_directories": ["src", "experiments", "tests", "docs", "notebooks", "results", "webapp"],
+  "excluded_directories": [".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".ipynb_checkpoints", "node_modules", ".idea", ".vscode", "acceptance"],
+  "excluded_prefixes": ["data/cache", "webapp/artifacts", "models"],
+  "excluded_name_patterns": [".env", ".env.*", "*.pyc", "*.pyo", "*.tmp", "*.joblib", "*.zip", "acceptance-*.json", "acceptance-*.log"],
+  "runtime_artifacts": "Only exact paths from the reviewed webapp/artifact_manifest.json; required/optional status is inherited. Never discover arbitrary binaries.",
+  "privacy": "Human approval of data/model recipients and permissions is required. No distribution is authorized by a successful dry run.",
+  "future_regression": "No guessed artifact paths: extend the artifact manifest/policy only after verified team delivery and explicit review."
+}

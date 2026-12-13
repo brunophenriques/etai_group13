@@ -15,6 +15,40 @@ Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
 <code>webapp/</code>; existing ML/configuration/results and other branches are unchanged.
 
+## Submission readiness and maintained acceptance
+
+Start with the [readiness checklist](../docs/SUBMISSION_CHECKLIST.md),
+[Regression handoff](../docs/REGRESSION_HANDOFF.md) and
+[demonstration guide](../docs/DEMONSTRATION_GUIDE.md). The original PDF is still
+needed to confirm exhaustive official rules. Regression/combined terminal delivery,
+Regression XAI, observed browser/macOS acceptance, distribution permissions and
+final packaging remain open. No new Regression contract or prediction is added.
+
+```text
+python -B -m webapp.preflight
+python -B -m webapp.submission_check
+python -B -m webapp.submission_check --json
+python -B -m pytest -q -p no:cacheprovider webapp/tests tests/test_classification_delivery.py
+```
+
+Use this environment's explicit Python path unless activated. `submission_check`
+is standard-library read-only tooling reusing preflight. It inventories tracked
+allowlisted regular source plus exact manifest artifacts, reports exclusions,
+hashes/sizes, missing files and dirty source. It uses Git without optional locks;
+it never stages, copies, packages, loads models, repairs files or downloads data.
+Untracked files are not included. Candidate generated artifacts still require
+human distribution permission. Final packaging needs a reviewed clean commit;
+a successful inventory does not establish full submission readiness.
+
+The Phase 7B.2 disposable harness was reviewed. Its useful localhost lifecycle,
+capability/customer/fixture prediction, local/global SHAP, categorical controls and
+static checks are maintained in `webapp/tests/test_live_acceptance.py`. They use
+real HTTP on a reserved free loopback socket and shut down their own servers.
+Models are hash-verified before startup. The explicit-missing-model test does not
+load a real artifact. CLI/no-clobber and manifest checks reuse existing test modules;
+there is no duplicate framework and no dependency on a retained Temp directory.
+Do not equate these HTTP checks with browser/keyboard/mobile acceptance.
+
 ## Phase 7B.1: safe Classification CLI outputs
 
 The existing Classification CLI now supports `train --output PATH` and
