@@ -1,0 +1,228 @@
+{
+  "format_version": 1,
+  "python": "3.14.5",
+  "dependencies": {
+    "asttokens": "3.0.2",
+    "Boruta": "0.4.3",
+    "catboost": "1.2.10",
+    "cloudpickle": "3.1.2",
+    "colorama": "0.4.6",
+    "comm": "0.2.3",
+    "contourpy": "1.4.0",
+    "cycler": "0.12.1",
+    "debugpy": "1.8.22",
+    "executing": "2.3.0",
+    "fastapi": "0.168.0",
+    "fonttools": "4.67.0",
+    "formulaic": "1.2.2",
+    "httpx": "0.29.0",
+    "interface_meta": "2.0.1",
+    "ipykernel": "7.4.0",
+    "ipython": "9.17.1",
+    "ipython_pygments_lexers": "1.1.1",
+    "jedi": "0.20.1",
+    "joblib": "1.6.0",
+    "jupyter-client": "8.10.0",
+    "jupyter_core": "5.9.1",
+    "kiwisolver": "1.5.1",
+    "lightgbm": "4.7.0",
+    "matplotlib": "3.11.2",
+    "matplotlib-inline": "0.2.2",
+    "mrmr_selection": "0.2.8",
+    "narwhals": "2.27.1",
+    "nbclient": "0.11.0",
+    "nbformat": "5.11.1",
+    "nest-asyncio2": "1.7.4",
+    "numpy": "2.5.5",
+    "optuna": "5.0.0",
+    "packaging": "26.3",
+    "pandas": "3.1.1",
+    "parso": "0.8.7",
+    "patsy": "1.0.3",
+    "pillow": "12.3.0",
+    "platformdirs": "4.13.0",
+    "prompt_toolkit": "3.0.53",
+    "psutil": "7.2.2",
+    "pure_eval": "0.2.4",
+    "pydantic": "2.14.4",
+    "Pygments": "2.21.0",
+    "pyparsing": "3.3.3",
+    "pytest": "9.2.0",
+    "python-dateutil": "2.9.0.post0",
+    "PyYAML": "6.0.3",
+    "pyzmq": "27.2.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "seaborn": "0.13.2",
+    "shap": "0.54.1",
+    "six": "1.17.0",
+    "slicer": "0.0.8",
+    "stack-data": "0.6.3",
+    "statsmodels": "0.15.0",
+    "threadpoolctl": "3.8.0",
+    "tornado": "6.5.10",
+    "traitlets": "5.16.1",
+    "typing_extensions": "4.16.0",
+    "tzdata": "2026.5",
+    "uvicorn": "0.56.0",
+    "wcwidth": "0.9.2",
+    "wrapt": "2.5.1",
+    "xgboost": "3.4.1"
+  },
+  "datasets": [
+    {
+      "id": "config",
+      "path": "config.yaml",
+      "required": true,
+      "hash_mode": "lf",
+      "sha256": "96432f2d1d21995b598271f3411f99c2353dc48dc772f3bb5c4f43bcef5b31a1",
+      "size_bytes": 20941,
+      "depends_on": [],
+      "purpose": "Runtime compatibility checks and regeneration configuration."
+    },
+    {
+      "id": "train",
+      "path": "Project_data/train.csv",
+      "required": true,
+      "hash_mode": "lf",
+      "sha256": "e8598a3402d81ce72966a4585dde79483be779be25542daf47d7a28fa7adc5a5",
+      "size_bytes": 2530562,
+      "depends_on": [],
+      "raw_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
+      "purpose": "SHAP runtime provenance; offline model/reference/study generation."
+    },
+    {
+      "id": "test",
+      "path": "Project_data/test.csv",
+      "required": true,
+      "hash_mode": "lf",
+      "sha256": "2ac176cd1e268a41345055ca3b6250b9b4e35c3095437383955441c38a5c761e",
+      "size_bytes": 380663,
+      "depends_on": [],
+      "purpose": "Configured terminal batch input; not required by web prediction requests."
+    },
+    {
+      "id": "catalogue",
+      "path": "Project_data/clientes.csv",
+      "required": true,
+      "hash_mode": "lf",
+      "sha256": "a2728544cd85f83859ab164199c65bc16601384f8f687e84a76d37409f255740",
+      "size_bytes": 354685,
+      "depends_on": [],
+      "purpose": "Customer Explorer runtime data."
+    },
+    {
+      "id": "sample",
+      "path": "Project_data/sample_submission.csv",
+      "required": true,
+      "hash_mode": "lf",
+      "sha256": "643bf5dae57e191ba762c6c1d76b6795ce06bf8bf67569471988fe74428e8f8a",
+      "size_bytes": 10869,
+      "depends_on": [],
+      "purpose": "Configured terminal batch ID/order contract; not required by web prediction requests."
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "classifier",
+      "path": "models/classification_finalists_logistic_regression.joblib",
+      "required": true,
+      "hash_mode": "raw",
+      "sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+      "size_bytes": 319772,
+      "depends_on": [
+        "train",
+        "config"
+      ],
+      "identity": "finalists/logistic_regression:sha256:28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+      "generation_command": "python -B -m src.classification_delivery train --profile finalists --model logistic_regression",
+      "generation_safety": "Separate approval; destination must be absent. Existing CLI writer can overwrite. Never run during startup/preflight/requests.",
+      "privacy": "Fitted donor history retains 6469 customer/date/category records; trusted academic distribution review required."
+    },
+    {
+      "id": "shap_reference",
+      "path": "webapp/artifacts/classification_explanations.json",
+      "required": true,
+      "hash_mode": "raw",
+      "sha256": "d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8",
+      "size_bytes": 27107,
+      "depends_on": [
+        "classifier",
+        "train"
+      ],
+      "identity": "reference:sha256:5c4ef29c7bd22602a573691d43b98713ceec2673644318a422021583e4a9dc93",
+      "generation_command": "python -B -m webapp.backend.explanations prepare",
+      "generation_safety": "Separate approval; exclusive creation. Do not replace accepted reference.",
+      "metadata": {
+        "format_version": 1,
+        "model_sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+        "source_train_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
+        "global.model_id": "finalists/logistic_regression:sha256:28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+        "global.reference_id": "reference:sha256:5c4ef29c7bd22602a573691d43b98713ceec2673644318a422021583e4a9dc93",
+        "global.cohort.dataset_fingerprint": "4d54ceb9cefd74808d43525ffb71a84bf5d0b7ad8635c0e7a363fe34fb302033",
+        "global.versions": {
+          "python": "3.14.5",
+          "shap": "0.54.1",
+          "slicer": "0.0.8",
+          "numpy": "2.5.5",
+          "pandas": "3.1.1",
+          "scikit-learn": "1.9.1",
+          "scipy": "1.18.1",
+          "joblib": "1.6.0"
+        }
+      }
+    },
+    {
+      "id": "study_manifest",
+      "path": "webapp/artifacts/scenario_lab/phase4_seed42_v1/manifest.json",
+      "required": false,
+      "hash_mode": "raw",
+      "sha256": "9c6e577b16ba5bc2d20797b1f0503935ec49ea648165775395de420a8ecd2c6c",
+      "size_bytes": 4033,
+      "depends_on": [
+        "classifier",
+        "train"
+      ],
+      "generation_command": "python -B -m webapp.backend.scenarios study --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1",
+      "generation_safety": "Historical approved command, NOT a runnable setup step: destination already exists. New study execution/output location requires separate approval.",
+      "metadata": {
+        "model_id": "finalists/logistic_regression:sha256:28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+        "model_sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+        "source_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
+        "dataset_fingerprint": "598828d5e4e608ede2306f6846b6a2bac2568f9e9b9b2e23a13ed7e584116df0",
+        "sample_fingerprint": "b0f73396c021ae926cd369b4ed39847fb49a0b87d1fe50c4c534defdc0ffb5a3",
+        "threshold": 0.425
+      }
+    },
+    {
+      "id": "study_summary",
+      "path": "webapp/artifacts/scenario_lab/phase4_seed42_v1/summary.json",
+      "required": false,
+      "hash_mode": "raw",
+      "sha256": "cbc5dd36bb3a15e5e4edfc29e2df82d09695b3dd4bc7fbfc87617a40bdc48949",
+      "size_bytes": 4197,
+      "depends_on": [
+        "study_manifest"
+      ],
+      "generation_command": "python -B -m webapp.backend.scenarios study --output-dir webapp/artifacts/scenario_lab/phase4_seed42_v1",
+      "generation_safety": "Historical approved command, NOT a runnable setup step: destination already exists. New study execution/output location requires separate approval.",
+      "metadata": {
+        "units": "probability percentage points"
+      }
+    }
+  ],
+  "provenance": {
+    "scope": "Classification local academic application; not complete submission compliance. Regression/terminal combined delivery remain pending. Preflight checks the complete declared bundle, including tracked batch inputs; it is not a minimal API-only environment check.",
+    "trust": "Distribute this reviewed manifest with trusted source. Hashes do not authenticate an untrusted manifest. Preflight never deserializes joblib.",
+    "sizes": "size_bytes is the byte count in hash_mode (LF-normalized for datasets; exact bytes for artifacts). Only CRLF-to-LF is normalized. Train additionally requires the accepted raw SHA-256.",
+    "platform": "Validated local Windows CPython 3.14.5. macOS installation/inference unverified; Git checkout rule independently tested on Windows under LF/CRLF-oriented settings.",
+    "test_dependency": "Node 22.22.3 used for DOM-double tests; not required for API runtime.",
+    "limits": [
+      "No artifact distribution, regeneration, ZIP packaging or CLI safety changes authorized in Phase 7A.",
+      "Direct pinned dependencies are checked; transitive environment is not a complete lockfile.",
+      "Historical experiment metrics are not reproduced by startup. Previously documented LR submission-label equivalence does not imply byte-identical fitted models.",
+      "Study outputs are optional for interactive use; missing optional outputs warn, present corrupted outputs fail integrity checks."
+    ],
+    "reviewed_base_commit": "70da540"
+  }
+}

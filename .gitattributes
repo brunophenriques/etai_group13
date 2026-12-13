@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Preserve the raw training bytes expected by the accepted SHAP reference.
+Project_data/train.csv text eol=crlf

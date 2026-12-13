@@ -119,8 +119,18 @@ Temporal diagnostics identified changes in customer repurchase behavior and prob
 See [Temporal Validation Diagnostics](docs/temporal_validation.md) for the analysis and experimental comparison.
 
 Classification evidence is indexed in [the results inventory](results/README.md).
-Committed submission CSVs are available, but delivery `.joblib` files are ignored
-by Git and the audited checkout has no `models/` directory. `predict` requires a
-compatible saved pipeline: restore one or run the corresponding `train` command
-first. Historical reproduction checks are not a claim that those binaries ship
-with the repository. Training is not part of the saved-results audit.
+Committed submission CSVs are available, but fitted `.joblib` files are ignored
+by Git and are absent from a source-only clone. Trusted artifacts can exist in a
+provisioned local checkout. Do not retrain automatically or overwrite existing
+models/submissions: the current delivery writers can replace destinations.
+
+For the Classification web application, use the reviewed
+[`webapp/artifact_manifest.json`](webapp/artifact_manifest.json) and run
+`python -B -m webapp.preflight` **before loading any provisioned joblib**. The
+preflight verifies hashes/metadata without deserializing models, repairing files
+or downloading artifacts. See [webapp setup](webapp/README.md#phase-7a-preflight-and-provisioned-setup)
+for Python 3.14.5, Windows/macOS instructions and the narrow training-CSV checkout
+rule preserving the accepted SHAP reference. Artifact distribution remains a
+separate approval; historical reproduction checks do not imply binaries ship
+with a clone. Regression delivery/combined terminal commands remain incomplete,
+so complete submission compliance is not claimed.

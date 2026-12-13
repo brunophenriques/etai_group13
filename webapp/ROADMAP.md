@@ -494,3 +494,42 @@ Classification/local-global SHAP/Scenario Lab/Customer Explorer available,
 Logistic Regression threshold 0.425, and Regression/XAI not implemented.
 All 321 protected non-webapp tracked files and model/research artifacts match
 preflight hashes. No ML source, dataset, configuration or accepted output changed.
+
+
+## Phase 7A ? reproducibility foundations
+
+Implemented a reviewed format-1 artifact manifest and standard-library read-only
+preflight (`python -B -m webapp.preflight`, optional `--json`). It checks exact
+Python/direct dependency versions, safe paths, required/optional file status,
+hashes/sizes, source fingerprints and Classification/reference metadata coherence.
+It never deserializes joblib, trains, downloads, repairs or generates artifacts.
+Missing optional research outputs warn; present corrupt files fail integrity checks.
+Model loading and scientific acceptance remain the existing integration suite's job.
+
+The targeted `Project_data/train.csv text eol=crlf` rule was approved conditionally
+and applied only after disposable Git checkout verification under three LF/CRLF
+settings produced the accepted raw SHA-256 and unchanged parsed CSV/blob content.
+No active dataset was rewritten; SHAP fingerprint format and accepted files remain
+unchanged. This is Git-semantics evidence on Windows, not macOS runtime acceptance.
+README setup instructions now distinguish source-only checks from provisioned
+acceptance, trust requirements, version constraints and remaining distribution gaps.
+
+Official requirements include terminal delivery for both tasks, saved prediction
+without retraining, a single-purchase interface, local/global explanations and
+reproducible execution. Regression delivery/verified transformations/XAI and combined
+terminal behavior remain incomplete; no complete-compliance claim is made.
+
+Phase 7B still requires separate decisions/approval for trusted artifact distribution
+and privacy review, any CLI output/overwrite safeguards, clean Windows/macOS setup
+execution, final Regression delivery and eventual ZIP packaging. No binary/model,
+reference or research JSON is committed by Phase 7A. No CLI writer, ML algorithm,
+configuration, historical submission, teammate branch or experimental result changed.
+
+Phase 7A acceptance: **195 passed, no skips** in the complete webapp suite,
+including 35 new preflight cases and existing real Classification/SHAP/scenario
+checks. The 545 existing dependency deprecation warnings remain unsuppressed.
+Real local preflight returned PASS with no errors/warnings; all five source files
+and all four accepted artifacts matched. JavaScript syntax, dependency consistency
+and diff checks passed. Model/reference/study/data/ML integrity is unchanged.
+No macOS installation, clean-clone dependency install, artifact generation,
+packaging, publication or CLI writer modification was performed.

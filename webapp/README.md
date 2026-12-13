@@ -15,7 +15,137 @@ Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
 <code>webapp/</code>; existing ML/configuration/results and other branches are unchanged.
 
+## Phase 7A: preflight and provisioned setup
+
+Phase 7A adds a **trusted metadata manifest and read-only preflight**, not artifact
+distribution. A source-only clone still has no fitted model or SHAP reference.
+Obtain them only through a separately approved trusted channel. Distribute the
+reviewed code and manifest together; a hash in an untrusted manifest is not proof
+of origin. Never load an unknown joblib: deserialization can execute code before
+any fitted-schema validation occurs. No download endpoint or static artifact
+route was added.
+
+`webapp/artifact_manifest.json` format 1 records exact raw artifact hashes/sizes,
+identities, dependency IDs, generation commands and safety restrictions. Model and
+SHAP are required for full Classification/XAI readiness. Study JSONs are optional
+retrospective outputs, not runtime prerequisites. The manifest includes the 66
+existing direct dependency pins and exact Python 3.14.5; it is not a complete
+transitive lockfile. Node 22.22.3 was used for frontend tests, not API runtime.
+It contains aggregate metadata only. The model itself retains fitted donor
+history; artifact-distribution permissions still require review.
+
+Datasets/configuration use SHA-256 after **only CRLF-to-LF normalization**, with
+`size_bytes` measured in that representation; artifact sizes are exact raw bytes.
+This preflight normalization is separate from unchanged SHAP format-1 validation.
+Training data additionally requires its original raw CRLF SHA-256. Reference
+cohort/sample fingerprints are checked as trusted JSON metadata; the preflight
+does not reimplement feature construction or independently rerun those cohorts.
+
+Run from the repository root:
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m webapp.preflight
+.\webapp\.venv\Scripts\python.exe -B -m webapp.preflight --json
+~~~
+
+Exit 0 means declared environment/files/metadata match. Exit 1 means missing
+required files, incompatible dependencies, malformed manifest, wrong fingerprints,
+or corrupt present files. Missing optional study files warn without failing;
+corrupt present study outputs fail integrity verification. The tool uses only the
+standard library and **never deserializes even a matching joblib**. Model identity
+is verified from its approved byte hash and the paired reference metadata. Real
+model loading, inference and SHAP reconstruction require the separate suite below.
+Do not treat a passing preflight as successful model inference or full submission
+compliance. Missing files must be provisioned; no automatic repair occurs.
+
+**Narrow line-ending policy:** `.gitattributes` now specifies
+`Project_data/train.csv text eol=crlf`. Before applying it, a disposable Git index
+and checkout reproduced the accepted raw SHA-256 under `core.autocrlf=false` with
+`core.eol=lf`, `core.autocrlf=input` with LF, and `core.autocrlf=true` with CRLF.
+All produced 2,537,097-byte CRLF files, identical parsed CSV records, and the same
+unchanged LF Git blob. The active CSV was not rewritten. This resolves the
+checkout-policy ambiguity for future Git checkouts without changing accepted
+reference bytes or validation. Existing LF checkouts and source archives can
+still fail: use a fresh checkout with the reviewed attributes, verify the hash,
+and never bypass checks or force-reset existing work. No unrelated normalization
+was performed. Actual macOS installation/execution remains unverified.
+
+Windows PowerShell, **new environment only**, from the repository root:
+
+~~~powershell
+py -3.14 --version  # Must report 3.14.5; do not silently substitute another patch.
+py -3.14 -m venv webapp/.venv
+.\webapp\.venv\Scripts\python.exe -m pip install -r webapp/requirements.txt
+.\webapp\.venv\Scripts\python.exe -B -m pip check
+# Provision separately approved trusted artifacts at the manifest paths.
+.\webapp\.venv\Scripts\python.exe -B -m webapp.preflight
+.\webapp\.venv\Scripts\python.exe -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
+~~~
+
+macOS equivalents, **not installation/runtime verified**:
+
+~~~bash
+python3.14 --version  # Must report 3.14.5.
+python3.14 -m venv webapp/.venv
+webapp/.venv/bin/python -m pip install -r webapp/requirements.txt
+webapp/.venv/bin/python -B -m pip check
+# Provision separately approved trusted artifacts at the manifest paths.
+webapp/.venv/bin/python -B -m webapp.preflight
+webapp/.venv/bin/python -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
+~~~
+
+Wheel availability does not establish a successful macOS install, native library
+resolution or numerical equivalence. Dependencies must be tested on the intended
+architecture/OS. Use `Get-FileHash ... -Algorithm SHA256` on Windows or
+`shasum -a 256 ...` on macOS for independent raw artifact checks.
+
+The full suite also requires Git for disposable checkout tests.
+
+With the server running, inspect `/api/health` and `/api/capabilities` (PowerShell:
+`Invoke-RestMethod http://127.0.0.1:8000/api/capabilities`; macOS:
+`curl -fsS http://127.0.0.1:8000/api/capabilities`). Health alone is insufficient:
+Classification, both Classification explanation capabilities, scenarios and
+Customer Explorer must report available; Regression/XAI must remain not implemented.
+In the browser, submit explicitly known first-purchase facts or a valid returning
+snapshot; request a local explanation, load Model drivers, run identity then an
+eligible categorical scenario with confirmation, and search/select a catalogue
+customer. Verify that changes clear stale results; no history is reconstructed.
+
+Automated real-artifact acceptance, with Node installed:
+
+~~~powershell
+.\webapp\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider webapp/tests
+node --check webapp/frontend/app.js
+node --check webapp/frontend/customers.js
+~~~
+
+On macOS substitute `webapp/.venv/bin/python`; require no skipped acceptance tests.
+For source-only checks, `python -B -m pytest -q -p no:cacheprovider
+webapp/tests/test_preflight.py webapp/tests/test_api.py` uses temporary bundles and
+an explicitly absent classifier. It does not establish actual-model acceptance.
+The full suite covers direct/API equivalence, saved threshold, no-fit/immutability,
+SHAP reconstruction, locked scenarios and catalogue lookup. Manual browser review
+remains separate from DOM doubles.
+
+Generation commands in the manifest are provenance, **not setup instructions**.
+The training writer can overwrite models; the batch writer can overwrite recorded
+submissions. Neither was changed. SHAP preparation and study execution require
+absent destinations and separate approval; the accepted study path already exists.
+No training, reference regeneration, study rerun, ZIP creation or distribution
+occurs in preflight. Previously documented LR submission-label/CSV equivalence
+is not new reproduction of historical scores or byte-identical fitted artifacts.
+
+The project requires terminal delivery for both tasks, prediction without
+retraining, a single-purchase interface, local/global explanations and reproducible
+execution. Regression delivery, its verified input/target/transformation contract,
+Regression XAI and combined terminal behavior remain pending. Phase 7A does not
+establish complete submission compliance or define a speculative gating rule.
+
 ## Phase 6: local validation and clean-clone limitations
+
+Historical Phase 6 status: the Phase 7A section above supersedes its unresolved
+checkout-policy discussion; artifact provisioning and actual macOS acceptance
+remain pending.
 
 The application is validated locally, **not yet fully reproducible from a clean
 clone without trusted artifact provisioning**. The model, SHAP reference and
