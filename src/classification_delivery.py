@@ -12,6 +12,7 @@ This is a local batch CLI, not a production API, UI, or regression delivery serv
 
 import argparse
 from copy import deepcopy
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -24,8 +25,20 @@ from src.imputation import TaskPipeline
 from src.preprocessing import prepare_rows
 
 
+def require_new_output(path):
+    """Reject existing files, directories and dangling symlinks before expensive work.
+
+    This early check is advisory; write_atomic performs exclusive publication too.
+    Explicit relative paths follow the caller's working directory.
+    """
+    path = Path(path)
+    if os.path.lexists(path):
+        raise FileExistsError(f"Output already exists: {path}. Refusing to overwrite; choose a new --output path.")
+    return path
+
+
 def write_atomic(path, write):
-    """Replace an output only after its complete temporary file is written.
+    """Publish a complete output exclusively using a same-directory hard link.
 
     Parameters:
         path: Destination Path; its parent directory is created if needed.
@@ -33,18 +46,28 @@ def write_atomic(path, write):
             there.
 
     Returns:
-        None; replaces path and removes the temporary file when present.
+        None; creates path only when absent and removes the temporary file.
 
     Notes:
-        A failed writer must not expose a partial model/submission as the final
-        artifact; the original writer exception propagates.
+        Linking publishes complete bytes without a replace/check race on Windows
+        and POSIX filesystems supporting hard links. Unsupported filesystems fail
+        closed; there is no overwrite fallback. Abrupt termination may leave a
+        temporary file. This is atomic visibility, not power-loss durability.
     """
+    path = require_new_output(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         temporary_path = Path(temporary.name)
     try:
         write(temporary_path)
-        temporary_path.replace(path)
+        try:
+            os.link(temporary_path, path)
+        except FileExistsError as error:
+            raise FileExistsError(f"Output appeared before publication: {path}. Refusing to overwrite; choose a new --output path.") from error
+        except OSError as error:
+            raise OSError(error.errno,
+                "Exclusive publication requires hard-link support and permission on the output filesystem; "
+                "no overwrite fallback was attempted. Choose a supported local output directory", str(path)) from error
     finally:
         temporary_path.unlink(missing_ok=True)
 
@@ -114,12 +137,14 @@ def delivery_config(config, model_name, *, profile="legacy"):
     return selected
 
 
-def train_classifier(config):
+def train_classifier(config, *, output=None):
     """Refit and save the selected classifier using labels available before test start.
 
     Parameters:
         config: Selected delivery profile, training path, targets, and horizon/start
             settings.
+        output: Optional destination, relative to the working directory or absolute.
+            Defaults to the configured project-root model path. Must not exist.
 
     Returns:
         Path: Saved complete TaskPipeline artifact.
@@ -129,6 +154,7 @@ def train_classifier(config):
         horizon < prediction_start. Fits preparation and model together; submission
         refitting may include former holdout rows but creates no new evaluation score.
     """
+    path = require_new_output(output if output is not None else model_path(config))
     delivery = config["classification_delivery"]
     start = pd.Timestamp(delivery["prediction_start"])
     horizon = pd.Timedelta(days=config["validation"]["target_horizon_days"])
@@ -144,18 +170,20 @@ def train_classifier(config):
 
     pipeline = TaskPipeline(config, "classification", delivery["model"])
     pipeline.fit(train, model_parameters=delivery.get("parameters"))
-    path = model_path(config)
     write_atomic(path, lambda temporary: joblib.dump(pipeline, temporary))
     print(f"Trained on {len(train)} purchases through {train[date].max():%Y-%m-%d}.")
     print(f"Saved classifier: {path}")
     return path
 
 
-def write_submission(config):
+def write_submission(config, *, artifact=None, output=None):
     """Generate an ordered binary submission from a saved classifier.
 
     Parameters:
         config: Artifact/test/sample/output paths for the invoked profile.
+        artifact: Optional trusted fitted pipeline path; defaults to model_path.
+        output: Optional absent CSV destination. Explicit relative paths use the
+            working directory; the default remains project-root-relative.
 
     Returns:
         Path: Atomically written submission CSV.
@@ -166,7 +194,9 @@ def write_submission(config):
         finite probability per ID; does not refit or use labels.
     """
     delivery = config["classification_delivery"]
-    pipeline = joblib.load(model_path(config))
+    path = require_new_output(output if output is not None else
+        PROJECT_ROOT / config["paths"]["results"] / delivery["submission_file"])
+    pipeline = joblib.load(Path(artifact) if artifact is not None else model_path(config))
     fitted_config = pipeline.config
     target = fitted_config["columns"]["classification_target"]
     threshold = fitted_config["modeling"]["evaluation"]["classification_threshold"]
@@ -195,7 +225,6 @@ def write_submission(config):
         raise ValueError("Expected one finite repeat-purchase probability per ID.")
     submission = sample.assign(**{target: (probabilities >= threshold).astype(int)})
 
-    path = PROJECT_ROOT / config["paths"]["results"] / delivery["submission_file"]
     write_atomic(path, lambda temporary: submission.to_csv(temporary, index=False))
     print(f"Saved {len(submission)} predictions at threshold {threshold:.3f}: {path}")
     return path
@@ -215,19 +244,26 @@ def main():
     parser.add_argument("command", choices=["train", "predict"])
     parser.add_argument("--profile", choices=["legacy", "finalists"], default="legacy")
     parser.add_argument("--model", help="Select a configured model (legacy default: Random Forest).")
+    parser.add_argument("--artifact", type=Path, help="Prediction only: trusted saved pipeline (default: configured model path).")
+    parser.add_argument("--output", type=Path, help="New model/CSV destination; relative paths use the working directory. Existing outputs are never replaced.")
     args = parser.parse_args()
     if args.profile == "finalists" and args.model is None:
         parser.error("--profile finalists requires --model.")
+    if args.command == "train" and args.artifact is not None:
+        parser.error("--artifact is only valid for predict; train writes a new --output.")
     config = load_config()
     if args.model:
         try:
             config = delivery_config(config, args.model, profile=args.profile)
         except ValueError as error:
             parser.error(str(error))
-    if args.command == "train":
-        train_classifier(config)
-    else:
-        write_submission(config)
+    try:
+        if args.command == "train":
+            train_classifier(config, output=args.output)
+        else:
+            write_submission(config, artifact=args.artifact, output=args.output)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

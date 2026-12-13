@@ -15,6 +15,67 @@ Branch: <code>bruno-etai-webapp</code>. Phase 1 is commit <code>413ae31</code>.
 Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are in
 <code>webapp/</code>; existing ML/configuration/results and other branches are unchanged.
 
+## Phase 7B.1: safe Classification CLI outputs
+
+The existing Classification CLI now supports `train --output PATH` and
+`predict --artifact PATH --output PATH`. Without these options, configured
+project-root paths are unchanged. Explicit relative paths use the caller's working
+directory; quote paths containing spaces. The default profile remains `legacy`;
+`--profile finalists` requires `--model`. `--artifact` is prediction-only.
+
+Both commands refuse existing destinations before loading training data or the
+prediction pipeline. A final same-directory hard-link publication atomically
+creates a complete file only if the destination remains absent. Concurrent writes
+cannot replace it. Temporary files are cleaned on ordinary failures. Unsupported
+hard-link filesystems/permissions fail with an actionable error, never a replace
+fallback. There is no force-overwrite flag. Abrupt termination can leave an orphan
+temporary file; power-loss durability is not promised.
+
+Windows examples (repository root; destinations must be absent):
+
+~~~powershell
+# Deliberate new training run only; never regenerate the accepted artifact implicitly.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+# Predict from the trusted accepted artifact without fitting; write a new CSV.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+~~~
+
+macOS/Linux equivalents, not a claim of clean-install/runtime acceptance:
+
+~~~bash
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+~~~
+
+The saved pipeline owns preprocessing and threshold; CSV schema remains
+`ID,repeat_purchase_90d`, ordered by sample IDs. The accepted LR threshold stays
+0.425. A new artifact path changes physical output location, not the fitted
+configuration. Only supply trusted joblib files; verify accepted files with the
+reviewed manifest/preflight before loading. Fresh artifacts require separate
+review and provenance/SHAP compatibility assessment before application use.
+
+The unchanged Phase 7A manifest describes the earlier writer's overwrite risk as
+historical provenance. This section supersedes that warning for the current CLI;
+accepted hashes and manifest bytes were not modified. No artifact was retrained,
+reference regenerated, submission replaced, environment created or bundle packaged
+in Phase 7B.1. Regression and combined delivery remain pending.
+
+Delivery verification uses temporary destinations:
+`python -B -m pytest -q -p no:cacheprovider tests/test_classification_delivery.py`.
+The real-artifact case verifies the accepted hash before loading, prohibits fit,
+compares probabilities/labels/order and checks model and historical-file integrity.
+The webapp suite and preflight remain separate required checks.
+
+Phase 7B.1 verification: the complete webapp plus delivery suite passed **217
+tests, no skips** (551 dependency deprecation warnings). A final 22-test delivery
+rerun also passed, including a real CLI subprocess writing only a temporary CSV
+and refusing its second write. All 986 batch labels matched the recorded LR
+submission; direct versus delivery probability arrays were exactly equal at the
+saved 0.425 threshold, with fitting prohibited and model state unchanged.
+Preflight, dependency consistency and JavaScript syntax checks passed. Accepted
+model/reference/study/data/configuration/historical-result hashes are unchanged.
+No accepted model was retrained or submission overwritten.
+
 ## Phase 7A: preflight and provisioned setup
 
 Phase 7A adds a **trusted metadata manifest and read-only preflight**, not artifact
@@ -128,8 +189,8 @@ SHAP reconstruction, locked scenarios and catalogue lookup. Manual browser revie
 remains separate from DOM doubles.
 
 Generation commands in the manifest are provenance, **not setup instructions**.
-The training writer can overwrite models; the batch writer can overwrite recorded
-submissions. Neither was changed. SHAP preparation and study execution require
+At Phase 7A, the writers could overwrite models/submissions. Phase 7B.1 above
+now protects existing outputs; generation remains a separately authorized action. SHAP preparation and study execution require
 absent destinations and separate approval; the accepted study path already exists.
 No training, reference regeneration, study rerun, ZIP creation or distribution
 occurs in preflight. Previously documented LR submission-label/CSV equivalence
@@ -216,8 +277,8 @@ fits a new artifact; `webapp.backend.explanations prepare` writes a reference;
 `webapp.backend.scenarios study` writes research outputs. Do not run these to
 repair a missing-file error without separate approval. Before any approved run,
 verify branch, inputs, environment, hashes and that the destination does not
-exist. The Classification writer can replace a destination: an explicit absence
-check is essential. Reference/study writers reject existing destinations; do not
+exist. The Phase 6 writer could replace destinations; Phase 7B.1 now enforces
+no-clobber publication as described above. Reference/study writers reject existing destinations; do not
 delete accepted files to bypass protection. Use only a newly approved output
 location. No artifact was regenerated in Phase 6.
 
@@ -461,7 +522,7 @@ Exact command executed, exit code 0:
 .\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression
 ~~~
 
-The existing CLI atomically replaces its destination, so the pre-execution absence
+At that historical provisioning run, the CLI atomically replaced destinations, so the pre-execution absence
 guard was mandatory. The destination now exists: do not rerun this command or
 overwrite it. No training configuration or ML source was changed.
 

@@ -110,6 +110,58 @@ Prediction loads that pipeline and its saved threshold and writes
 The `legacy` profile reproduces the earlier submissions. See the [classification summary](docs/classification.md)
 for the results, configurations and earlier commands.
 
+## Classification CLI output safety
+
+Training fits a new pipeline; prediction loads an existing trusted pipeline and
+never fits. Omitted path arguments retain the configured project-root defaults.
+For the finalists Logistic Regression these are
+`models/classification_finalists_logistic_regression.joblib` and
+`results/kaggle_submission_finalists_logistic_regression.csv`. Existing destinations
+(including the committed submissions) now cause refusal; use a new `--output`.
+The CSV remains `ID,repeat_purchase_90d` in sample-submission order, with the
+saved decision threshold (0.425 for the accepted Logistic Regression).
+
+Arguments:
+
+- `train [--profile legacy|finalists] [--model NAME] [--output PATH]`
+- `predict [--profile legacy|finalists] [--model NAME] [--artifact PATH] [--output PATH]`
+
+The existing default profile is `legacy`; `finalists` still requires `--model`.
+`--artifact` is valid only for prediction. Explicit relative paths use the current
+working directory; absolute paths are accepted. Paths containing spaces must be
+quoted. Selecting another output does not change model parameters or the saved
+training configuration. Only load trusted joblib files after verifying their hash.
+
+Windows PowerShell examples from the repository root:
+
+```powershell
+# New fitted artifact only: requires a deliberate training decision and absent destination.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+# Saved accepted model, new CSV; no retraining.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+```
+
+macOS/Linux equivalents (platform installation/inference acceptance remains separate):
+
+```bash
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+```
+
+These examples do not authorize regeneration of accepted artifacts. Choose a new
+name if an example destination already exists; do not delete accepted files to
+make commands succeed. Repeating a completed command refuses its output.
+
+Publication writes a complete same-directory temporary file, closes it, then
+creates an exclusive hard link at the destination. A concurrent destination is
+never replaced. Ordinary failures remove temporary files. Filesystems without
+hard-link support/permission fail clearly with no overwrite fallback; use a
+supported local filesystem. Abrupt termination may leave a temporary file.
+Atomic visibility does not promise durability after power loss.
+
+Regression delivery and combined terminal outputs remain pending; this CLI is
+Classification-only and is not replaced by the web interface.
+
 ## Temporal Validation
 
 The project uses expanding-window temporal cross-validation (2020–2023) with a 90-day target-availability embargo.
@@ -122,7 +174,8 @@ Classification evidence is indexed in [the results inventory](results/README.md)
 Committed submission CSVs are available, but fitted `.joblib` files are ignored
 by Git and are absent from a source-only clone. Trusted artifacts can exist in a
 provisioned local checkout. Do not retrain automatically or overwrite existing
-models/submissions: the current delivery writers can replace destinations.
+models/submissions: delivery now refuses existing destinations before work and at
+exclusive publication. There is no force-overwrite option.
 
 For the Classification web application, use the reviewed
 [`webapp/artifact_manifest.json`](webapp/artifact_manifest.json) and run
