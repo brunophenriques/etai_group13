@@ -172,6 +172,9 @@
                   </label>
                 </div>
                 <p class="field-hint">Use information available at this purchase. Amount payable is the current purchase value, not predicted future spend.</p>
+                <p class="field-hint" id="purchase-category-help">Payment and transport suggestions do not fill missing values. Categorical scenarios require a known retained original category.</p>
+                <datalist id="purchase-payment_type-suggestions"></datalist>
+                <datalist id="purchase-transport_method-suggestions"></datalist>
               </fieldset>
               <details class="advanced">
                 <summary>
@@ -378,6 +381,7 @@
           <article class="panel">
             <h2>Baseline and approved modification</h2>
             <p id="scenario-status" role="status" aria-live="polite">Run a valid prediction before comparing scenarios.</p>
+            <p id="scenario-requirements" role="status" aria-live="polite">Run a valid prediction before comparing scenarios.</p>
             <p id="scenario-baseline-summary"></p>
             <details><summary>Locked baseline inputs (exact submitted values)</summary><pre id="scenario-baseline-inputs"></pre></details>
             <label class="field">Operation
@@ -390,10 +394,11 @@
             <label class="field">Alternative retained category
               <select id="scenario-category" disabled></select>
             </label>
+            <p id="scenario-original-category"></p>
             <label class="field"><input type="checkbox" id="scenario-terms" disabled>
               I confirm that this proposed category change leaves all other recorded purchase terms valid and unchanged.
             </label>
-            <p>This is your assumption. The application cannot independently verify commercial feasibility, pricing, delivery availability or joint-distribution support.</p>
+            <p>Confirmation is required for every categorical change, after choosing a replacement. Identity needs no confirmation. This is your assumption: the application cannot independently verify commercial feasibility, pricing, delivery availability or joint-distribution support.</p>
             <button type="button" class="primary-button" id="compare-scenario" disabled>Compare with baseline</button>
           </article>
           <article class="panel" id="scenario-result" hidden>

@@ -241,59 +241,141 @@ def test_study_writer_synthetic_double_only(tmp_path, monkeypatch):
     pd.testing.assert_frame_equal(sample,original)
 
 
-def test_frontend_actual_results_snapshot_and_stale_dom_double(actual_scenarios, first_purchase):
+@pytest.mark.parametrize("kind", ["new", "returning"])
+@pytest.mark.parametrize("operation", ["payment_type", "transport_method"])
+def test_frontend_actual_results_snapshot_and_stale_dom_double(actual_scenarios, first_purchase, returning, kind, operation):
     node = shutil.which("node")
     if not node: pytest.skip("Node unavailable: presentation unit test blocked")
     service = actual_scenarios
-    first_purchase.purchase.payment_type = service.categories["payment_type"][0]
-    result = service.compare(scenario_request(service, first_purchase, "payment_type", service.categories["payment_type"][1])).model_dump(mode="json")
-    snapshot = {"purchase":first_purchase.model_dump(mode="json"),"classification":result["baseline"]}
+    purchase = first_purchase if kind == "new" else returning
+    purchase.purchase.payment_type = service.categories["payment_type"][0]
+    purchase.purchase.transport_method = "Maybe Tomorrow Delivery 10"
+    target = service.categories["payment_type"][1] if operation == "payment_type" else "Maybe Tomorrow Delivery 11"
+    result = service.compare(scenario_request(service, purchase, operation, target)).model_dump(mode="json")
+    identity = service.compare(scenario_request(service, purchase)).model_dump(mode="json")
+    snapshot = {"purchase":purchase.model_dump(mode="json"),"classification":result["baseline"]}
     source = (Path(__file__).resolve().parents[1] / "frontend/app.js").read_text(encoding="utf-8")
-    names = ("shapNumber","renderShapList","freezeScenarioSnapshot","invalidateScenarioComparison","resetScenarioBaseline","scenarioIsCurrent","useScenarioBaseline","scenarioOperationChanged","renderScenarioComparison","compareScenario")
+    names = ("shapNumber","renderShapList","freezeScenarioSnapshot","invalidateScenarioComparison","syncScenarioReadiness","resetScenarioBaseline","scenarioIsCurrent","useScenarioBaseline","scenarioOperationChanged","scenarioCategoryChanged","scenarioErrorMessage","loadPurchaseCategorySuggestions","renderScenarioComparison","compareScenario")
     functions = "\n".join(re.search(r"^(?:async )?function "+name+r"\([^)]*\) \{.*?^\}",source,re.S|re.M).group() for name in names)
     script = r'''
 const vm=require('node:vm'); const assert=require('node:assert/strict');
 const fixture=JSON.parse(require('node:fs').readFileSync(0,'utf8')); const elements={};
 function element(){return {textContent:'',value:'identity',checked:false,disabled:false,hidden:true,children:[],
-replaceChildren(...v){this.children=v;},append(v){this.children.push(v);}};}
-let resolver;let posted;
-const context={fixture,structuredClone,AbortController,setTimeout,clearTimeout,document:{querySelector(id){return elements[id] ||= element();},createElement:element},
-fetchJSON(url,options){posted=options;return new Promise(resolve=>{resolver=resolve;});}};
+attributes:{},setAttribute(k,v){this.attributes[k]=v;},replaceChildren(...v){this.children=v;},append(v){this.children.push(v);}};}
+let resolver;let posted;let calls=0;
+const fields={};
+const context={fixture,structuredClone,AbortController,setTimeout,clearTimeout,document:{querySelector(id){if(!elements[id]){elements[id]=element();elements[id].id=id.slice(1);}return elements[id];},createElement:element},
+field(name){return fields[name] ||= element();},
+fetchJSON(url,options){calls++;posted=options;return new Promise(resolve=>{resolver=resolve;});}};
 vm.createContext(context);
 vm.runInContext('let lastSuccessfulPrediction=fixture.snapshot; let scenarioBaseline=null; let scenarioOptions=null; let scenarioVersion=0; let pendingScenario=null;',context);
 '''
     script += "vm.runInContext("+json.dumps(functions)+",context);\n"
     script += r'''
 (async()=>{
+// Suggestions preserve both missing and existing input values; no auto-fill.
+context.field('purchase.payment_type').value='';
+context.field('purchase.transport_method').value='EXPLICIT MANUAL VALUE';
+let suggestions=context.loadPurchaseCategorySuggestions();
+resolver({response:{ok:true},data:fixture.options});await suggestions;
+assert.equal(context.field('purchase.payment_type').value,'');
+assert.equal(context.field('purchase.transport_method').value,'EXPLICIT MANUAL VALUE');
+assert.equal(elements['#purchase-payment_type-suggestions'].children.length,fixture.options.categories.payment_type.length);
+assert.equal(elements['#purchase-transport_method-suggestions'].children.length,fixture.options.categories.transport_method.length);
+assert.equal(context.field('purchase.transport_method').attributes.list,'purchase-transport_method-suggestions');
+assert(!JSON.stringify(fixture.snapshot).includes('EXPLICIT MANUAL VALUE'));
+// Missing and unseen originals: every control transition must remain ineligible.
+for (const original of [null,'UNSEEN ORIGINAL']) {
+  vm.runInContext('lastSuccessfulPrediction=structuredClone(fixture.snapshot)',context);
+  context.originalForTest=original;
+  vm.runInContext('lastSuccessfulPrediction.purchase.purchase[fixture.operation]=originalForTest',context);
+  let loading=context.useScenarioBaseline();
+  resolver({response:{ok:true},data:fixture.options});await loading;
+  elements['#scenario-operation'].value=fixture.operation;context.scenarioOperationChanged();
+  assert.equal(elements['#scenario-category'].disabled,true);
+  assert.equal(elements['#scenario-terms'].disabled,true);
+  assert.equal(elements['#compare-scenario'].disabled,true);
+  assert.match(elements['#scenario-requirements'].textContent,/known retained original/);
+  elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
+  assert.equal(elements['#scenario-terms'].checked,false);
+  assert.equal(elements['#compare-scenario'].disabled,true);
+  const previousCalls=calls;await context.compareScenario();assert.equal(calls,previousCalls);
+}
+vm.runInContext('lastSuccessfulPrediction=fixture.snapshot',context);
 let action=context.useScenarioBaseline();
 resolver({response:{ok:true},data:fixture.options});await action;
 assert.equal(elements['#compare-scenario'].disabled,false);
 assert.equal(vm.runInContext('Object.isFrozen(scenarioBaseline.purchase.purchase)',context),true);
-elements['#scenario-operation'].value='payment_type';context.scenarioOperationChanged();
+elements['#scenario-operation'].value=fixture.operation;context.scenarioOperationChanged();
+assert.equal(elements['#scenario-category'].disabled,false);
+assert.equal(elements['#scenario-terms'].disabled,false);
+assert.equal(elements['#scenario-category'].value,'');
+assert.equal(elements['#scenario-category'].children[0].textContent,'Choose an alternative category');
+assert.equal(elements['#scenario-category'].children[0].disabled,true);
+assert.equal(elements['#compare-scenario'].disabled,true);
+elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
+assert.equal(elements['#compare-scenario'].disabled,true); // No replacement yet.
 elements['#scenario-category'].value=fixture.result.changes[0].after;
-elements['#scenario-terms'].checked=true;
+context.scenarioCategoryChanged();assert.equal(elements['#scenario-terms'].checked,false);
+assert.equal(elements['#compare-scenario'].disabled,true);
+elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
+assert.equal(elements['#compare-scenario'].disabled,false);
+elements['#scenario-terms'].checked=false;context.invalidateScenarioComparison();
+assert.equal(elements['#compare-scenario'].disabled,true);
+elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
+// An explicit backend 422 remains visible after readiness is recomputed.
+action=context.compareScenario();
+assert.equal(elements['#compare-scenario'].disabled,true);
+resolver({response:{ok:false,status:422},data:{error:{message:'Review the category',fields:{'modification.value':'Replacement not permitted'}}}});await action;
+assert.match(elements['#scenario-status'].textContent,/modification.value: Replacement not permitted/);
+assert.equal(elements['#scenario-result'].hidden,true);
+assert.equal(elements['#compare-scenario'].disabled,false);
 action=context.compareScenario();
 assert.deepEqual(JSON.parse(posted.body).baseline,fixture.snapshot.purchase);
 resolver({response:{ok:true},data:fixture.result});await action;
 assert.equal(elements['#scenario-result'].hidden,false);
-assert.match(elements['#scenario-delta'].textContent,/0 percentage points/);
-assert.match(elements['#scenario-representation'].textContent,/Raw category changed/);
-action=context.compareScenario();context.invalidateScenarioComparison(); // Option edit during request.
+assert.match(elements['#scenario-delta'].textContent,/percentage points/);
+assert.equal(elements['#scenario-representation'].textContent.includes('Raw category changed'),!fixture.result.representation_changed);
+action=context.compareScenario();const cancelledSignal=posted.signal;
+context.scenarioCategoryChanged(); // Replacement edit during request.
+assert.equal(cancelledSignal.aborted,true);
 resolver({response:{ok:true},data:fixture.result});await action;
 assert.equal(elements['#scenario-result'].hidden,true);
+assert.equal(elements['#compare-scenario'].disabled,true);
+elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
 action=context.compareScenario();context.resetScenarioBaseline(); // Baseline replaced/reset.
 resolver({response:{ok:true},data:fixture.result});await action;
 assert.equal(elements['#scenario-result'].hidden,true);
 assert.equal(elements['#compare-scenario'].disabled,true);
 action=context.useScenarioBaseline();resolver({response:{ok:true},data:fixture.options});await action;
-elements['#scenario-operation'].value='identity';action=context.compareScenario();
+elements['#scenario-operation'].value=fixture.operation;context.scenarioOperationChanged();
+elements['#scenario-category'].value=fixture.result.changes[0].after;context.scenarioCategoryChanged();
+elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
+action=context.compareScenario();const operationSignal=posted.signal;
+elements['#scenario-operation'].value='identity';context.scenarioOperationChanged();
+assert.equal(operationSignal.aborted,true);
+resolver({response:{ok:true},data:fixture.result});await action;
+assert.equal(elements['#scenario-result'].hidden,true);
+assert.equal(elements['#compare-scenario'].disabled,false);
+action=context.useScenarioBaseline();resolver({response:{ok:true},data:fixture.options});await action;
+elements['#scenario-operation'].value=fixture.operation;context.scenarioOperationChanged();
+assert.equal(elements['#compare-scenario'].disabled,true);
+elements['#scenario-operation'].value='identity';context.scenarioOperationChanged();
+assert.equal(elements['#scenario-terms'].disabled,true);
+assert.equal(elements['#compare-scenario'].disabled,false);
+action=context.compareScenario();resolver({response:{ok:true},data:fixture.identity});await action;
+assert.match(elements['#scenario-representation'].textContent,/Identity control/);
+action=context.compareScenario();
 resolver({response:{ok:false,status:409},data:{error:{message:'Run a fresh prediction'}}});await action;
 assert.equal(elements['#scenario-result'].hidden,true);
 assert.equal(elements['#compare-scenario'].disabled,true);
 assert.equal(elements['#scenario-status'].textContent,'Run a fresh prediction');
+action=context.useScenarioBaseline();context.resetScenarioBaseline();
+resolver({response:{ok:true},data:fixture.options});await action;
+assert.equal(elements['#scenario-operation'].disabled,true); // Stale options cannot revive a baseline.
 assert(!fixture.source.includes('localStorage')&&!fixture.source.includes('sessionStorage'));
 })().catch(error=>{console.error(error);process.exitCode=1;});
 '''
     completed = subprocess.run([node,"-e",script],input=json.dumps({"snapshot":snapshot,"result":result,
-        "options":service.options().model_dump(mode="json"),"source":source}),capture_output=True,text=True,timeout=30)
+        "identity":identity,"operation":operation,"options":service.options().model_dump(mode="json"),"source":source}),capture_output=True,text=True,timeout=30)
     assert completed.returncode == 0,completed.stderr

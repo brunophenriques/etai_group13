@@ -487,23 +487,57 @@ function invalidateScenarioComparison() {
   pendingScenario?.abort();
   pendingScenario = null;
   document.querySelector('#scenario-result').hidden = true;
-  document.querySelector('#compare-scenario').disabled = !scenarioBaseline || !scenarioOptions;
+  document.querySelector('#scenario-status').textContent = '';
+  syncScenarioReadiness();
+}
+
+function syncScenarioReadiness() {
+  // The only authority for control enablement, including after edits/errors/aborts.
+  const operation = document.querySelector('#scenario-operation').value;
+  const category = document.querySelector('#scenario-category');
+  const terms = document.querySelector('#scenario-terms');
+  const loaded = Boolean(scenarioBaseline && scenarioOptions);
+  const matched = loaded && scenarioOptions.model_id === scenarioBaseline.classification.model_id
+    && scenarioOptions.threshold === scenarioBaseline.classification.threshold;
+  const identity = matched && operation === 'identity';
+  const choices = matched && ['payment_type', 'transport_method'].includes(operation)
+    ? scenarioOptions.categories[operation] : [];
+  const original = scenarioBaseline?.purchase.purchase[operation];
+  const editable = Boolean(matched && Array.isArray(choices) && choices.includes(original));
+  const replacement = editable && choices.includes(category.value) && category.value !== original;
+  const ready = Boolean((identity || (replacement && terms.checked)) && !pendingScenario);
+  document.querySelector('#scenario-operation').disabled = !matched;
+  category.disabled = !editable;
+  terms.disabled = !editable;
+  terms.required = editable;
+  if (!editable) terms.checked = false;
+  document.querySelector('#compare-scenario').disabled = !ready;
+  document.querySelector('#scenario-original-category').textContent = editable ? `Original category: ${original}` : '';
+  let reason;
+  if (!scenarioBaseline) reason = 'Run a valid prediction before comparing scenarios.';
+  else if (!scenarioOptions) reason = 'Scenario options are not ready. Check the status message below.';
+  else if (!matched) reason = 'Model identity changed. Run a fresh prediction.';
+  else if (pendingScenario) reason = 'Comparison in progress. Editing options cancels it.';
+  else if (identity) reason = 'Identity control is ready: no category change or confirmation is required.';
+  else if (!editable) reason = 'This edit needs a known retained original category. Enter an explicitly known category in Predictor and predict again; missing or unseen values cannot be repaired here.';
+  else if (!replacement) reason = 'Choose an alternative category different from the original.';
+  else if (!terms.checked) reason = 'Required: confirm that every other recorded purchase term remains valid and unchanged.';
+  else reason = 'Ready to compare this category change. Commercial feasibility is your confirmation, not an app verification.';
+  document.querySelector('#scenario-requirements').textContent = reason;
+  return ready;
 }
 
 function resetScenarioBaseline() {
   invalidateScenarioComparison();
   scenarioBaseline = null;
   scenarioOptions = null;
-  document.querySelector('#scenario-operation').disabled = true;
   document.querySelector('#scenario-operation').value = 'identity';
   document.querySelector('#scenario-category').replaceChildren();
-  document.querySelector('#scenario-category').disabled = true;
   document.querySelector('#scenario-terms').checked = false;
-  document.querySelector('#scenario-terms').disabled = true;
-  document.querySelector('#compare-scenario').disabled = true;
   document.querySelector('#scenario-baseline-summary').textContent = '';
   document.querySelector('#scenario-baseline-inputs').textContent = '';
   document.querySelector('#scenario-status').textContent = 'Run a valid prediction before comparing scenarios.';
+  syncScenarioReadiness();
 }
 
 function scenarioIsCurrent(version, snapshot) {
@@ -522,6 +556,7 @@ async function useScenarioBaseline() {
   document.querySelector('#scenario-status').textContent = 'Loading model-bound scenario options…';
   const controller = new AbortController();
   pendingScenario = controller;
+  syncScenarioReadiness();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const {response, data} = await fetchJSON('/api/scenarios/classification/options', {signal: controller.signal});
@@ -534,15 +569,13 @@ async function useScenarioBaseline() {
       throw new Error('Invalid scenario options contract.');
     }
     scenarioOptions = data;
-    document.querySelector('#scenario-operation').disabled = false;
-    document.querySelector('#compare-scenario').disabled = false;
     document.querySelector('#scenario-status').textContent = 'Ready for an identity control or one approved categorical edit.';
   } catch (error) {
     if (!scenarioIsCurrent(version, snapshot)) return;
     document.querySelector('#scenario-status').textContent = error.name === 'AbortError' ? 'Scenario options timed out. Run a fresh prediction to retry.' : error.message;
   } finally {
     clearTimeout(timer);
-    if (scenarioIsCurrent(version, snapshot)) pendingScenario = null;
+    if (scenarioIsCurrent(version, snapshot)) { pendingScenario = null; syncScenarioReadiness(); }
   }
 }
 
@@ -551,29 +584,64 @@ function scenarioOperationChanged() {
   const operation = document.querySelector('#scenario-operation').value;
   const select = document.querySelector('#scenario-category');
   select.replaceChildren();
-  const identity = operation === 'identity';
-  select.disabled = identity;
   document.querySelector('#scenario-terms').checked = false;
-  document.querySelector('#scenario-terms').disabled = identity;
-  if (!scenarioBaseline || !scenarioOptions) return;
-  if (!identity) {
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choose an alternative category';
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.append(placeholder);
+  select.value = '';
+  if (scenarioBaseline && scenarioOptions && ['payment_type', 'transport_method'].includes(operation)) {
     const original = scenarioBaseline.purchase.purchase[operation];
     const choices = scenarioOptions.categories[operation];
-    if (!choices || !choices.includes(original)) {
-      document.querySelector('#compare-scenario').disabled = true;
-      document.querySelector('#scenario-status').textContent = 'This edit requires a known retained original category. Missing/unseen baseline categories cannot be completed as a scenario.';
-      return;
-    }
-    for (const value of choices) {
+    for (const value of Array.isArray(choices) && choices.includes(original) ? choices : []) {
+      if (value === original) continue; // Use the explicit identity operation for no-op controls.
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = value === original ? `${value} (unchanged)` : value;
+      option.textContent = value;
       select.append(option);
     }
-    select.value = original;
   }
-  document.querySelector('#scenario-status').textContent = identity ? 'Identity control: all raw inputs remain unchanged.'
-    : 'Choose a category and confirm unchanged purchase terms. No commercial feasibility is independently established.';
+  syncScenarioReadiness();
+}
+
+function scenarioCategoryChanged() {
+  document.querySelector('#scenario-terms').checked = false;
+  invalidateScenarioComparison();
+}
+
+function scenarioErrorMessage(data) {
+  const message = data.error?.message || 'Scenario comparison rejected.';
+  const fields = data.error?.fields;
+  return fields && typeof fields === 'object'
+    ? [message, ...Object.entries(fields).map(([field, reason]) => `${field}: ${reason}`)].join(' ')
+    : message;
+}
+
+async function loadPurchaseCategorySuggestions() {
+  // Suggestions never assign input values or change the submitted purchase.
+  try {
+    const {response, data} = await fetchJSON('/api/scenarios/classification/options');
+    if (!response.ok) throw new Error('Suggestions unavailable');
+    for (const name of ['payment_type', 'transport_method']) {
+      if (!Array.isArray(data.categories?.[name])) throw new Error('Invalid category suggestions');
+    }
+    for (const name of ['payment_type', 'transport_method']) {
+      const list = document.querySelector(`#purchase-${name}-suggestions`);
+      list.replaceChildren();
+      for (const value of data.categories[name]) {
+        const option = document.createElement('option');
+        option.value = value;
+        list.append(option);
+      }
+      field(`purchase.${name}`).setAttribute('list', list.id);
+      field(`purchase.${name}`).setAttribute('aria-describedby', 'purchase-category-help');
+    }
+    document.querySelector('#purchase-category-help').textContent = 'Retained model-category suggestions are available for payment and transport. Choose only an explicitly known purchase fact; blank and other values remain supported for prediction, but cannot be the original category for a categorical scenario.';
+  } catch {
+    document.querySelector('#purchase-category-help').textContent = 'Category suggestions are unavailable. Known values can still be entered manually; nothing has been filled automatically.';
+  }
 }
 
 function renderScenarioComparison(data, snapshot) {
@@ -611,21 +679,18 @@ function renderScenarioComparison(data, snapshot) {
 async function compareScenario() {
   if (!scenarioBaseline || !scenarioOptions) return;
   invalidateScenarioComparison();
+  if (!syncScenarioReadiness()) return;
   const snapshot = scenarioBaseline;
   const version = scenarioVersion;
   const operation = document.querySelector('#scenario-operation').value;
   const confirmed = document.querySelector('#scenario-terms').checked;
-  if (operation !== 'identity' && !confirmed) {
-    document.querySelector('#scenario-status').textContent = 'Confirm that every other recorded purchase term remains valid and unchanged.';
-    return;
-  }
   const request = {baseline: snapshot.purchase, expected_model_id: snapshot.classification.model_id,
     modification: operation === 'identity' ? null : {field: operation, value: document.querySelector('#scenario-category').value},
     terms_unchanged_confirmed: confirmed};
   const controller = new AbortController();
   pendingScenario = controller;
   const timer = setTimeout(() => controller.abort(), 10000);
-  document.querySelector('#compare-scenario').disabled = true;
+  syncScenarioReadiness();
   document.querySelector('#scenario-status').textContent = 'Comparing two isolated purchases with the same frozen classifier…';
   try {
     const {response, data} = await fetchJSON('/api/scenarios/classification', {
@@ -637,7 +702,7 @@ async function compareScenario() {
       document.querySelector('#scenario-status').textContent = data.error?.message || 'Model changed. Run a fresh prediction.';
       return;
     }
-    if (!response.ok) throw new Error(data.error?.message || 'Scenario comparison rejected.');
+    if (!response.ok) throw new Error(scenarioErrorMessage(data));
     renderScenarioComparison(data, snapshot);
     document.querySelector('#scenario-status').textContent = 'Actual predictive sensitivity only. No causal, retention or revenue recommendation.';
   } catch (error) {
@@ -648,20 +713,17 @@ async function compareScenario() {
     clearTimeout(timer);
     if (scenarioIsCurrent(version, snapshot)) {
       pendingScenario = null;
-      document.querySelector('#compare-scenario').disabled = false;
+      syncScenarioReadiness();
     }
   }
 }
 
 document.querySelector('#scenario-operation').addEventListener('change', scenarioOperationChanged);
-document.querySelector('#scenario-category').addEventListener('change', () => {
-  invalidateScenarioComparison();
-  document.querySelector('#scenario-terms').checked = false;
-  document.querySelector('#scenario-status').textContent = 'Confirm unchanged purchase terms for this alternative category.';
-});
+document.querySelector('#scenario-category').addEventListener('change', scenarioCategoryChanged);
 document.querySelector('#scenario-terms').addEventListener('change', invalidateScenarioComparison);
 document.querySelector('#compare-scenario').addEventListener('click', compareScenario);
 syncContext();
 resetResult();
 navigate();
 refreshCapabilities();
+loadPurchaseCategorySuggestions();

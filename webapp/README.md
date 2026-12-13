@@ -643,6 +643,47 @@ abort outstanding operations and discard stale responses. No customer data enter
 browser storage. Existing design classes are reused; no global redesign or new
 SHAP comparison flow was added.
 
+Scenario readiness is calculated in one function after every state change;
+clearing a result cannot independently enable Compare. Missing/nonretained original
+categories disable replacement and confirmation, with a reason beside the controls.
+Eligible edits start with **Choose an alternative category**, exclude the original
+value (use Identity for no change), and require confirmation after selection.
+Backend field errors are displayed as text, separately from readiness guidance.
+Predictor datalist suggestions come from retained model categories and never assign
+or replace input values. Blank/unseen prediction inputs retain their original
+contract; they cannot become categorical-scenario originals.
+
+Manual smoke test after restarting the server and refreshing the page:
+
+1. Load the explicitly fictional example in Predictor. Choose payment
+   **Maybe Tomorrow Payment 10** from its suggestions. Under Additional purchase
+   details, choose transport **Maybe Tomorrow Delivery 10**. Confirm purchase-time
+   availability and run Predict. These are declared test inputs, not inferred facts
+   about an actual customer. The unedited example leaves both categories blank.
+2. In Scenario Lab choose payment modification. Compare stays disabled at the
+   placeholder. Choose **Maybe Tomorrow Payment 12**; confirm unchanged terms and
+   click Compare. Expect actual results, with unchanged representation/probability
+   because payment encoding is not selected by this classifier.
+3. Switch to transport modification. The old result and confirmation clear. Choose
+   **Maybe Tomorrow Delivery 11**, confirm terms again, then Compare. Inspect
+   actual raw/representation/probability/decision changes; no threshold crossing
+   or business improvement is promised.
+4. Change category or uncheck confirmation: obsolete results disappear and Compare
+   stays disabled until readiness is satisfied. Switch to Identity: no category or
+   confirmation is needed. Edit Predictor input and verify the old baseline cannot
+   still be compared.
+5. Predict a valid purchase with the original category blank: Identity remains
+   usable, but that category's edit explains why it is unavailable. Toggling
+   confirmation cannot re-enable it. Scenario-only edits never fill missing facts.
+
+Automated frontend checks execute production state/render functions with DOM
+doubles and real saved-model response data for both customer types and edit
+operations. They verify cancellation/stale replies and visible 422 errors, but do
+not constitute a new manual browser pass. Customer Explorer/geographic features
+remain future work; no model, SHAP, Regression or study behavior changes here.
+UX-repair verification: full suite **134 passed, no skips**; JavaScript syntax and
+HTML/DOM bindings passed. Existing dependency/source deprecation warnings remain.
+
 ### Offline study — separate execution approval required
 
 Research question: **How sensitive is the final classifier to controlled changes
