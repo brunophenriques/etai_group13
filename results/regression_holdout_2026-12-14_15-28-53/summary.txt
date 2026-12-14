@@ -1,0 +1,24 @@
+REGRESSION HOLDOUT (evaluated once)
+============================================================
+Model: lasso {'alpha': 28.4845844185308} | holdout year 2024
+Training rows: 2867 | features: 20 | holdout returners with spend: 403
+
+1. Regressor on holdout returners
+     model     rmse      mae     r2
+dummy_mean 2990.695 1866.321 -0.008
+     lasso 1901.423 1120.640  0.593
+
+2. Final model errors by actual spend (EUR)
+                  rows  mean_actual  mean_predicted     mae
+range                                                      
+(-inf, 500.0]      122        237.6          1075.8   869.5
+(500.0, 2000.0]    155       1100.2          1460.4   610.0
+(2000.0, 5000.0]    74       3106.2          2763.0  1320.2
+(5000.0, inf]       52       8396.7          5843.4  2948.2
+
+3. System with logistic_regression (threshold 0.425) on 704 labelled purchases: 502 predicted to return, 403 returned
+                                     prediction     rmse      mae    r2
+spend if predicted to return, else 0 (delivery) 1740.306 1002.985 0.512
+                              P(return) x spend 1647.654  890.804 0.563
+       spend for every purchase (no classifier) 1757.337 1095.737 0.503
+               mean of actual spend (reference) 2492.211 1505.153 0.000

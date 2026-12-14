@@ -1,0 +1,5 @@
+prediction,rmse,mae,r2
+"spend if predicted to return, else 0 (delivery)",1740.306,1002.985,0.512
+P(return) x spend,1647.654,890.804,0.563
+spend for every purchase (no classifier),1757.337,1095.737,0.503
+mean of actual spend (reference),2492.211,1505.153,0.0

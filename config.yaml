@@ -767,6 +767,16 @@ regression_tuning:
       max_features: {type: categorical, choices: [sqrt, 0.5, 1.0]}
 
 
+regression_delivery:
+  model: lasso
+  parameters:
+    alpha: 28.4845844185308          
+  classifier: logistic_regression    
+  spend_bins: [500, 2000, 5000]
+  model_file: regression_lasso.joblib
+  delivery_file: regression_delivery.csv     
+
+
 # ============================================================
 # 8. HYPERPARAMETER OPTIMIZATION
 # ============================================================

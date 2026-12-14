@@ -252,7 +252,48 @@ Two gaps in the first tuning round were closed. First, Lasso CV and Ridge CV cho
 
 **Decision:** the leading candidate becomes **Lasso with `alpha` tuned on temporal folds** (`alpha` = 28.48 for the final model), replacing Lasso CV, with the tuned Random Forest as the alternative. It has the lowest RMSE, is the most stable across folds, is consistent with the temporal validation used in the rest of the pipeline and is easy to explain through its coefficients, like the regularized Logistic Regression chosen for classification. The choice is confirmed once on the 2024 holdout.
 
+### 7.6 Evaluation on the 2024 holdout 
 
+The final model was frozen in `regression_delivery` in `config.yaml` (Lasso, `alpha` = 28.48, chosen on the validation folds) and evaluated once on the 2024 holdout with `python -m src.evaluate_regression_holdout`. It was trained on the purchases before 2024 with the 90-day embargo (2,867 rows; feature selection kept 20 features).
+
+| Model, 403 holdout returners with known spend | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| Mean of training spend (reference) | 2,990.7 | 1,866.3 | -0.008 |
+| **Lasso, `alpha` = 28.48** | **1,901.4** | **1,120.6** | **0.593** |
+
+The error is 36% below the mean reference, and the holdout result is consistent with validation (2024 spending was more spread out, so both models' errors are larger in absolute terms while R² is higher).
+
+**Errors by actual spend:**
+
+| Actual spend | Rows | Mean actual | Mean predicted | MAE |
+|---|---:|---:|---:|---:|
+| ≤ EUR 500 | 122 | 237.6 | 1,075.8 | 869.5 |
+| EUR 500–2,000 | 155 | 1,100.2 | 1,460.4 | 610.0 |
+| EUR 2,000–5,000 | 74 | 3,106.2 | 2,763.0 | 1,320.2 |
+| > EUR 5,000 | 52 | 8,396.7 | 5,843.4 | 2,948.2 |
+
+The model overestimates low spenders and underestimates high spenders, as expected from a linear model on a strongly skewed target; the largest errors are on customers who spend more than EUR 5,000.
+
+**Full system with the company classifier** (Logistic Regression, threshold 0.425), on all 704 labelled 2024 purchases; non-returners count as zero spend. The classifier predicted 502 returners; 403 returned.
+
+| Prediction | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| **Spend if predicted to return, else 0 (delivery format)** | **1,740.3** | **1,003.0** | **0.512** |
+| P(return) × spend | 1,647.7 | 890.8 | 0.563 |
+| Spend for every purchase (no classifier) | 1,757.3 | 1,095.7 | 0.503 |
+| Mean of actual spend (reference) | 2,492.2 | 1,505.2 | 0.000 |
+
+Using the classifier to select returners lowers the error compared with predicting spend for everyone. Weighting the predicted spend by the probability of returning gives the lowest error, because it does not commit to a yes/no decision. The delivery format, however, requires the binary prediction and the spend of predicted returners.
+
+[Holdout results](../results/regression_holdout_2026-12-14_15-28-53/summary.txt)
+
+### 7.7 Delivery 
+
+`python -m src.regression_delivery train` fits the frozen model (`regression_delivery` in `config.yaml`: Lasso, `alpha` = 28.48) on every purchase whose 90-day target is known before the test period (3,425 returners with known spend, purchases through 15 February 2025), the same rule as the classification delivery. `python -m src.regression_delivery predict` loads the saved company classifier (Logistic Regression, threshold 0.425; trained with `python -m src.classification_delivery train --profile finalists --model logistic_regression`) to decide who returns, and the regressor predicts their spend.
+
+The delivery file `results/regression_delivery.csv` has one row per test purchase (`ID, repeat_purchase_90d, spend_next_90d`): 986 rows, 768 predicted to return. Spend is filled only for predicted returners and left empty for the others, as in the training data. The `repeat_purchase_90d` column is identical to the classification delivery, and running the script twice gives the same file.
+
+Predicted spend for returners has a mean of EUR 2,691 and a median of EUR 1,881. The mean is above recent actual spending (about EUR 2,150–2,300 per year), while on the 2024 holdout the mean prediction matched the actual mean (EUR 2,149), which suggests that the test purchases come from customers with stronger purchase histories, this cannot be checked without the test outcomes.
 ------------------------------------------------------------------------
 
 ## 8. Roadmap
@@ -263,10 +304,10 @@ Two gaps in the first tuning round were closed. First, Lasso CV and Ridge CV cho
 | 2 | Baseline v2 (`alpha` by CV, back-transformation) and data cleaning | Done |
 | 3 | Feature selection for regression | Done |
 | 4 | Leakage and feature availability audit | Done |
-| 5 | Hyperparameter tuning (`src/tune_regression.py`, nested temporal CV, never on the holdout) | To improve |
+| 5 | Hyperparameter tuning (`src/tune_regression.py`, nested temporal CV, never on the holdout) | Done |
 | 6 | Final model selection | To do |
-| 7 | Evaluation on the 2024 holdout (once), error analysis of the final model (residuals by spending range, high spenders, by fold), and comparison of spend for predicted returners against `P(return) x spend` | To do |
-| 8 | `regression_delivery.py`: train and save the model, batch prediction file `ID, repeat_purchase_90d, spend_next_90d` for rows predicted to return | To do |
+| 7 | Evaluation on the 2024 holdout (once), error analysis of the final model (residuals by spending range, high spenders, by fold), and comparison of spend for predicted returners against `P(return) x spend` | Done |
+| 8 | `regression_delivery.py`: train and save the model, batch prediction file `ID, repeat_purchase_90d, spend_next_90d` for rows predicted to return | Done |
 | 9 | Client interface, SHAP and LIME for both models | To do |
 
 **Before the final delivery:** repeat the slow tests (`test_full_temporal_preprocessing`, `test_imputation_contract`, `test_feature_selection`); agree with the group on the final Kaggle model and on the drift of `document_series` and `commercial_zone` in classification.
