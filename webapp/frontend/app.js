@@ -116,6 +116,8 @@ function setResult(title, message) {
 function resetResult() {
   document.querySelector('#probability-value').textContent = '—';
   document.querySelector('#decision-value').textContent = '—';
+  document.querySelector('#spend-value').textContent = '-';
+  document.querySelector('#spend-note').textContent = 'Awaiting a model prediction';
   document.querySelector('#threshold-note').textContent = 'Saved decision threshold will be used';
   document.querySelector('#probability-note').textContent = 'Awaiting a model prediction';
   document.querySelector('#prediction-diagnostics').replaceChildren();
@@ -143,7 +145,19 @@ function renderPrediction(result) {
     item.textContent = note;
     diagnostics.append(item);
   }
-  setResult('Classification complete', 'Regularized Logistic Regression · next 90 days. Regression remains unavailable.');
+  const regression = result.regression;
+  if (regression?.status === 'available' && value.decision && regression.currency === 'EUR'
+      && Number.isFinite(regression.conditional_spend_90d) && regression.conditional_spend_90d >= 0) {
+    document.querySelector('#spend-value').textContent = euro(regression.conditional_spend_90d);
+    document.querySelector('#spend-note').textContent = 'Conditional on a repeat purchase';
+  } else if (regression?.status === 'not_applicable' && !value.decision && regression.conditional_spend_90d == null) {
+    document.querySelector('#spend-value').textContent = 'Not applicable';
+    document.querySelector('#spend-note').textContent = 'No repeat purchase predicted';
+  } else if (regression?.status === 'unavailable' && value.decision && regression.conditional_spend_90d == null) {
+    document.querySelector('#spend-value').textContent = 'Unavailable';
+    document.querySelector('#spend-note').textContent = 'Classification remains available';
+  } else throw new Error('The server returned an invalid spending contract. No values were displayed.');
+  setResult('Prediction complete', 'Repeat probability and conditional spending are separate model outputs.');
 }
 const mandatoryHistory = new Set(['tenure_days', 'prior_count', 'prior_total',
   'count_30d', 'spend_30d', 'count_90d', 'spend_90d',
@@ -253,10 +267,17 @@ form.addEventListener('submit', async event => {
   setResult('Processing your purchase', 'Validating inputs and requesting the saved classifier. No training takes place.');
   try {
     const snapshot = requestEnvelope();
-    const {response, data} = await fetchJSON('/api/predict', {
+    let {response, data} = await fetchJSON('/api/predict/combined', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(snapshot), signal: controller.signal,
     });
+    if (!response.ok && response.status !== 422) {
+      ({response, data} = await fetchJSON('/api/predict', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(snapshot), signal: controller.signal,
+      }));
+      if (response.ok) data.regression = {status: data.classification.decision ? 'unavailable' : 'not_applicable', conditional_spend_90d: null};
+    }
     if (version !== requestVersion) return;
     if (response.status === 422) {
       showErrors(data.error?.message || 'Please review your purchase.', data.error?.fields || {});
@@ -267,7 +288,9 @@ form.addEventListener('submit', async event => {
       throw new Error(data.error?.message || 'The request could not be completed. Please retry.');
     } else {
       renderPrediction(data);
-      lastSuccessfulPrediction = {purchase: structuredClone(snapshot), classification: structuredClone(data.classification)};
+      lastSuccessfulPrediction = {purchase: structuredClone(snapshot), classification: structuredClone(data.classification), regression: structuredClone(data.regression)};
+      document.querySelector('#explain-regression').disabled = data.regression.status !== 'available';
+      document.querySelector('#regression-explanation-status').textContent = data.regression.status === 'available' ? 'Ready to explain conditional spending.' : data.regression.status === 'not_applicable' ? 'Not applicable: no repeat purchase predicted.' : 'Conditional spending is unavailable.';
       document.querySelector('#explain-last').disabled = false;
       document.querySelector('#local-explanation-status').textContent = 'Ready to explain this successful prediction.';
       useScenarioBaseline();
@@ -325,7 +348,7 @@ async function refreshCapabilities() {
     text.textContent = 'Backend connected';
     document.querySelector('#api-readiness').textContent = 'Available';
     document.querySelector('#classification-readiness').textContent = statusLabel(data.classification.status);
-    document.querySelector('#regression-readiness').textContent = statusLabel(data.regression.status);
+    document.querySelector('#regression-readiness').textContent = 'See prediction';
     const researchStates = [data.scenario_lab.status, ...Object.values(data.explainability).map(value => value.status)];
     document.querySelector('#research-readiness').textContent = researchStates.every(state => state === 'not_implemented') ? 'Not implemented' : 'See capabilities';
     for (const id of ['connection-dot', 'api-dot']) document.querySelector(`#${id}`).className = 'status-dot online';
@@ -346,6 +369,9 @@ function invalidateExplanation() {
   pendingExplanation = null;
   lastSuccessfulPrediction = null;
   document.querySelector('#explain-last').disabled = true;
+  document.querySelector('#explain-regression').disabled = true;
+  document.querySelector('#regression-local').hidden = true;
+  document.querySelector('#regression-explanation-status').textContent = 'Submit a valid purchase in Predictor first.';
   document.querySelector('#local-explanation').hidden = true;
   for (const id of ['local-shap-chart', 'local-shap-groups', 'local-shap-details']) {
     document.querySelector(`#${id}`).replaceChildren();
@@ -372,7 +398,7 @@ function renderShapList(id, items, describe) {
   }
 }
 
-function renderShapBars(id, items, key, signed) {
+function renderShapBars(id, items, key, signed, units = 'log-odds') {
   // SVG is supplementary: the expandable lists contain every exact numeric value.
   const rows = [...items].sort((a, b) => Math.abs(b[key]) - Math.abs(a[key])).slice(0, 12);
   if (!rows.length || rows.some(row => !Number.isFinite(row[key]))) throw new Error('Invalid explanation chart.');
@@ -384,7 +410,7 @@ function renderShapBars(id, items, key, signed) {
     return item;
   }
   const svg = node('svg', {viewBox: `0 0 900 ${rows.length * 38 + 40}`, width: '100%', role: 'img'});
-  svg.append(node('title', {}, `${signed ? 'Signed local' : 'Mean absolute global'} SHAP log-odds contributions; largest twelve shown`));
+  svg.append(node('title', {}, `${signed ? 'Signed local' : 'Mean absolute global'} SHAP ${units} contributions; largest twelve shown`));
   const maximum = Math.max(...rows.map(row => Math.abs(row[key])), Number.EPSILON);
   const origin = signed ? 590 : 430;
   svg.append(node('line', {x1: origin, x2: origin, y1: 10, y2: rows.length * 38 + 10, stroke: 'currentColor'}));
@@ -488,6 +514,83 @@ async function loadGlobalExplanation() {
     document.querySelector('#load-global-explanation').disabled = false;
   }
 }
+
+function euro(value) {
+  if (!Number.isFinite(value)) throw new Error('Invalid EUR amount.');
+  return new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'EUR'}).format(value);
+}
+function exactEuro(value) {
+  if (!Number.isFinite(value)) throw new Error('Invalid EUR contribution.');
+  return `EUR ${value.toFixed(10)}`;
+}
+function regressionLabel(value) {
+  return value.replace(/^(numeric|categorical|rare_categorical|frequency)__/, '').replaceAll('_', ' ');
+}
+async function explainRegression() {
+  const snapshot = lastSuccessfulPrediction;
+  if (!snapshot || snapshot.regression.status !== 'available') return;
+  const version = explanationVersion;
+  const button = document.querySelector('#explain-regression');
+  const status = document.querySelector('#regression-explanation-status');
+  button.disabled = true;
+  document.querySelector('#regression-local').hidden = true;
+  status.textContent = 'Computing verified conditional spending SHAP...';
+  try {
+    const {response, data} = await fetchJSON('/api/explain/regression', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(snapshot.purchase)});
+    if (!explanationIsCurrent(version, snapshot)) return;
+    if (!response.ok || data.status !== 'available' || !data.explanation) throw new Error('Regression explanation unavailable.');
+    const e = data.explanation, c = data.classification, expected = snapshot.classification;
+    if (c.model_id !== expected.model_id || c.probability !== expected.probability || c.decision !== expected.decision
+        || c.threshold !== expected.threshold || e.model_id !== snapshot.regression.model_id || e.currency !== 'EUR'
+        || !e.reference_id || !Array.isArray(e.contributions) || e.contributions.length !== 34
+        || !e.groups || !Number.isFinite(e.baseline_eur) || !Number.isFinite(e.raw_prediction_eur)
+        || !Number.isFinite(e.clipping_adjustment_eur) || !Number.isFinite(e.conditional_spend_90d))
+      throw new Error('Explanation does not match the submitted prediction.');
+    const sum = e.contributions.reduce((total, item) => total + item.contribution_eur, 0);
+    const groups = Object.entries(e.groups).map(([label, contribution]) => ({label: regressionLabel(label), contribution}));
+    const groupSum = groups.reduce((total, item) => total + item.contribution, 0);
+    if (!Number.isFinite(sum) || !Number.isFinite(groupSum) || Math.abs(sum - groupSum) > 1e-8
+        || Math.abs(e.baseline_eur + sum - e.raw_prediction_eur) > 1e-8
+        || Math.abs(e.raw_prediction_eur + e.clipping_adjustment_eur - e.conditional_spend_90d) > 1e-8
+        || Math.abs(Math.max(0, e.raw_prediction_eur) - e.conditional_spend_90d) > 1e-8
+        || Math.abs(e.conditional_spend_90d - snapshot.regression.conditional_spend_90d) > 1e-8)
+      throw new Error('Regression explanation reconstruction failed.');
+    document.querySelector('#regression-local-summary').textContent = `Baseline: ${exactEuro(e.baseline_eur)}; raw Lasso: ${exactEuro(e.raw_prediction_eur)}; nonnegative clipping adjustment: ${exactEuro(e.clipping_adjustment_eur)}; final conditional spend: ${exactEuro(e.conditional_spend_90d)}.`;
+    renderShapBars('#regression-local-chart', groups, 'contribution', true, 'EUR');
+    renderShapList('#regression-local-groups', groups, item => `${item.label}: ${exactEuro(item.contribution)}`);
+    renderShapList('#regression-local-details', e.contributions, item => `${regressionLabel(item.feature)} [${item.feature}]: ${exactEuro(item.contribution_eur)}`);
+    document.querySelector('#regression-local').hidden = false;
+    status.textContent = 'Verified raw-model SHAP; clipping is reported separately. Not causal.';
+  } catch (error) {
+    if (explanationIsCurrent(version, snapshot)) status.textContent = error.message || 'Regression explanation unavailable.';
+  } finally {
+    if (explanationIsCurrent(version, snapshot)) button.disabled = false;
+  }
+}
+async function loadRegressionGlobal() {
+  const button = document.querySelector('#load-regression-global');
+  const status = document.querySelector('#regression-global-status');
+  button.disabled = true;
+  document.querySelector('#regression-global').hidden = true;
+  status.textContent = 'Loading historical reference summary...';
+  try {
+    const {response, data} = await fetchJSON('/api/explain/regression/global');
+    if (!response.ok || data.units !== 'EUR' || data.method !== 'shap.LinearExplainer/independent'
+        || data.cohort?.rows !== 2997 || data.cohort.date_max !== '2023-12-31' || !data.reference_id
+        || !data.global_group_importance_eur) throw new Error('Regression global explanation unavailable.');
+    const groups = Object.entries(data.global_group_importance_eur).map(([label, importance]) => ({label: regressionLabel(label), importance}));
+    if (!groups.length || groups.some(item => !Number.isFinite(item.importance) || item.importance < 0)) throw new Error('Invalid Regression importance.');
+    document.querySelector('#regression-global-reference').textContent = `${data.cohort.rows.toLocaleString('en-GB')} historical observed returner purchases, ${data.cohort.date_min} to ${data.cohort.date_max}; ${data.cohort.weighting} weighted. The candidate was fitted on later eligible data too.`;
+    renderShapBars('#regression-global-chart', groups, 'importance', false, 'EUR');
+    renderShapList('#regression-global-groups', groups, item => `${item.label}: ${exactEuro(item.importance)} mean absolute SHAP`);
+    document.querySelector('#regression-global').hidden = false;
+    status.textContent = 'Historical descriptive reference; not an independent evaluation.';
+  } catch (error) { status.textContent = error.message || 'Regression global explanation unavailable.'; }
+  finally { button.disabled = false; }
+}
+document.querySelector('#explain-regression').addEventListener('click', explainRegression);
+document.querySelector('#load-regression-global').addEventListener('click', loadRegressionGlobal);
 
 document.querySelector('#explain-last').addEventListener('click', explainLastPrediction);
 document.querySelector('#load-global-explanation').addEventListener('click', loadGlobalExplanation);

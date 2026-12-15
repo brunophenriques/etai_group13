@@ -161,7 +161,7 @@
             </svg>
             <p>
               <strong>Saved-model inference. No request-time training.</strong>
-              <span>Classification runs only when the approved fitted artifact is loaded. Check live readiness below; Regression is not integrated.</span>
+              <span>Classification and conditional Regression use their approved fitted artifacts. Check readiness below.</span>
             </p>
             <span class="badge amber">Classification</span>
           </div>
@@ -306,12 +306,12 @@
                   </div>
                   <div>
                     <dt>Conditional 90-day spend</dt>
-                    <dd>—<small>Regression not integrated</small>
+                    <dd><span id="spend-value">-</span><small id="spend-note">Awaiting a model prediction</small>
                     </dd>
                   </div>
                 </dl>
                 <ul class="field-hint" id="prediction-diagnostics" aria-label="Prediction diagnostics"></ul>
-                <p class="outlook-footnote">Probability, a threshold-based decision and spend conditional on returning are different outputs. Regression remains unavailable.</p>
+                <p class="outlook-footnote">Probability, a threshold-based decision and spending conditional on returning are different outputs.</p>
               </section>
               <section class="readiness-panel" aria-labelledby="readiness-title">
                 <div class="readiness-heading">
@@ -355,7 +355,7 @@
           </section>
         </section>
         <section id="view-explainability" class="view" aria-labelledby="explain-title" hidden>
-          <p class="eyebrow">MODEL TRANSPARENCY · CLASSIFICATION</p>
+          <p class="eyebrow">MODEL TRANSPARENCY · CLASSIFICATION AND REGRESSION</p>
           <h1 id="explain-title">Understand the<br>
             <span>reasoning.</span>
           </h1>
@@ -375,9 +375,11 @@
               <svg aria-hidden="true" focusable="false" class="icon">
                 <use href="#i-chart"/>
               </svg>
-              <span class="badge">Not implemented</span>
-              <h2>Regression explanations — pending</h2>
-              <p>Methods and units depend on the finalized regression artifact. No explanations are available and no historical model importance is substituted.</p>
+              <span class="badge">Conditional spend in EUR</span>
+              <h2>Explain conditional spending</h2>
+              <p>Available for a predicted returner when the Regression explanation reference is provisioned.</p>
+              <button type="button" class="primary-button" id="explain-regression" disabled>Explain conditional spend</button>
+              <p id="regression-explanation-status" role="status" aria-live="polite">Submit a valid purchase in Predictor first.</p>
             </article>
           </div>
           <article class="panel" id="local-explanation" hidden>
@@ -389,6 +391,25 @@
             <details><summary>All business-variable contributions</summary><ul id="local-shap-groups"></ul></details>
             <details><summary>Exact selected transformed predictors</summary><ul id="local-shap-details"></ul></details>
             <p id="explanation-identity"></p>
+          </article>
+          <article class="panel" id="regression-local" hidden>
+            <h2>Conditional spending explanation</h2>
+            <p id="regression-local-summary"></p>
+            <p>Signed contributions in EUR explain the raw Lasso prediction relative to the historical baseline. They are not causal effects.</p>
+            <div id="regression-local-chart"></div>
+            <details><summary>All business-variable contributions</summary><ul id="regression-local-groups"></ul></details>
+            <details><summary>Exact selected transformed predictors</summary><ul id="regression-local-details"></ul></details>
+          </article>
+          <article class="panel">
+            <h2>Conditional spending model drivers</h2>
+            <button type="button" class="primary-button" id="load-regression-global">Load spending model drivers</button>
+            <p id="regression-global-status" role="status" aria-live="polite">Load the historical reference summary.</p>
+            <div id="regression-global" hidden>
+              <p id="regression-global-reference"></p>
+              <p>Mean absolute grouped SHAP in EUR: descriptive, not causal, and not a validation score or independent model evaluation.</p>
+              <div id="regression-global-chart"></div>
+              <details><summary>All business-variable importance</summary><ul id="regression-global-groups"></ul></details>
+            </div>
           </article>
           <article class="panel">
             <h2>Model drivers</h2>
@@ -480,7 +501,7 @@
         </section>
         <footer class="page-footer">
           <span>Everything &amp; Then Some <span class="footer-dot">·</span> Customer Intelligence</span>
-          <span>ETAI Group 13 <span class="footer-dot">·</span> Classification, SHAP and Scenario Lab · Regression pending</span>
+          <span>ETAI Group 13 <span class="footer-dot">·</span> Classification, conditional Regression, SHAP and Scenario Lab</span>
         </footer>
       </main>
     </div>

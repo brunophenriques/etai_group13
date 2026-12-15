@@ -330,7 +330,7 @@ def test_predictor_banner_and_terminology_contract():
         assert html.count(f'id="{identifier}"') == 1
     for label in ('First purchase', 'Returning purchase', 'Purchase-history snapshot',
                   'Repeat-purchase probability', 'Why this prediction?', 'Model drivers', 'Customer catalogue profile',
-                  'Regression explanations', 'Regression remains unavailable'):
+                  'Explain conditional spending', 'Conditional 90-day spend'):
         assert label in html
     assert 'Phase 2' not in html and 'title="Planned"' not in html
     assert 'return and future spend' not in html
