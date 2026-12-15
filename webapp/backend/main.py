@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .capabilities import get_capabilities
 from .regression import RegressionService
+from .regression_explanations import RegressionExplanationService, REFERENCE as REGRESSION_REFERENCE
 from .combined import combined_prediction
 from .inference import ClassificationService, InferenceFailed, InputError, ModelUnavailable, validate_purchase_context
 from .explanations import (DEFAULT_REFERENCE, ClassificationExplanationService,
@@ -28,11 +29,13 @@ from .schemas import (
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
-def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_path=None, regression_path=None):
+def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_path=None, regression_path=None,
+               regression_reference_path=REGRESSION_REFERENCE):
     """Create an isolated app. Artifact paths are operator configuration, never input."""
     service = ClassificationService(artifact_path)
     regression = RegressionService() if regression_path is None else RegressionService(regression_path)
     explanations = ClassificationExplanationService(service, reference_path)
+    regression_explanations = RegressionExplanationService(regression, regression_reference_path)
     scenarios = ClassificationScenarioService(service)
     customers = CustomerCatalogueService(catalogue_path)
 
@@ -42,6 +45,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
         if service.available:
             regression.initialize()
         explanations.initialize()
+        regression_explanations.initialize()
         scenarios.initialize()
         customers.initialize()
         yield
@@ -50,6 +54,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
     application.state.classifier = service
     application.state.regressor = regression
     application.state.explanations = explanations
+    application.state.regression_explanations = regression_explanations
     application.state.scenarios = scenarios
     application.state.customers = customers
     application.mount("/static", StaticFiles(directory=FRONTEND), name="static")
@@ -134,6 +139,39 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
             response = ErrorResponse(error=ApiError(code="EXPLANATION_FAILED",
                 message="The explanation could not be verified. No contributions were returned."))
             return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    @application.post("/api/explain/regression")
+    def explain_regression(purchase: PredictionRequest):
+        try:
+            validate_purchase_context(purchase)
+            classification, _ = service.predict(purchase)
+            result = {"classification": classification.model_dump(mode="json"), "explanation": None}
+            if not classification.decision:
+                result["status"] = "not_applicable"
+            elif not regression_explanations.available:
+                result["status"] = "unavailable"
+            else:
+                frame, _ = service.raw_frame(purchase)
+                try:
+                    result["explanation"] = regression_explanations.explain_frame(frame)[0]
+                    result["status"] = "available"
+                except Exception:
+                    result["status"] = "unavailable"
+            return result
+        except InputError as error:
+            response = ErrorResponse(error=ApiError(code=error.code,
+                message="Review the required purchase-time information.", fields=error.fields))
+            return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+        except ModelUnavailable:
+            return JSONResponse(status_code=503, content={"error": {"code": "CLASSIFIER_UNAVAILABLE"}})
+        except InferenceFailed:
+            return JSONResponse(status_code=500, content={"error": {"code": "INFERENCE_FAILED"}})
+
+    @application.get("/api/explain/regression/global")
+    def explain_regression_global():
+        if not regression_explanations.available:
+            return JSONResponse(status_code=503, content={"error": {"code": "REGRESSION_EXPLANATION_UNAVAILABLE"}})
+        return regression_explanations.global_summary()
 
     @application.get("/api/explain/classification/global", response_model=GlobalExplanation,
                      responses={503: {"model": ErrorResponse}})
