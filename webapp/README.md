@@ -681,7 +681,7 @@ repeated/interleaved requests and valid same-schema batches passed at tolerance
   fitted artifacts are not claimed reproduced.
 - **Recorded Kaggle CSV reproduction:** predictions on the existing test rows,
   aligned to the sample IDs in memory, matched
-  [the existing Logistic Regression CSV](../results/kaggle_submission_finalists_logistic_regression.csv)
+  the existing Logistic Regression CSV `results/kaggle_submission_finalists_logistic_regression.csv` (row-level output; not included in an external release without approval)
   on all 986 IDs/labels, with 768 positives and zero label differences. The
   in-memory CSV bytes also matched the existing 11,856-byte file exactly. That
   binary CSV has no probabilities, so historical probability differences cannot

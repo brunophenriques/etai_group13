@@ -2,6 +2,8 @@
 
 The authoritative [requirements audit](REQUIREMENTS_AUDIT.md) links the original seven-page project statement to code, saved evidence and outstanding actions. The final deliverables are `Group13_ETAI_2627.zip`, a final GitHub link and a Kaggle submission matching the pipeline (official PDF pp.4-6). Deadline: 22 December 2026 at 18:00; confirm course timezone. The PDF says results absent from the submitted ZIP or repository are not considered and every member may be questioned on any code.
 
+The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [proposed manifest](RELEASE_MANIFEST.json) classify the current inventory, privacy decisions and platform instructions. The manifest is a review snapshot, not an authorized bundle.
+
 ## Release blockers
 
 - **Submission inventory:** the updated allowlist explicitly includes the Regression profile, portable aggregate evidence and two exact private Regression artifacts. A local read-only inventory reports four matching runtime hashes; it does not authorize distribution or replace extracted-bundle testing. The pre-existing Classification inventory still includes tracked historical `results/`, including row-level prediction and submission CSVs: every historical result is marked for human distribution review, not approved for release.
