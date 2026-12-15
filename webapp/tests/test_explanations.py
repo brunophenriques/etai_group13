@@ -234,7 +234,8 @@ def test_actual_global_api_exposes_only_aggregates(actual):
         assert "customer_id" not in response.text and "reference_means" not in response.text
         caps = client.get("/api/capabilities").json()
         assert caps["explainability"]["classification_global"]["status"] == "available"
-        assert caps["explainability"]["regression_global"]["status"] == "not_implemented"
+        assert caps["explainability"]["regression_global"]["status"] == (
+            "available" if client.app.state.regression_explanations.available else "unavailable")
 
 
 def test_missing_shap_dependency_double_preserves_prediction(actual, first_purchase, monkeypatch):

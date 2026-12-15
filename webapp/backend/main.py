@@ -79,7 +79,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
 
     @application.get("/api/capabilities", response_model=CapabilitiesResponse)
     def capabilities():
-        return get_capabilities(service, explanations, scenarios, customers)
+        return get_capabilities(service, explanations, scenarios, customers, regression, regression_explanations)
 
     @application.post("/api/predict", response_model=PredictionResponse, responses={
         422: {"model": ErrorResponse}, 503: {"model": UnavailableResponse},

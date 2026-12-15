@@ -62,3 +62,10 @@ def test_missing_regression_does_not_block_classification_readiness(monkeypatch)
     assert result["ok"] and result["classification_ready"]
     assert not result["combined_ready"]
     assert any("Regression unavailable" in message for message in result["warnings"])
+def test_frozen_profile_constructs_all_enabled_regression_estimators():
+    from src.models import build_regression_models
+    from src.regression_training_config import load_regression_config
+    config = load_regression_config()
+    models = build_regression_models(config)
+    assert set(models) == {name for name, settings in config['modeling']['regression_models'].items() if settings.get('enabled')}
+    assert models['lasso'].get_params()['alpha'] == config['modeling']['regression_models']['lasso']['parameters']['alpha']

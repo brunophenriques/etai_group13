@@ -26,6 +26,8 @@ from sklearn.random_projection import SparseRandomProjection
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
 from catboost import CatBoostClassifier
+from lightgbm import LGBMRegressor
+from catboost import CatBoostRegressor
 
 # Regression
 import numpy as np
@@ -36,7 +38,7 @@ from sklearn.ensemble import (
     HistGradientBoostingRegressor,
     RandomForestRegressor,
 )
-from sklearn.linear_model import Lasso, Ridge
+from sklearn.linear_model import Lasso, LassoCV, Ridge, RidgeCV
 from xgboost import XGBRegressor
 
 
@@ -98,10 +100,14 @@ REGRESSION_REGISTRY = {
     "dummy_median": DummyRegressor,    # strategy: median (reference for MAE)
     "ridge": Ridge,
     "lasso": Lasso,
+    "ridge_cv": RidgeCV,
+    "lasso_cv": LassoCV,
     "random_forest": RandomForestRegressor,
     "hist_gradient_boosting": HistGradientBoostingRegressor,
     "adaboost": AdaBoostRegressor,
     "xgboost": XGBRegressor,
+    "lightgbm": LGBMRegressor,
+    "catboost": CatBoostRegressor,
 }
 
 TARGET_TRANSFORMS = ("euros", "log")

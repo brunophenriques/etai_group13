@@ -75,16 +75,16 @@ def actual_server():
 
 
 def test_live_capabilities_and_catalogue(actual_server):
-    base, _ = actual_server
+    base, application = actual_server
     assert request(base, "/api/health")["status"] == "ok"
     caps = request(base, "/api/capabilities")
     for key in ("classification", "scenario_lab", "customer_explorer"):
         assert caps[key]["status"] == "available"
-    assert caps["regression"]["status"] == "not_implemented"
+    assert caps["regression"]["status"] == ("available" if application.state.regressor.available else "unavailable")
     for key in ("classification_local", "classification_global"):
         assert caps["explainability"][key]["status"] == "available"
     for key in ("regression_local", "regression_global"):
-        assert caps["explainability"][key]["status"] == "not_implemented"
+        assert caps["explainability"][key]["status"] == ("available" if application.state.regression_explanations.available else "unavailable")
     with (preflight.ROOT / "Project_data/clientes.csv").open(encoding="utf-8", newline="") as stream:
         identifier = next(csv.DictReader(stream))["customer_id"]
     search = request(base, "/api/customers?query=" + identifier)

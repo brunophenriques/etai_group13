@@ -62,6 +62,11 @@ def test_api_gate_and_missing_reference(client, tmp_path):
             assert explained['explanation'] is None
     with TestClient(create_app(regression_reference_path=tmp_path / 'missing')) as missing:
         assert missing.get('/api/explain/regression/global').status_code == 503
+        caps = missing.get('/api/capabilities').json()
+        assert caps['classification']['status'] == 'available'
+        assert caps['regression']['status'] == 'available'
+        assert caps['explainability']['regression_local']['status'] == 'unavailable'
+        assert caps['explainability']['regression_global']['status'] == 'unavailable'
         for name in ('new', 'returning'):
             response = missing.post('/api/explain/regression', json=baseline[name]['request']).json()
             assert response['status'] == ('unavailable' if response['classification']['decision'] else 'not_applicable')
@@ -79,6 +84,10 @@ def test_tampered_reference_is_rejected(client, tmp_path):
 def test_missing_regression_preserves_classification(tmp_path):
     baseline = json.loads(Path('phase9b_baseline.json').read_text())
     with TestClient(create_app(regression_path=tmp_path / 'missing')) as client:
+        caps = client.get('/api/capabilities').json()
+        assert caps['classification']['status'] == 'available'
+        assert caps['regression']['status'] == 'unavailable'
+        assert caps['explainability']['regression_local']['status'] == 'unavailable'
         for name in ('new', 'returning'):
             request = baseline[name]['request']
             result = client.post('/api/explain/regression', json=request).json()

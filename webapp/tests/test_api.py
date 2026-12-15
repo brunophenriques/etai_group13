@@ -35,10 +35,10 @@ def test_truthful_capabilities(client):
     data = client.get("/api/capabilities").json()
     assert data["schema_version"] == "1.0" and data["phase"] == 2
     assert data["classification"]["status"] == "unavailable"
-    assert data["regression"]["status"] == "not_implemented"
+    assert data["regression"]["status"] == "unavailable"
     assert set(data["explainability"]) == {"classification_local", "classification_global", "regression_local", "regression_global"}
     assert all(data["explainability"][name]["status"] == "unavailable" for name in ("classification_local", "classification_global"))
-    assert all(data["explainability"][name]["status"] == "not_implemented" for name in ("regression_local", "regression_global"))
+    assert all(data["explainability"][name]["status"] == "unavailable" for name in ("regression_local", "regression_global"))
     assert data["scenario_lab"]["status"] == "unavailable"
 
 
