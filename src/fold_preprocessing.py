@@ -249,7 +249,11 @@ class NumericFeaturePreprocessor:
             Requires features_ initialized by fit; the separate fit/transform lifecycle
             prevents query-fitted medians.
         """
-        result = apply_configured_feature_engineering(prepared, self.config)
+        if self.task == "regression":
+            from src.regression_feature_engineering import add_engineered_features
+            result = add_engineered_features(prepared, self.config, task="regression")
+        else:
+            result = apply_configured_feature_engineering(prepared, self.config)
         if self.features_:
             result[self.features_] = result[self.features_].replace(
                 [np.inf, -np.inf], np.nan
@@ -270,7 +274,11 @@ class NumericFeaturePreprocessor:
             filter to regression returners at this stage.
         """
         self.preprocessor = ImputationPreprocessor(self.config, self.task).fit(train)
-        self.features_ = configured_engineered_features(self.config)
+        if self.task == "regression":
+            from src.regression_feature_engineering import configured_engineered_features as regression_features
+            self.features_ = regression_features(self.config, task="regression")
+        else:
+            self.features_ = configured_engineered_features(self.config)
         prepared = self._engineer(self.preprocessor.transform(train))
         self.medians_ = prepared[self.features_].median().fillna(0.0)
         return self

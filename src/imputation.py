@@ -90,6 +90,7 @@ class ImputationPreprocessor:
 
     def __init__(self, config, task=None):
         self.config = deepcopy(config)
+        self.task = task
 
     def _deterministic(self, frame):
         """Apply domain rules and recovery using an initialized training schema/history.
@@ -112,6 +113,9 @@ class ImputationPreprocessor:
         data = clean_spend_365d(data, self.config)
         data = clean_prior_max_purchase_value(data, self.config)
         data = clean_historical_gaps(data, self.config)
+        if getattr(self, "task", None) == "regression" and "invalid_values" in self.config["preprocessing"]:
+            from src.regression_cleaning import clean_invalid_values
+            data = clean_invalid_values(data, self.config, "regression")
         data = fill_structural_missing(data, self.config)
         for col, mask in structural_masks(data).items():
             data[f"{col}_insufficient_history"] = mask.astype(int)
