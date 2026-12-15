@@ -22,8 +22,14 @@ def package(bundle):
         (root / name).write_text("# temporary fixture\n")
     policy_path = root / "webapp/submission_allowlist.json"
     policy_path.write_bytes(submission_check.POLICY.read_bytes())
+    policy = json.loads(policy_path.read_text())
+    for relative in policy["source_files"]:
+        path = root / relative
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("temporary source fixture\n")
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    tracked = [item["path"] for item in manifest["datasets"]] + ["webapp/artifact_manifest.json", "webapp/submission_allowlist.json", "src/example.py", "README.md", ".gitattributes", ".gitignore", "requirements.txt"]
+    tracked = sorted(set([item["path"] for item in manifest["datasets"]] + policy["source_files"] + ["webapp/artifact_manifest.json", "webapp/submission_allowlist.json", "src/example.py"]))
     subprocess.run(["git", "-C", str(root), "-c", "core.autocrlf=false", "add", "--", *tracked], check=True, capture_output=True)
     def run():
         return submission_check.inventory(root, policy_path, target,
@@ -43,6 +49,10 @@ def test_inventory_is_read_only_and_distinguishes_source_artifacts(package, monk
     assert not result["source_clean"]  # Staged temporary source; not a reviewed commit.
     assert result["artifact_count"] == 4
     assert {item["origin"] for item in result["candidates"]} == {"tracked_source", "generated_runtime_artifact", "optional_research_artifact"}
+    dataset = next(item for item in result["candidates"] if item["path"] == "Project_data/train.csv")
+    assert dataset["privacy"] == "dataset" and dataset["requires_distribution_approval"]
+    evidence = next(item for item in result["candidates"] if item["path"] == "scientific_evidence/regression/phase8j_manifest.json")
+    assert evidence["privacy"] == "aggregate_evidence_review" and evidence["requires_distribution_approval"]
     assert {p: p.read_bytes() for p in root.rglob("*") if p.is_file()} == before
     assert all(not Path(item["path"]).is_absolute() for item in result["candidates"])
 
@@ -101,3 +111,39 @@ def test_cli_stdout_only(package, monkeypatch, capsys):
     result["ok"] = False
     assert submission_check.main([]) == 1
     assert "No files copied or ZIP created" in capsys.readouterr().out
+
+
+def test_missing_private_regression_preserves_classification_inventory(package):
+    root, _, run = package
+    result = run()
+    assert result["ok"] and not result["combined_ready"]
+    assert not result["regression_explanations_ready"] and not result["full_runtime_ready"]
+    assert any("missing private artifact" in warning for warning in result["warnings"])
+    assert not any(item["path"].startswith("models/regression_") for item in result["candidates"])
+
+
+def test_historical_result_is_inventoried_only_with_distribution_review(package):
+    root, _, run = package
+    result_file = root / "results/validation_predictions.csv"
+    result_file.parent.mkdir()
+    result_file.write_text("ID,prediction\nfixture,1\n")
+    subprocess.run(["git", "-C", str(root), "add", "--", "results/validation_predictions.csv"], check=True)
+    result = run()
+    record = next(item for item in result["candidates"] if item["path"] == "results/validation_predictions.csv")
+    assert record["privacy"] == "historical_results_review"
+    assert record["requires_distribution_approval"] and not result["distribution_authorized"]
+
+
+def test_private_regression_artifact_and_policy_tampering_are_rejected(package):
+    root, _, run = package
+    artifact = root / "models/regression_candidate.joblib"
+    artifact.parent.mkdir(exist_ok=True)
+    artifact.write_bytes(b"not a trusted model")
+    result = run()
+    assert not result["ok"] and any("private artifact hash/size mismatch" in x for x in result["errors"])
+    policy = root / "webapp/submission_allowlist.json"
+    payload = json.loads(policy.read_text())
+    payload["private_runtime_artifacts"][0]["sha256"] = "0" * 64
+    policy.write_text(json.dumps(payload))
+    result = run()
+    assert not result["ok"] and any("identity mismatch" in x for x in result["errors"])

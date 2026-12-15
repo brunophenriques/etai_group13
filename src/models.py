@@ -32,6 +32,7 @@ from catboost import CatBoostRegressor
 # Regression
 import numpy as np
 from sklearn.compose import TransformedTargetRegressor
+from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import (
     AdaBoostRegressor,
@@ -110,7 +111,28 @@ REGRESSION_REGISTRY = {
     "catboost": CatBoostRegressor,
 }
 
-TARGET_TRANSFORMS = ("euros", "log")
+TARGET_TRANSFORMS = ("euros", "log", "log_clipped")
+
+
+class LogTargetRegressor(BaseEstimator, RegressorMixin):
+    """Historical log1p fit with predictions clipped to the training target range."""
+
+    def __init__(self, regressor, clip=True):
+        self.regressor = regressor
+        self.clip = clip
+
+    def fit(self, X, y):
+        z = np.log1p(np.asarray(y, dtype=float))
+        self.low_, self.high_ = float(z.min()), float(z.max())
+        self.regressor_ = clone(self.regressor).fit(X, z)
+        return self
+
+    def _limit(self, z):
+        return np.clip(z, self.low_, self.high_) if self.clip else z
+
+    def predict(self, X):
+        z = self._limit(self.regressor_.predict(X))
+        return np.maximum(np.exp(z) - 1.0, 0.0)
 
 
 def build_models(config: dict) -> dict:
@@ -216,14 +238,15 @@ def with_target_transform(model, form: str):
 
     Parameters:
         model: Base regression estimator.
-        form: euros for identity or log for log1p/expm1 target transformation.
+        form: euros, unbounded log, or historical log_clipped.
 
     Returns:
-        estimator: Original model for euros, or TransformedTargetRegressor for log.
+        estimator: Original model for euros, or a fitted-target wrapper for log forms.
 
     Notes:
-        Inverse predictions are in euros. This helper does not clip negative
-        predictions; evaluation/prediction callers own that policy.
+        The historical log_clipped form limits log predictions to the observed
+        training target range and clips its inverse at zero. Other forms retain
+        their existing behavior.
     """
 
     if form == "euros":
@@ -232,6 +255,8 @@ def with_target_transform(model, form: str):
         return TransformedTargetRegressor(
             regressor=model, func=np.log1p, inverse_func=np.expm1
         )
+    if form == "log_clipped":
+        return LogTargetRegressor(model, clip=True)
     raise ValueError(
         f"Invalid target transform: {form}. Options: {TARGET_TRANSFORMS}"
     )

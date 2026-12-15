@@ -34,7 +34,7 @@ This guide combines the final local integration checkpoint with earlier Classifi
 | Local delivery and application | Implemented and tested locally | Separate Classification and Regression training, saved-model batch inference, combined API, Predictor and customer interface. Local operation is not public deployment. |
 | Explainability | Local/global SHAP for both fitted models | Classification in log-odds and conditional Regression in EUR; neither is causal. Private compatible references are required. |
 | Combined prediction | Implemented | Classifier threshold gates nonnegative conditional spend; non-return is null, not zero or probability-weighted spend. |
-| Release | Blocked | Submission allowlist fails on `regression_training.yaml`; scientific evidence and private artifacts need reviewed portable inclusion, permissions and external-clone testing. |
+| Release | Blocked | A compact aggregate evidence set and exact private artifact entries are inventoried. Distribution permission, external-clone testing and Kaggle/GitHub release remain open. |
 
 Sources of truth are [configuration](../config.yaml), the linked implementation,
 saved CSV/TXT/JSON artifacts, and executed notebook cells. The

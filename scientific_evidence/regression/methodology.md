@@ -1,0 +1,11 @@
+# Regression leakage correction and temporal feasibility
+
+This non-sensitive explanatory summary is derived from the reviewed local Phase 8A and 8B audit reports, whose raw SHA-256 fingerprints are recorded in `source_provenance.json`. It is not a byte-for-byte copy of either report. Consult the current [tuning code](../../src/tune_regression.py), [feature selector](../../src/feature_selection.py), [temporal validation](../../src/validation.py), and their focused tests for the actual implementation.
+
+Before correction, Regression nested tuning fitted preprocessing and supervised feature selection on the entire outer-training data before slicing inner validation. This exposed inner validation predictors to learned preprocessing and inner validation outcomes to feature selection. The corrected path creates each inner split before fitting a fresh task-specific feature pipeline; mature raw history is determined by the cutoff, supervised stages use only known-spend returners, and validation labels are excluded from transformation. Numeric recovery and imputation can use all mature historical purchases; this is a documented unsupervised population, not by itself leakage.
+
+Historical Regression RFECV incorrectly fitted Classification categorical encoding and aligned the result to the outer schema. The correction uses Regression-specific encoding and fold-local schemas, selecting a retained fraction across compatible inner feature spaces rather than using a future-informed encoded-column list. Outer validation is separately refitted.
+
+Under the predeclared 500 training/100 validation minimum, the first two 2020 nested training populations (766 and 908 eligible rows) cannot produce the required two feasible temporal RFECV subfolds. The corrected protocol evaluates outer years 2021-2023 and requires at least two valid subfolds with strict 90-day label-maturity embargo. This changes the evaluation years relative to the historical comparison; no threshold was silently reduced. The corrected nested aggregate summary and Phase 8J final alpha study are separate artifacts in this directory.
+
+Historical reports, corrected nested evaluation, final mature refit and independent final evaluation are distinct. Neither the previously inspected 2024 holdout nor the unlabeled competition test is an untouched independent Regression performance estimate.

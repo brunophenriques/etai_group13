@@ -1,6 +1,6 @@
 # Everything & Then Some — Customer Intelligence
 
-> **Current integrated checkpoint:** local Classification and Regression prediction and SHAP are implemented; [requirements audit](../docs/REQUIREMENTS_AUDIT.md) and [Regression report](../docs/regression.md) supersede earlier phase-specific statements below. Four private artifacts are required. The submission allowlist is stale and the read-only inventory currently fails on `regression_training.yaml`; clean macOS acceptance and lawful distribution are unresolved. Historical phase notes remain as dated evidence, not current readiness claims.
+> **Current integrated checkpoint:** local Classification and Regression prediction and SHAP are implemented; [requirements audit](../docs/REQUIREMENTS_AUDIT.md) and [Regression report](../docs/regression.md) supersede earlier phase-specific statements below. Four private artifacts are required. The updated submission inventory includes the Regression profile, portable aggregate evidence and four exact private artifact identities; clean macOS acceptance and lawful distribution remain unresolved. Historical phase notes remain as dated evidence, not current readiness claims.
 
 ## Historical Phase 5 checkpoint (superseded)
 
@@ -23,7 +23,7 @@ Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are i
 
 ## Submission readiness and maintained acceptance
 
-Start with the [requirements audit](../docs/REQUIREMENTS_AUDIT.md), [readiness checklist](../docs/SUBMISSION_CHECKLIST.md), [Regression report](../docs/regression.md) and [demonstration guide](../docs/DEMONSTRATION_GUIDE.md). The official statement was located locally outside the repository. Regression, combined delivery and both SHAP explanations are implemented locally; prior browser checks exist. The current submission inventory fails on the Regression profile, while privacy, final distribution, external clone and macOS verification remain unresolved. The phase-specific records below document past checkpoints and can contain superseded status descriptions.
+Start with the [requirements audit](../docs/REQUIREMENTS_AUDIT.md), [readiness checklist](../docs/SUBMISSION_CHECKLIST.md), [Regression report](../docs/regression.md) and [demonstration guide](../docs/DEMONSTRATION_GUIDE.md). The official statement was located locally outside the repository. Regression, combined delivery and both SHAP explanations are implemented locally; prior browser checks exist. The updated local submission inventory checks the Regression profile and private artifact hashes; privacy, final distribution, external clone and macOS verification remain unresolved. The phase-specific records below document past checkpoints and can contain superseded status descriptions.
 
 ```text
 python -B -m webapp.preflight
@@ -1310,6 +1310,10 @@ Provision the reviewed Classification model at `models/classification_finalists_
 The Predictor uses `/api/predict/combined`, with a Classification-only fallback. Spending is conditional on the predicted return decision. Local Regression SHAP reconstructs raw EUR before reporting the nonnegative clipping adjustment. Global grouped importance describes 2,997 observed returner purchases before 2024; it is neither causal nor a validation result. The Classification-only `/api/predict` contract is unchanged.
 
 The local browser acceptance script requires Node.js, Edge at its standard Windows installation path, the untracked `phase9b_baseline.json` evidence file, and the provisioned artifacts. With the app already running at `http://127.0.0.1:18767`, run `node webapp/tests/frontend_regression_acceptance.cjs`. It uses a headless browser profile under ignored `.pytest_cache`; the missing-artifact and clipping interface cases use controlled responses, while normal prediction and explanations call the real local service.
+
+## Phase 10A inventory scope
+
+`python -B -m webapp.submission_check --json` inventories the explicit Regression profile and compact aggregate evidence, along with four pinned private runtime artifacts. It checks hashes, sizes and reference provenance without deserializing models, and reports `combined_ready`, `regression_explanations_ready` and `full_runtime_ready`. The fields are local read-only checks, not proof of clean-clone execution or permission to distribute; datasets, all existing historical result files, aggregate evidence and fitted artifacts are marked for human review; the retained historical Classification inventory includes row-level prediction/submission CSVs and does not authorize their publication. A missing Regression resource leaves Classification inventory independent, while a present corrupted artifact fails integrity. The separate `webapp.preflight` still does not check the Regression SHAP reference.
 
 ## Phase 9H readiness and private provisioning
 

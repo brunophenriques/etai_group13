@@ -1,0 +1,225 @@
+{
+  "branch": "audit/regression-validation",
+  "commit": "b4e4b9f14cb12b7d0b8922aa7c126c08caae4bf9",
+  "dataset_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
+  "config_sha256": "29607f80a3473223b88901a36e638fd493a8469c0f15eb8deb74c48ed23b1ee7",
+  "python": "3.14.5",
+  "versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scikit-learn": "1.9.1",
+    "optuna": "5.0.0",
+    "joblib": "1.6.0",
+    "Boruta": "0.4.3",
+    "mrmr_selection": "0.2.8"
+  },
+  "prediction_start": "2025-05-24",
+  "maturity_rule": "purchase_date + 90 days < prediction_start",
+  "latest_train": "2025-02-15",
+  "raw_rows": 6469,
+  "raw_customers": 607,
+  "eligible_rows": 3425,
+  "eligible_customers": 306,
+  "target": "spend_next_90d",
+  "unit": "EUR",
+  "candidate_results": [
+    {
+      "alpha": 1.0,
+      "folds": [
+        {
+          "rmse": 1566.7731582269357,
+          "mae": 1157.9783131693846,
+          "r2": 0.5831763678389652
+        },
+        {
+          "rmse": 1829.1100910322807,
+          "mae": 1044.6853520424809,
+          "r2": 0.5672394301069371
+        },
+        {
+          "rmse": 2949.0725813686768,
+          "mae": 1539.053342645069,
+          "r2": 0.3956655988836497
+        }
+      ],
+      "mean_rmse": 2114.9852768759642,
+      "std_rmse": 734.1535195143915,
+      "mean_mae": 1247.239002618978
+    },
+    {
+      "alpha": 10.0,
+      "folds": [
+        {
+          "rmse": 1542.1249900187431,
+          "mae": 1145.415426802582,
+          "r2": 0.5961879836531774
+        },
+        {
+          "rmse": 1809.1993718599438,
+          "mae": 1040.0948609899797,
+          "r2": 0.5766097534103157
+        },
+        {
+          "rmse": 2946.794651720119,
+          "mae": 1527.421470865074,
+          "r2": 0.3965988411430976
+        }
+      ],
+      "mean_rmse": 2099.3730045329353,
+      "std_rmse": 745.9388496720389,
+      "mean_mae": 1237.6439195525454
+    },
+    {
+      "alpha": 28.4845844185308,
+      "folds": [
+        {
+          "rmse": 1507.2069271577602,
+          "mae": 1122.2114926745758,
+          "r2": 0.6142678381217678
+        },
+        {
+          "rmse": 1781.3375924143263,
+          "mae": 1034.6486802144245,
+          "r2": 0.5895498120600979
+        },
+        {
+          "rmse": 2943.9730678925107,
+          "mae": 1507.1422109853686,
+          "r2": 0.3977538125951944
+        }
+      ],
+      "mean_rmse": 2077.505862488199,
+      "std_rmse": 762.7981180753987,
+      "mean_mae": 1221.334127958123
+    },
+    {
+      "alpha": 100.0,
+      "folds": [
+        {
+          "rmse": 1490.5763688044713,
+          "mae": 1097.5633693677291,
+          "r2": 0.6227332316946932
+        },
+        {
+          "rmse": 1759.4770273724741,
+          "mae": 1023.9696011934501,
+          "r2": 0.5995620823575171
+        },
+        {
+          "rmse": 2970.6019405310853,
+          "mae": 1463.036808968522,
+          "r2": 0.38680964542037566
+        }
+      ],
+      "mean_rmse": 2073.5517789026767,
+      "std_rmse": 788.4168538297122,
+      "mean_mae": 1194.8565931765672
+    },
+    {
+      "alpha": 1000.0,
+      "folds": [
+        {
+          "rmse": 2306.510299742473,
+          "mae": 1719.9644870331913,
+          "r2": 0.09666074115089007
+        },
+        {
+          "rmse": 2607.445706301899,
+          "mae": 1739.451916589334,
+          "r2": 0.12057554002616144
+        },
+        {
+          "rmse": 3630.281484003122,
+          "mae": 1790.8714533716122,
+          "r2": 0.08422877084172953
+        }
+      ],
+      "mean_rmse": 2848.0791633491644,
+      "std_rmse": 693.9170574049891,
+      "mean_mae": 1750.0959523313793
+    }
+  ],
+  "selection": "unweighted mean inner RMSE; smaller alpha on exact tie",
+  "selected_alpha": 100.0,
+  "windows": [
+    {
+      "start": "2022-07-10",
+      "end_exclusive": "2023-01-06",
+      "train": 2361,
+      "validation": 148
+    },
+    {
+      "start": "2023-01-06",
+      "end_exclusive": "2023-07-05",
+      "train": 2505,
+      "validation": 187
+    },
+    {
+      "start": "2023-07-05",
+      "end_exclusive": "2024-01-01",
+      "train": 2676,
+      "validation": 233
+    }
+  ],
+  "selected_features": [
+    "categorical__purchase_month_3",
+    "categorical__purchase_month_9",
+    "rare_categorical__payment_type_Maybe Tomorrow Payment 12",
+    "rare_categorical__salesperson_VLOOKUP Master 1",
+    "numeric__Total Liquido",
+    "numeric__Total Desc_ Linha",
+    "numeric__N_ Detalhes",
+    "numeric__days_since_previous_purchase",
+    "numeric__customer_tenure_days",
+    "numeric__prior_purchase_count",
+    "numeric__prior_total_spend",
+    "numeric__prior_mean_purchase_value",
+    "numeric__prior_std_purchase_value",
+    "numeric__prior_max_purchase_value",
+    "numeric__prior_mean_gap_days",
+    "numeric__spend_30d",
+    "numeric__spend_180d",
+    "numeric__purchase_count_365d",
+    "numeric__spend_365d",
+    "numeric__recency_ratio",
+    "numeric__purchases_per_year",
+    "numeric__value_per_line",
+    "numeric__value_cv",
+    "numeric__avg_purchase_value_365d",
+    "numeric__days_until_easter",
+    "numeric__days_until_christmas",
+    "numeric__days_until_black_friday",
+    "numeric__expected_spend_90d",
+    "numeric__spend_per_year",
+    "numeric__recent_count_x_value",
+    "numeric__max_vs_mean",
+    "numeric__min_vs_mean",
+    "numeric__margin_pct",
+    "numeric__gap_cv"
+  ],
+  "nonzero_coefficients": 11,
+  "artifact": {
+    "filename": "regression_candidate.joblib",
+    "sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
+    "bytes": 294850
+  },
+  "synthetic_predictions_eur": [
+    498.42252956419816,
+    438.3670267488204
+  ],
+  "warnings": {
+    "UserWarning: `sklearn.utils.parallel.delayed` should be used with `sklearn.utils.parallel.Parallel` to make it possible to propagate the scikit-learn configuration of the current thread to the joblib workers.": 124
+  },
+  "timings": {
+    "inner_features_seconds": 518.9601858999958,
+    "final_fit_seconds": 231.9194598000031,
+    "total_seconds": 757.3947022000066
+  },
+  "limitations": [
+    "Temporal variation and high-spend underprediction",
+    "Customer dependence and unknown-label selection",
+    "2024 holdout previously consulted",
+    "Later-period generalization unverified",
+    "Existing classifier configuration compatibility remains unresolved"
+  ]
+}

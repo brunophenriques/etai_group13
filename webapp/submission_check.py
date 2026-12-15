@@ -15,6 +15,10 @@ from . import preflight
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "webapp/submission_allowlist.json"
+PRIVATE_REGRESSION = {
+    "regression_model": ("models/regression_candidate.joblib", "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95", 294850),
+    "regression_shap_reference": ("webapp/artifacts/regression_explanations.json", "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9", 7136),
+}
 
 
 def inventory(root=ROOT, policy_path=POLICY, manifest_path=None, *, preflight_check=None):
@@ -40,10 +44,23 @@ def inventory(root=ROOT, policy_path=POLICY, manifest_path=None, *, preflight_ch
                 raise ValueError(f"Invalid policy field: {field}")
         for relative in [*policy["source_files"], *policy["source_directories"], *policy["excluded_prefixes"]]:
             preflight.resolve_path(root, relative)
+        private_records = policy.get("private_runtime_artifacts")
+        if not isinstance(private_records, list) or len(private_records) != len(PRIVATE_REGRESSION):
+            raise ValueError("Invalid private Regression artifact policy")
+        records = {}
+        for item in private_records:
+            if not isinstance(item, dict) or set(item) != {"id", "path", "sha256", "size_bytes"}:
+                raise ValueError("Invalid private Regression artifact record")
+            expected = PRIVATE_REGRESSION.get(item["id"])
+            if item["id"] in records or expected != (item["path"], item["sha256"], item["size_bytes"]):
+                raise ValueError("Private Regression identity mismatch")
+            preflight.resolve_path(root, item["path"])
+            records[item["id"]] = item
         manifest = preflight.read_manifest(manifest_path, root)
         verified = (preflight_check or (lambda: preflight.check(root, manifest_path)))()
         result["errors"].extend(verified["errors"])
         result["warnings"].extend(verified["warnings"])
+        dataset_paths = {item["path"] for item in manifest["datasets"]}
         def git(*args):
             return subprocess.check_output(["git", "--no-optional-locks", "-C", str(root), *args], stderr=subprocess.PIPE).decode("utf-8")
         entries = git("ls-files", "--stage", "-z").split("\0")
@@ -70,7 +87,18 @@ def inventory(root=ROOT, policy_path=POLICY, manifest_path=None, *, preflight_ch
             if not source.is_file() or source.is_symlink() or any(parent.is_symlink() for parent in (root / relative).parents if parent != root and parent.is_relative_to(root)):
                 raise ValueError(f"Missing/non-regular source: {relative}")
             data = source.read_bytes()
-            result["candidates"].append({"path": relative, "origin": "tracked_source", "size_bytes": len(data), "sha256_raw": sha256(data).hexdigest()})
+            record = {"path": relative, "origin": "tracked_source", "size_bytes": len(data), "sha256_raw": sha256(data).hexdigest()}
+            if relative in dataset_paths:
+                record.update(privacy="dataset", requires_distribution_approval=True)
+            elif relative.startswith("scientific_evidence/"):
+                record.update(privacy="aggregate_evidence_review", requires_distribution_approval=True)
+            elif relative.startswith("results/"):
+                # Preserve the historical Classification inventory while making
+                # its potentially row-level files subject to explicit review.
+                record.update(privacy="historical_results_review", requires_distribution_approval=True)
+            else:
+                record["privacy"] = "source"
+            result["candidates"].append(record)
             selected.add(relative)
         for item in manifest["datasets"]:
             if item["required"] and item["path"] not in selected:
@@ -86,6 +114,35 @@ def inventory(root=ROOT, policy_path=POLICY, manifest_path=None, *, preflight_ch
                 data = source.read_bytes()
                 result["candidates"].append({"path": item["path"], "origin": "generated_runtime_artifact" if item["required"] else "optional_research_artifact",
                     "size_bytes": len(data), "sha256_raw": sha256(data).hexdigest(), "sha256_expected": item["sha256"], "requires_distribution_approval": True})
+        private_verified = set()
+        for identifier, item in records.items():
+            source = preflight.resolve_path(root, item["path"])
+            if not source.is_file():
+                result["warnings"].append(f"{identifier}: missing private artifact; Classification remains independent.")
+                continue
+            data = source.read_bytes()
+            if len(data) != item["size_bytes"] or sha256(data).hexdigest() != item["sha256"]:
+                result["errors"].append(f"{identifier}: private artifact hash/size mismatch; no artifact was loaded.")
+                continue
+            if identifier == "regression_shap_reference":
+                reference = json.loads(data.decode("utf-8"))
+                regression_manifest = json.loads((root / "webapp/regression_manifest.json").read_text(encoding="utf-8"))
+                train = next(entry for entry in manifest["datasets"] if entry["id"] == "train")
+                versions = reference["versions"]
+                if (reference["model_sha256"] != PRIVATE_REGRESSION["regression_model"][1]
+                        or regression_manifest["artifact"]["sha256"] != reference["model_sha256"]
+                        or reference["source_train_sha256"] != train["raw_sha256"]
+                        or reference["selected_features"] != regression_manifest["selected_features"]
+                        or versions.get("python") != manifest["python"]
+                        or any(manifest["dependencies"].get(k) != v for k, v in versions.items() if k != "python")):
+                    raise ValueError("Regression SHAP reference provenance mismatch")
+            result["candidates"].append({"path": item["path"], "origin": "generated_runtime_artifact",
+                "size_bytes": len(data), "sha256_raw": item["sha256"], "sha256_expected": item["sha256"],
+                "requires_distribution_approval": True})
+            private_verified.add(identifier)
+        result["combined_ready"] = bool(verified.get("combined_ready") and "regression_model" in private_verified)
+        result["regression_explanations_ready"] = bool(result["combined_ready"] and "regression_shap_reference" in private_verified)
+        result["full_runtime_ready"] = bool(verified.get("classification_ready") and result["regression_explanations_ready"])
         result["candidates"].sort(key=lambda item: item["path"])
         result["total_bytes"] = sum(item["size_bytes"] for item in result["candidates"])
         result["source_count"] = sum(item["origin"] == "tracked_source" for item in result["candidates"])
