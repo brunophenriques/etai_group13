@@ -1,6 +1,12 @@
 # Everything & Then Some — Customer Intelligence
 
-**Phase 5 Customer Explorer and data-grounded coded Territory Intelligence are implemented.**
+> **Current integrated checkpoint:** local Classification and Regression prediction and SHAP are implemented; [requirements audit](../docs/REQUIREMENTS_AUDIT.md) and [Regression report](../docs/regression.md) supersede earlier phase-specific statements below. Four private artifacts are required. The submission allowlist is stale and the read-only inventory currently fails on `regression_training.yaml`; clean macOS acceptance and lawful distribution are unresolved. Historical phase notes remain as dated evidence, not current readiness claims.
+
+## Historical Phase 5 checkpoint (superseded)
+
+The following paragraph describes that earlier branch and does not describe the current integrated application.
+
+**Phase 5 Customer Explorer and data-grounded coded Territory Intelligence were implemented.**
 The separately approved final Logistic Regression artifact is provisioned locally;
 direct/API equivalence is verified. The user reports successful manual browser
 testing of Predictor, Classification XAI and Scenario Lab. Customer Explorer needs
@@ -17,12 +23,7 @@ Read [ROADMAP.md](ROADMAP.md) before further work. All application changes are i
 
 ## Submission readiness and maintained acceptance
 
-Start with the [readiness checklist](../docs/SUBMISSION_CHECKLIST.md),
-[Regression handoff](../docs/REGRESSION_HANDOFF.md) and
-[demonstration guide](../docs/DEMONSTRATION_GUIDE.md). The original PDF is still
-needed to confirm exhaustive official rules. Regression/combined terminal delivery,
-Regression XAI, observed browser/macOS acceptance, distribution permissions and
-final packaging remain open. No new Regression contract or prediction is added.
+Start with the [requirements audit](../docs/REQUIREMENTS_AUDIT.md), [readiness checklist](../docs/SUBMISSION_CHECKLIST.md), [Regression report](../docs/regression.md) and [demonstration guide](../docs/DEMONSTRATION_GUIDE.md). The official statement was located locally outside the repository. Regression, combined delivery and both SHAP explanations are implemented locally; prior browser checks exist. The current submission inventory fails on the Regression profile, while privacy, final distribution, external clone and macOS verification remain unresolved. The phase-specific records below document past checkpoints and can contain superseded status descriptions.
 
 ```text
 python -B -m webapp.preflight
@@ -427,7 +428,9 @@ review. A valid object structure cannot establish arbitrary artifact training-da
 provenance or universal NumPy/pandas pickle compatibility. A lock serializes
 prediction calls on the shared sklearn object.
 
-## HTTP contract
+## Historical HTTP contract at the Classification-only checkpoint
+
+For the current combined and Regression SHAP routes, see the Phase 9G/9H sections at the end of this file and the [current requirements audit](../docs/REQUIREMENTS_AUDIT.md).
 
 | Endpoint | Current behavior |
 | --- | --- |

@@ -1,18 +1,8 @@
 # Repository map and implementation status
 
-Start with the [technical defense study guide](DEFENSE_GUIDE.md). Classification is
-complete in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12);
-the entire ETAI project is not. See the [verified result inventory](../results/README.md). Regression has shared
-preprocessing, estimators, and evaluation infrastructure, but no final regression
-recommendation or delivery product is asserted here. Local classification batch
-prediction exists. The local `webapp/` now implements Classification API and
-local/global SHAP, scenarios and read-only Customer Explorer; Regression/XAI and
-public production hosting are not complete.
+Start with the [official requirements audit](REQUIREMENTS_AUDIT.md), [Classification report](classification.md), [Regression report](regression.md), [scientific evidence index](SCIENTIFIC_EVIDENCE.md) and [defense guide](DEFENSE_GUIDE.md). Local Classification, conditional Regression, combined inference and local/global SHAP are implemented. The final project remains blocked on evidence access, privacy/provisioning, packaging, Kaggle/GitHub confirmation and clean external-clone checks. The module map below includes historical file counts and migrations; use the current code tree for exact counts.
 
-Release preparation: [submission checklist](SUBMISSION_CHECKLIST.md),
-[Regression team handoff](REGRESSION_HANDOFF.md), and
-[technical demonstration guide](DEMONSTRATION_GUIDE.md). These distinguish actual
-Windows evidence from pending browser/macOS acceptance, packaging and permissions.
+Follow the [demonstration guide](DEMONSTRATION_GUIDE.md), [submission checklist](SUBMISSION_CHECKLIST.md) and [webapp setup](../webapp/README.md). Prior Windows and headless browser evidence does not establish macOS acceptance or public deployment.
 
 ## Repository boundaries
 
@@ -50,7 +40,7 @@ is an orchestrator, and `E` identifies an experiment rather than a production st
 | **06** | `feature_transformer.py` | One-hot/rare/frequency encoding, scaling, and schema checks. | Fits training-only maps/statistics; transform reuses them. |
 | **07** | `outliers.py` | Optional `AnomalyScore`, builders, and preserved comparison. | Currently disabled; enabled scoring follows 06 and precedes 08. No rows are removed. |
 | **08** | `feature_selection.py` | Four classification selectors and rejection-based consensus. | RFECV internally splits again and rebuilds 04-07. Inference applies saved names, not fresh selectors. |
-| **O1: 04-08** | `pipeline_preprocessing.py` | `FittedTaskFeatures` owns the shared fitted lifecycle and task masks. | An orchestrator, not a thirteenth sequential step. Regression skips classification selection. |
+| **O1: 04-08** | `pipeline_preprocessing.py` | `FittedTaskFeatures` owns the shared fitted lifecycle and task masks. | An orchestrator, not a thirteenth sequential step. Regression uses task-specific consensus and temporal RFECV; Classification uses its own path. |
 | **09** | `models.py` | Both registries, estimator construction, oblique ensemble, and regression target wrappers. | The factory can run before loading; fitting/prediction is invoked later by workflow callers. |
 | **10** | `evaluate_models.py` | Comparison controllers, metrics, and report writing. | Invokes earlier stages for each fold; also performs scoring after fitting. |
 | **11** | `tune_models.py` | Nested classification search, profile/threshold policies, `TuningCache`, and fingerprints. | Repeats 03-10; expensive fold matrices can be cached across candidate parameters. |

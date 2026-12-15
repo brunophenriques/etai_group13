@@ -1,11 +1,6 @@
 # ETAI technical defense study guide
 
-This is a study guide to the implementation on the refactoring branch based on
-`main` commit `9ee7c78`, not a claim that the ETAI project is finished. Every student
-should be able to trace the entire pipeline and distinguish implementation facts,
-recorded experimental observations, and work still needed. Read the code links
-alongside the explanations. Configuration examples describe the checked-in values;
-historical result snapshots can legitimately contain different values.
+This guide combines the final local integration checkpoint with earlier Classification research. The complete project is **not yet ready for final submission**: see the [official requirements audit](REQUIREMENTS_AUDIT.md), [Regression report](regression.md) and [evidence index](SCIENTIFIC_EVIDENCE.md). Each member must understand the entire project. Some sections below preserve explicitly historical verification records; their older branch, file-count and availability claims describe those checkpoints, not the current integration branch.
 
 ## Contents
 
@@ -23,7 +18,7 @@ historical result snapshots can legitimately contain different values.
 12. [Tuning and caching](#12-tuning-and-caching)
 13. [Classification evidence and decisions](#13-classification-evidence-and-decisions)
 14. [Final refit and prediction](#14-final-refit-and-prediction)
-15. [Regression: implemented scope and unfinished work](#15-regression-implemented-scope-and-unfinished-work)
+15. [Regression: conditional spending and corrected evidence](#15-regression-conditional-spending-and-corrected-evidence)
 16. [Diagnostics and explainability status](#16-diagnostics-and-explainability-status)
 17. [Verification, compatibility, and limitations](#17-verification-compatibility-and-limitations)
 18. [Professor questions](#18-professor-questions)
@@ -35,11 +30,11 @@ historical result snapshots can legitimately contain different values.
 | --- | --- | --- |
 | Classification | Completed modelling in PR #12 | Temporal model comparisons, selection/tuning studies, five finalist profiles, documented holdout follow-up, and recorded Kaggle submissions. |
 | Shared preprocessing and validation | Implemented and covered by contracts | Training-only learned state, task-specific masks, label-free transformation, temporal embargo, and serialization checks. |
-| Regression | In progress | Estimator registry, conditional regression evaluation, target-transform comparisons, reusable prediction infrastructure, and preliminary imputation/anomaly experiments. No final regression recommendation is established here. |
-| Local classification delivery | Implemented | Batch train/predict CLI, joblib persistence, stored thresholds, and ordered submission CSV generation. |
-| Production deployment | Not implemented in this source tree | No served API, UI, authentication, deployment packaging, or operational monitoring is supplied. Local delivery is not proof of a deployed application. |
-| Explainability | Partial historical diagnostics; wider component in progress | Permutation/native importance code and saved results exist. A complete final-model explanation workflow, SHAP integration, and validated business interpretations are not supplied. |
-| Combined classification/spend prediction | Experimental | The imputation comparison evaluates a hard-gated combination. It is not a finished production two-stage product. |
+| Regression | Integrated conditional Lasso, alpha 100 | Corrected 2021-2023 nested study and separate mature candidate; their roles are distinct. See [Regression](regression.md). |
+| Local delivery and application | Implemented and tested locally | Separate Classification and Regression training, saved-model batch inference, combined API, Predictor and customer interface. Local operation is not public deployment. |
+| Explainability | Local/global SHAP for both fitted models | Classification in log-odds and conditional Regression in EUR; neither is causal. Private compatible references are required. |
+| Combined prediction | Implemented | Classifier threshold gates nonnegative conditional spend; non-return is null, not zero or probability-weighted spend. |
+| Release | Blocked | Submission allowlist fails on `regression_training.yaml`; scientific evidence and private artifacts need reviewed portable inclusion, permissions and external-clone testing. |
 
 Sources of truth are [configuration](../config.yaml), the linked implementation,
 saved CSV/TXT/JSON artifacts, and executed notebook cells. The
@@ -140,6 +135,8 @@ pandas calls, not calls to `load_development_data`; `load_config` still comes fr
 `TaskPipeline`, without automatically rerunning CV. Prediction first validates and
 orders test IDs, then uses frozen **04-08**, predicts with **09**, and writes
 thresholded labels through **12**. Applying selected names is not selector fitting.
+
+The following is the Classification example; Regression uses the same fitted lifecycle with its own eligible-target mask and selection path described in section 15.
 
 ```text
 config.yaml + raw transactions
@@ -691,7 +688,7 @@ hyperparameters changed.
 classification modelling workflow. Its 77 added result files remain unchanged.
 The [result inventory](../results/README.md) provides exact paths for all five
 finalist development runs, all five exploratory 2024 runs, and earlier diagnostics.
-Completion here does not imply a deployed application or completed regression.
+That Classification checkpoint alone did not establish the later integrated Regression work or public deployment.
 
 Follow this evidence chain when explaining why we recommend a model:
 
@@ -888,88 +885,21 @@ Finalist paths are `models/classification_finalists_<model>.joblib` and
 986 predictions. Current output paths come from the invoked configuration, while
 the learned prediction contract comes from the saved model configuration.
 
-These commands are implemented local batch delivery. No production service or
-client interface is implied. Historical delivered model binaries are not included
-in this checkout's `models/` directory; distinguish recorded historical reload
-checks from artifacts available for a new local verification.
+These commands implement Classification batch delivery. The current integration also has a local API and browser interface, conditional Regression and combined batch CLI. Provisioned artifacts are private and ignored by Git; a source-only clone needs an approved distribution mechanism.
 
-## 15. Regression: implemented scope and unfinished work
+## 15. Regression: conditional spending and corrected evidence
 
-Regression is in progress. This section documents working infrastructure and
-known differences, without declaring final results or a selected regression model.
+The full [Regression report](regression.md) separates the original team's work, corrected tuning, historical 2024 and the final candidate. The target is observed next-90-day EUR spend among actual returners with known spend. Numeric preparation can use all mature historical purchases; supervised selection, categorical fitted state and estimator use eligible returners. Strict temporal folds require each training purchase plus 90 days to precede the next validation start. Inner features and Regression RFECV encoders are fit locally: no inner validation predictors or labels fit those stages. The first two 2020 nested fits lacked the required two RFECV subfolds, so the corrected predeclared outer evaluation uses 2021-2023.
 
-| Concern | Classification | Implemented regression path |
-| --- | --- | --- |
-| Target | Repeat purchase within 90 days | Spend in the next 90 days, conditional on actual return and known spend |
-| Numeric imputation/engineering fitting | Supplied training predictors | Also the whole supplied training portion, before filtering returners |
-| Encoding/scaling and detector fitting | Valid binary-labeled training rows | Only returners with observed spending |
-| Supervised estimator fitting | Valid 0/1 labels | Same known-spend returner mask |
-| Consensus selectors | Applied when enabled | Classification-specific selectors skipped |
-| Prediction | Class-1 probability | Spending estimate clipped to >=0 |
-| Evaluation | F1, precision, recall, average precision, ROC-AUC | MSE, RMSE, MAE, R2, Pearson, in euros |
-| Tuning engine | Implemented | Current engine rejects regression |
-| Delivery CLI | Implemented classification profiles | No regression-specific delivery command |
+The corrected nested procedure pooled 1,144 outer-validation rows: RMSE EUR 2,194.86, MAE EUR 1,297.14 and R2 0.4641, with alpha selected separately in each outer fold. It is not a score for the final candidate. A later pre-2024 inner study chose alpha 100 (mean RMSE EUR 2,073.55 versus EUR 2,077.51 for 28.4846). The mature final fit used 6,469 raw purchases, of which 3,425 eligible returners trained Lasso; 34 columns survived selection and 11 coefficients are nonzero. Phase 9H reproduced its fitted state and predictions numerically; joblib byte hashes differ. The older 2024 result was previously consulted and is not an independent final evaluation.
 
-`models.REGRESSION_REGISTRY` contains dummy mean/median, Ridge, Lasso, Random
-Forest, Histogram Gradient Boosting, AdaBoost, and XGBoost. Default regression
-evaluation compares euro and log targets. `with_target_transform` uses
-`TransformedTargetRegressor(log1p, expm1)`; constant references skip log variants.
-Metrics clip negative predictions to zero. Pearson is NaN for constant predictions.
-
-The evaluation runner can be invoked with:
-
-```bash
-python -m src.evaluate_models --task regression
-```
-
-This runs an implemented comparison; it does not certify a completed regression
-study. `TaskPipeline` builds the configured regressor but does not automatically
-wrap it with the evaluation's euro/log target transformation. Claiming a selected
-log-regression deployment would therefore require additional explicit integration.
-
-The imputation experiment's combined estimate is `regression_prediction` when the
-classifier probability is >=0.5 and zero otherwise. It is a hard gate, not
-`probability * conditional_expected_spend`. Actual nonreturners receive zero truth;
-actual returners with unknown spend are excluded from monetary evaluation. These
-choices affect what the combined metric estimates.
-
-To finish this component, the team still needs to integrate and document its final
-regression methodology, selected configuration, validation evidence, prediction
-contract, and delivery requirements. This refactor does not implement that work or
-change colleagues' active branches. Existing imputation/anomaly regression scores
-are preliminary supporting experiments, not final regression performance.
+Classification and Regression training entry points are [classification_delivery.py](../src/classification_delivery.py) and [train_regression_candidate.py](../src/train_regression_candidate.py), respectively. The former uses the frozen finalist profile; the latter uses [regression_training.yaml](../regression_training.yaml). Each saves fitted preprocessing and estimator. [combined_delivery.py](../webapp/combined_delivery.py) and [combined.py](../webapp/backend/combined.py) load the saved models: probability >= 0.425 triggers a conditional EUR prediction; otherwise spend is null. A predicted return is not the same population as an actual returner, and conditional spend is not multiplied by probability.
 
 ## 16. Diagnostics and explainability status
 
-Historical diagnostics are real implemented work, while a complete final-model
-explainability component remains unfinished.
+[Classification SHAP](../webapp/backend/explanations.py) uses a fixed 5,634-purchase pre-2024 reference and explains model log-odds. [Regression SHAP](../webapp/backend/regression_explanations.py) uses 2,997 observed returner purchases through 2023, independently explains the 34 selected transformed Lasso columns in EUR, and checks raw baseline plus contributions. A separate adjustment reconciles clipping to zero. Global grouped importance sums signed encoded contributions per purchase before taking absolute values and averaging. Both are model- and reference-dependent, not causal or independent evaluation scores. The fitted models also used later mature purchases than these historical reference cohorts.
 
-- `experiments.diagnose_temporal_folds` records composition and numeric distribution differences.
-  In 2022, repeat prevalence was about 48.09% in validation versus 56.24% in training.
-  Covariate and prevalence shifts do not by themselves establish concept drift.
-- `experiments.analyze_feature_importance` computes native forest and permutation importances
-  across temporal folds. Historical mean permutation average-precision importance
-  ranked `purchases_per_year` at 0.01388 and `purchase_count_365d` at 0.01297.
-  Source: [importance stability](../results/feature_importance_2026-11-24_21-49-50-061826/feature_importance_stability.csv)
-  and [analysis](temporal_validation.md). Importance is model/data/metric dependent;
-  correlated predictors can share or mask it. It is not causal evidence.
-- `experiments.diagnose_classification_threshold` produces threshold/calibration diagnostics
-  and validation prediction CSVs; `experiments.analyze_monthly_drift` aggregates saved predictions.
-  Binning probabilities is diagnostic, not fitted probability calibration.
-- `experiments.diagnose_rfecv` preserves an older sklearn RFECV experiment on an outer-prepared
-  matrix. Its inner preprocessing differs from current `select_rfecv`; do not cite
-  that diagnostic as verification of the newer selector's leakage safeguards.
-- No SHAP workflow, deployed explanation endpoint, or final-model causal study is
-  implemented here. References to names surviving for SHAP describe possible future
-  use. Logistic coefficient accessibility is not a completed business interpretation.
-
-Sources and original findings remain in [temporal diagnostics](temporal_validation.md).
-Several legacy diagnostic runners use the full-data loader and older matrix
-assembly. Rewriting them to the shared lifecycle could change experiments and is
-outside this structural refactor. `experiments.audit_models` now requires an explicit
-`--results PATH`; `--scores-only` reads saved scores without raw-data access. Its
-optional feature inspection still uses the current configuration/full-data loader,
-not the selected experiment's historical fitted state.
+Historical [temporal diagnostics](temporal_validation.md) and permutation/native feature importance remain useful supporting work. Threshold/calibration diagnostics do not establish calibrated probabilities. Scenario Lab changes selected permitted purchase categories against a locked snapshot; sensitivity is not causal uplift and commercial feasibility is not inferred. Customer Explorer is a read-only coded catalogue: registration year and territory do not establish tenure or geography. Neither feature changes the saved models.
 
 ## 17. Verification, compatibility, and limitations
 
@@ -1015,8 +945,8 @@ operational delivery/evaluation/tuning and experimental rolling/calendar/audit C
 help also passed. These checks are distinct from the earlier migration's main-body
 and Windows spawn checks below, which were not newly repeated here.
 
-There is no `models/` directory in the audited checkout. Finalist paths are
-configured outputs, not available models; matrix caches are not delivery objects.
+At that historical checkpoint there was no provisioned `models/` directory. Finalist paths were
+configured outputs; matrix caches are not delivery objects.
 Prior reload/reproduction claims describe historical checks. Current delivery
 prediction and byte-for-byte regeneration are not verified without compatible
 binaries; no training was authorized for this saved-results audit.
@@ -1032,7 +962,7 @@ fold/model pairs, and nonnumeric/nonfinite/out-of-range scores fail explicitly.
 No automatic discovery, schema relabelling, aggregation, or result writes occur.
 Without `--scores-only`, preserved feature preparation is separately labelled as
 current-config inspection; its fitted feature counts do not describe the selected
-historical run. Regression, deployment, and full explainability remain unfinished.
+historical run. That paragraph described the old classification-only checkpoint; the current integrated status is in sections 1, 15 and 16.
 
 ### Standalone-experiment migration verification
 
@@ -1197,8 +1127,7 @@ Remaining limitations worth stating without prompting:
   trace the consuming function before claiming a switch changes behavior.
 - Historical result configurations differ from the current defaults; keep the run
   context with any number presented.
-- No final regression selection, full explanation product, or production service
-  should be claimed until those components are integrated and validated.
+- Local Regression and SHAP are implemented; independent evaluation, distribution, operational hosting and final release are not established.
 
 For extending the guide, add new evidence with its configuration, population,
 selection/evaluation role, and artifact paths. Do not overwrite historical findings
@@ -1225,9 +1154,9 @@ or convert preliminary evidence into a final result without a new validation bas
 | Why train on former holdout data for Kaggle? | After selection/evaluation, refit uses all labels available before the test period; it does not create another unbiased score. |
 | What does `TaskPipeline.predict` return? | Classification probabilities. `write_submission` applies the stored threshold and sample ordering. |
 | Does a smaller gap prove generalization? | No. It can reflect complexity or temporal population differences; validation level and later evidence also matter. |
-| Is regression finished? | No. Conditional evaluation and shared infrastructure exist; final methodology, selection, and delivery remain to be integrated. |
-| Is the project deployed? | A classification batch CLI exists. No production service/UI is supplied in this source tree. |
-| Are importance results causal? | No. Historical permutation/native importance describes a fitted model and evaluated distribution; full final-model explainability remains incomplete. |
+| Is regression finished? | Conditional Lasso training, combined inference and SHAP are implemented and reproduced locally. Independent later evaluation, portable evidence and release remain open. |
+| Is the project deployed? | A local FastAPI service, UI and batch CLIs exist. Public hosting, access control, private provisioning and release acceptance are separate unresolved matters. |
+| Are importance results causal? | No. SHAP and historical importance describe a fitted model relative to a reference distribution; they do not establish the effect of an intervention. |
 
 ## 19. Brief presentation route and future additions
 
@@ -1238,7 +1167,24 @@ saved prediction contract (1 min), and limitations/unfinished components (1.5 mi
 This is a navigation aid, not a division of knowledge among students. Everyone
 should be able to open the core functions in section 2 and defend the whole path.
 
-When regression, explainability, or application deployment is integrated, expand
-the corresponding section with actual code, tested behavior, evidence, and remaining
-limits; update the status table first. Keep classification's historical experiments
+Keep the integrated status and provenance updated when reviewed release evidence becomes available. Keep classification's historical experiments
 and the distinction between exploratory and independent evaluation intact.
+
+
+## 20. Regression defense questions
+
+| Question | Concise answer and evidence |
+| --- | --- |
+| Why Lasso rather than Random Forest or CatBoost? | The original team found competitive temporal RMSE, relative stability and interpretability; historical tree tuning was inconsistent. Corrected equal-budget tree comparisons have not been run, so superiority is not established. [Evidence](regression.md). |
+| What is R2? | One minus the model squared error divided by the evaluated target's squared deviation from its mean. It can be negative and depends on target variance. |
+| Why not compare 0.464 with 0.593 as like-for-like? | 0.464 is pooled corrected nested 2021-2023, with per-fold alpha choice; 0.593 is a previously consulted 2024 historical follow-up using a different fit, population and protocol. |
+| What caused nested leakage and how was RFECV fixed? | Outer-fit imputation, encoding and supervised feature selection had seen inner validation rows/labels. Each inner fold now fits independently; Regression RFECV uses its own encoder and local schema. [Code](../src/tune_regression.py). |
+| Why alpha 100? | Pre-2024 inner mean RMSE was EUR 2,073.55 versus EUR 2,077.51 for 28.4846. The EUR 3.95 gap is small and not proof of material superiority. |
+| Why 34 features but 11 nonzero coefficients? | Consensus retains 34 transformed columns; Lasso's L1 penalty can set fitted coefficients of some retained columns exactly to zero. |
+| How is temporal leakage prevented? | Label maturity is strictly before each cutoff; fold-local fitted state uses training history and no validation labels. Supplied rolling-history provenance and earlier full-data EDA remain caveats. |
+| Why train on observed returners? | The target is conditional on actual return and known spend. Unknown targets are not zero and are not imputed. |
+| Why is non-return spend null? | The classifier did not trigger a conditional Regression prediction; null avoids misrepresenting an inapplicable output as a zero model estimate. |
+| How does Regression SHAP reconstruct EUR? | Fixed-reference baseline plus signed contributions equals raw Lasso output; separately report the adjustment to nonnegative clipped spend. |
+| Why underpredict high spenders? | Observed high-band bias is negative in saved folds. Scarce tail examples, regularization and drift are hypotheses; the evidence does not establish a unique cause. |
+| How is Classification preserved? | A saved independent classifier produces the same probability and threshold decision; Regression is gated after it. Prior 9H checks matched all 986 saved probabilities and decisions. |
+| What can be claimed about holdouts? | 2024 was previously inspected, 2021-2023 guided development, and unlabeled competition data cannot yield local test RMSE/MAE/R2. No independent later estimate is established. |

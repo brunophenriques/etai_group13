@@ -1,17 +1,10 @@
-# Technical demonstration: current Classification application
+# Technical demonstration: integrated local application
 
-This guide covers the current implementation, not a finished two-task product.
-Use [submission readiness](SUBMISSION_CHECKLIST.md) and the detailed
-[defense study guide](DEFENSE_GUIDE.md) for evidence and methodological depth.
+This is a live demonstration of the provisioned local implementation, not evidence of public deployment or an independent performance evaluation. Consult the [requirements audit](REQUIREMENTS_AUDIT.md), [Regression report](regression.md) and [defense guide](DEFENSE_GUIDE.md).
 
 ## Prepare
 
-Use the verified Python environment and trusted provisioned artifacts. Run
-`python -B -m webapp.preflight`, then the maintained test suites and dry-run
-inventory. Start Uvicorn on an available loopback port using the webapp README.
-Check capabilities, not health alone. Regression and Regression explanations must
-remain unavailable until verified integration. Never run training/reference/study
-generation as a demonstration startup step.
+Provision the four private, hash-verified artifacts and matching training source as described in [webapp setup](../webapp/README.md). Run read-only `python -B -m webapp.preflight` and check `/api/capabilities` after starting the application. Preflight alone does not validate the Regression SHAP reference. Never run training, reference generation or retrospective studies as a demonstration startup step. The accepted optional Scenario Lab study files are absent in the current local artifact directory, so do not claim they are provisioned.
 
 ## Coherent workflow
 
@@ -27,7 +20,7 @@ generation as a demonstration startup step.
    in `webapp/tests/test_inference.py`, clearly labelled as test purchases.
 4. **Classification:** explain the next-90-day probability separately from the
    binary decision. The saved threshold is 0.425; the unrounded probability controls
-   the decision. There is no Regression spend value to interpret yet.
+   the decision. For a predicted returner show conditional Regression spending in EUR; for a predicted non-returner show not applicable, not EUR 0. Classification remains available if Regression is unavailable.
 5. **Why this prediction?:** explain signed SHAP contributions in model log-odds.
    They reconstruct the real classifier score, not percentage-point causal effects.
    A feature with missing input can have a contribution after fitted preprocessing;
@@ -36,12 +29,13 @@ generation as a demonstration startup step.
    signed contributions are grouped before taking absolute values and averaging.
    The reference is 5,634 pre-2024 purchases, purchase-weighted; the final fitted
    model also used later eligible data. This is not independent performance evidence.
-7. **Scenario Lab:** lock the exact successful prediction snapshot. Show identity
+7. **Conditional spending SHAP:** for a predicted returner, explain the baseline, positive/negative grouped EUR contributions, raw Lasso value, nonnegative clipping adjustment and final value. The display checks reconstruction; it is not causal. Load the global grouped mean absolute SHAP reference: 2,997 observed returner purchases through 2023, descriptive and not an independent evaluation.
+8. **Scenario Lab:** lock the exact successful prediction snapshot. Show identity
    first, then an eligible payment or transport alternative. Choose an explicit
    alternative and confirm every other term remains valid. Missing/unseen original
    categories must not be silently repaired. Explain probability changes in
    **percentage points**, with decisions changing only if threshold 0.425 is crossed.
-8. **State safety:** changing customer identity clears the previous history; editing
+9. **State safety:** changing customer identity clears the previous history; editing
    purchase inputs clears stale prediction/explanation/scenario results. Whitespace-only
    identity edits preserve the historical snapshot. Show that obsolete responses
    cannot restore an older purchase result.
@@ -53,9 +47,8 @@ not real-customer forecasts, performance metrics or new experimental results.
 
 ## Accepted retrospective sensitivity evidence
 
-Read, do not rerun, the accepted `manifest.json` and `summary.json` under
-`webapp/artifacts/scenario_lab/phase4_seed42_v1/`. They remain optional runtime
-files. Sampling: 5,634 source purchases, 4,960 eligible, 300 selected with seed 42;
+The earlier project record describes an accepted `manifest.json` and `summary.json` under
+`webapp/artifacts/scenario_lab/phase4_seed42_v1/`; they are not provisioned in this checkout. Do not claim to have newly verified or rerun that study. They are optional runtime files. Sampling: 5,634 source purchases, 4,960 eligible, 300 selected with seed 42;
 486 excluded for categories and 188 for invalid/incomplete facts. The sample has
 27 first and 273 returning purchases. The model was frozen.
 
@@ -78,14 +71,6 @@ share information; repeated customers and the first/returning imbalance limit
 interpretation. Commercial feasibility is not established by a probability increase.
 The earlier 19-check live acceptance is a functional probe, not this study repeated.
 
-## Territory limits and unfinished functionality
+## Territory, evidence and acceptance limits
 
-Territories are coded commercial labels, not verified coordinates, boundaries,
-regional performance or customer locations. No fictional map is added in this phase.
-Regression, conditional spend, combined outputs and Regression explainability
-remain pending. Do not demonstrate placeholder values or zero spend as a substitute.
-
-Actual browser/keyboard/mobile acceptance is still required: HTTP and Node DOM
-tests do not prove this complete visible workflow. The clean acceptance browser
-host was unavailable. All group members should be able to explain the entire
-pipeline; this guide does not assign isolated sections to individual students.
+Territories are coded commercial labels, not verified coordinates, boundaries, regional performance or customer locations. Prior Phase 9G/9H Edge headless browser checks covered the two customer workflows, both SHAP views, Scenario Lab, Customer Explorer and a mobile viewport. They are historical automated browser evidence, not a new human visual/accessibility review or macOS test. The professor-facing ZIP and remote clone still require separate release checks. Each member must be ready to explain the whole pipeline.

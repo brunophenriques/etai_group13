@@ -2,8 +2,7 @@
 
 For code navigation, stage-by-stage safeguards, tuning-profile differences, and
 oral-defense questions, see the [technical study guide](DEFENSE_GUIDE.md).
-Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12); this does not imply completed regression,
-production deployment, or a full explainability component.
+Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12). The later local integration includes conditional [Regression](regression.md) and SHAP for both models; public deployment and release remain open.
 
 We set out to predict whether a customer would make another purchase within 90 days of their current one. Our five main models are Random Forest, Oblique Random Forest, Histogram Gradient Boosting, CatBoost and Logistic Regression. Regularization reduced the training-to-validation gaps across all five. Random Forest led the 2020–2023 development comparison, while Histogram Gradient Boosting led the 2024 follow-up at its selected threshold.
 
@@ -202,13 +201,12 @@ Public Kaggle scores above are reported project evidence, not metrics computable
 from those label-only files. No live leaderboard verification or new prediction
 run was performed in the saved-results audit.
 
-The audited checkout has no `models/` directory. The artifact names above are
+At the historical saved-results checkpoint, the audited checkout had no provisioned `models/` directory. The artifact names above were
 output contracts, not available committed binaries; `.joblib` delivery artifacts
 are Git-ignored. The earlier byte-for-byte reproduction statement records prior
 verification. It does not describe a check newly performed in this audit. Restore
 compatible pipelines or train the matching profiles before invoking `predict`.
-No models or historical results were regenerated for this audit. Regression,
-production deployment, and complete explainability remain unfinished components.
+No models or historical results were regenerated for that historical audit. Current local integration and remaining release limits are described in [Regression](regression.md) and the [requirements audit](REQUIREMENTS_AUDIT.md).
 
 To inspect existing baseline scores without fitting or raw-data access:
 
@@ -223,3 +221,48 @@ intentionally rejected. The score auditor does not accept tuning's `outer_year`
 schema or relabel experiments automatically. Omitting `--scores-only` additionally
 fits the preserved current-config feature preparation for the first configured
 fold; those feature counts are not evidence about the selected historical model.
+
+## Current saved-model schema and SHAP
+
+The provisioned Logistic Regression artifact uses the following 38 selected transformed columns in this exact order. The names were read from the locally provisioned Classification SHAP reference whose SHA-256 is recorded in the [artifact manifest](../webapp/artifact_manifest.json); the reference itself is private/ignored. The probability threshold is 0.425 and the finalist Logistic `C` is 0.0010286911464514252. Local SHAP explains log-odds relative to a fixed 5,634-purchase pre-2024 reference; global importance is descriptive, not causal or a holdout metric. The final model also used later mature training purchases.
+
+```text
+categorical__purchase_month_10
+categorical__purchase_month_11
+categorical__purchase_month_3
+categorical__purchase_month_9
+categorical__purchase_day_of_week_5
+rare_categorical__transport_method_Maybe Tomorrow Delivery 11
+rare_categorical__transport_method_Maybe Tomorrow Delivery 68
+rare_categorical__salesperson_VLOOKUP Master 1
+rare_categorical__salesperson_VLOOKUP Master 4
+numeric__Total Imp_
+numeric__days_since_previous_purchase
+numeric__customer_tenure_days
+numeric__prior_purchase_count
+numeric__prior_total_spend
+numeric__prior_std_purchase_value
+numeric__prior_min_purchase_value
+numeric__prior_max_purchase_value
+numeric__prior_mean_gap_days
+numeric__prior_std_gap_days
+numeric__purchase_count_30d
+numeric__spend_30d
+numeric__purchase_count_90d
+numeric__spend_90d
+numeric__purchase_count_180d
+numeric__spend_180d
+numeric__purchase_count_365d
+numeric__spend_365d
+numeric__recency_ratio
+numeric__purchases_per_year
+numeric__recent_count_share
+numeric__discount_pct
+numeric__value_per_line
+numeric__value_cv
+numeric__avg_purchase_value_90d
+numeric__avg_purchase_value_ratio
+numeric__days_until_easter
+numeric__days_until_christmas
+numeric__purchase_year
+```
