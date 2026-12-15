@@ -1275,3 +1275,11 @@ Customer Explorer in the browser. The accepted study is already complete and mus
 not be rerun or overwritten. Any new research output requires separate approval.
 Regression, Regression XAI, LIME, monetary scenarios, combined spending and new
 batch/terminal clients remain outside this phase. Stop for review.
+
+## Combined inference
+
+POST /api/predict remains the classification-only contract. POST /api/predict/combined accepts the same purchase request and returns classification plus regression. Regression status is available with conditional_spend_90d in EUR for a predicted returner, not_applicable with null spend for a predicted non-returner, or unavailable with null spend if the candidate cannot be used. The amount is conditional spending, not probability-weighted expected revenue.
+
+For a separate local batch output, run python -B -m webapp.combined_delivery --output NEW_FILE.csv. The output must not already exist. The command loads the reviewed saved models and writes ID,repeat_purchase_90d,spend_next_90d in sample order; non-returners have blank spend.
+
+The regression manifest records the candidate's original dependency versions and the separately verified webapp runtime versions. Candidate bytes are hash-checked before deserialization. Model artifacts contain historical customer information and must be provisioned locally from trusted sources.

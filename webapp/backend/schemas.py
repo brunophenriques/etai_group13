@@ -158,6 +158,38 @@ class RegressionPrediction(Contract):
     currency: Literal["EUR"] = "EUR"
 
 
+
+class ConditionalRegression(Contract):
+    status: Literal["available", "unavailable", "not_applicable"]
+    conditional_spend_90d: Money | None = None
+    model_id: str | None = None
+    currency: Literal["EUR"] = "EUR"
+
+    @model_validator(mode="after")
+    def check_output(self):
+        if self.status == "available":
+            if self.conditional_spend_90d is None or self.model_id is None:
+                raise ValueError("Available regression needs a value and model identity.")
+        elif self.conditional_spend_90d is not None or self.model_id is not None:
+            raise ValueError("Unavailable regression cannot include a prediction.")
+        return self
+
+
+class CombinedPredictionResponse(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    classification: ClassificationPrediction
+    regression: ConditionalRegression
+    diagnostics: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_gate(self):
+        if self.classification.decision is False and self.regression.status != "not_applicable":
+            raise ValueError("Non-returners cannot have conditional spend.")
+        if self.classification.decision is True and self.regression.status == "not_applicable":
+            raise ValueError("Returner regression must be available or unavailable.")
+        return self
+
+
 class PredictionResponse(Contract):
     """Real Classification output; Regression and combination remain unimplemented."""
     schema_version: Literal["1.0"] = "1.0"

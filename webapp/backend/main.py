@@ -9,6 +9,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .capabilities import get_capabilities
+from .regression import RegressionService
+from .combined import combined_prediction
 from .inference import ClassificationService, InferenceFailed, InputError, ModelUnavailable, validate_purchase_context
 from .explanations import (DEFAULT_REFERENCE, ClassificationExplanationService,
                            ExplanationFailed, ExplanationUnavailable)
@@ -16,7 +18,7 @@ from .scenarios import (ClassificationScenarioService, ScenarioConflict,
                         ScenarioFailed, ScenarioUnavailable)
 from .customers import CustomerCatalogueService, CatalogueUnavailable, CustomerNotFound
 from .schemas import (
-    ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction,
+    ApiError, CapabilitiesResponse, CapabilityState, ClassificationPrediction, CombinedPredictionResponse,
     ErrorResponse, HealthResponse, PredictionRequest, PredictionResponse,
     RegressionPrediction, UnavailableResponse, LocalExplanation, GlobalExplanation,
     ScenarioRequest, ScenarioComparison, ScenarioOptions,
@@ -26,9 +28,10 @@ from .schemas import (
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
-def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_path=None):
+def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_path=None, regression_path=None):
     """Create an isolated app. Artifact paths are operator configuration, never input."""
     service = ClassificationService(artifact_path)
+    regression = RegressionService() if regression_path is None else RegressionService(regression_path)
     explanations = ClassificationExplanationService(service, reference_path)
     scenarios = ClassificationScenarioService(service)
     customers = CustomerCatalogueService(catalogue_path)
@@ -36,6 +39,8 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
     @asynccontextmanager
     async def lifespan(_app):
         service.initialize()
+        if service.available:
+            regression.initialize()
         explanations.initialize()
         scenarios.initialize()
         customers.initialize()
@@ -43,6 +48,7 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
 
     application = FastAPI(title="Everything & Then Some - Customer Intelligence", version="2.0.0", lifespan=lifespan)
     application.state.classifier = service
+    application.state.regressor = regression
     application.state.explanations = explanations
     application.state.scenarios = scenarios
     application.state.customers = customers
@@ -98,6 +104,19 @@ def create_app(artifact_path=None, reference_path=DEFAULT_REFERENCE, catalogue_p
             response = ErrorResponse(error=ApiError(code="INFERENCE_FAILED",
                 message="The saved classifier could not process this purchase. No prediction was returned."))
             return JSONResponse(status_code=500, content=response.model_dump(mode="json"))
+
+    @application.post("/api/predict/combined", response_model=CombinedPredictionResponse)
+    def predict_combined(purchase: PredictionRequest):
+        try:
+            return combined_prediction(service, regression, purchase)
+        except InputError as error:
+            response = ErrorResponse(error=ApiError(code=error.code,
+                message="Review the required purchase-time information.", fields=error.fields))
+            return JSONResponse(status_code=422, content=response.model_dump(mode="json"))
+        except ModelUnavailable:
+            return JSONResponse(status_code=503, content={"error": {"code": "CLASSIFIER_UNAVAILABLE"}})
+        except InferenceFailed:
+            return JSONResponse(status_code=500, content={"error": {"code": "INFERENCE_FAILED"}})
 
     @application.post("/api/explain/classification", response_model=LocalExplanation,
                       responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}, 500: {"model": ErrorResponse}})
