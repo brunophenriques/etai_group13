@@ -165,6 +165,33 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
         if missing:
             messages = result["errors"] if item["required"] else result["warnings"]
             messages.append(f"{item['id']}: dependencies not verified: {', '.join(missing)}")
+    # Regression is optional for classification readiness, but combined readiness
+    # requires independently verified manifest, runtime versions and model bytes.
+    regression_errors = []
+    try:
+        from hashlib import sha256 as digest
+        info = json.loads((Path(root) / "webapp/regression_manifest.json").read_text(encoding="utf-8"))
+        artifact = info["artifact"]
+        expected = "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95"
+        if (artifact["sha256"] != expected or info["target"] != "spend_next_90d"
+                or info["unit"] != "EUR" or info["selected_alpha"] != 100
+                or len(info["selected_features"]) != 34
+                or info["verified_runtime_versions"] != {"numpy": "2.5.5", "pandas": "3.1.1"}):
+            raise ValueError("Regression manifest mismatch")
+        if actual_python != info["python"] or any(
+                version_getter(name) != info["verified_runtime_versions"].get(name, expected_version)
+                for name, expected_version in info["versions"].items()):
+            raise ValueError("Regression runtime version mismatch")
+        candidate = Path(root) / "models/regression_candidate.joblib"
+        payload = candidate.read_bytes()
+        if digest(payload).hexdigest() != expected or len(payload) != artifact["bytes"]:
+            raise ValueError("Regression artifact hash/size mismatch")
+        result["checks"].append("regression: manifest, runtime and artifact bytes verified")
+    except (OSError, ValueError, TypeError, KeyError, metadata.PackageNotFoundError) as error:
+        regression_errors.append(f"Regression unavailable: {error}")
+        result["warnings"].extend(regression_errors)
+    result["classification_ready"] = not result["errors"]
+    result["combined_ready"] = result["classification_ready"] and not regression_errors
     result["ok"] = not result["errors"]
     result["checks"].append("Metadata/hash verification only: no model deserialization or inference. Run real-artifact acceptance separately.")
     return result

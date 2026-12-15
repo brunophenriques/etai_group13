@@ -1283,3 +1283,19 @@ POST /api/predict remains the classification-only contract. POST /api/predict/co
 For a separate local batch output, run python -B -m webapp.combined_delivery --output NEW_FILE.csv. The output must not already exist. The command loads the reviewed saved models and writes ID,repeat_purchase_90d,spend_next_90d in sample order; non-returners have blank spend.
 
 The regression manifest records the candidate's original dependency versions and the separately verified webapp runtime versions. Candidate bytes are hash-checked before deserialization. Model artifacts contain historical customer information and must be provisioned locally from trusted sources.
+
+## Regression training and readiness
+
+Regression training uses the separate reviewed regression_training.yaml profile. Classification continues to use config.yaml and its accepted frozen profile.
+
+Read-only inspections, which do not fit models or write results:
+
+- python -B -m src.tune_regression --dry-run
+- python -B -m src.select_regression_alpha
+- python -B -m src.train_regression_candidate
+
+The temporal study excludes 2024 and later during development selection. The final candidate inspection reports the separate deployment cutoff; eligible 2024 and later purchases may enter a later explicitly authorized final fit once their labels are mature. Previously examined 2024 scores are not an untouched holdout.
+
+An authorized nested study requires python -B -m src.tune_regression --output NEW_DIRECTORY. The fixed-grid final alpha study requires python -B -m src.select_regression_alpha --run --output-dir NEW_DIRECTORY. A separate final candidate fit requires python -B -m src.train_regression_candidate --fit --alpha SELECTED_ALPHA --output-dir NEW_DIRECTORY. Each output destination must be new. Fitting is not part of startup, preflight or prediction.
+
+Preflight JSON reports classification_ready and combined_ready separately. A missing Regression artifact leaves Classification readiness independent but prevents combined readiness. Candidate reproduction has not been empirically verified by retraining in this phase.

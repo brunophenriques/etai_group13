@@ -75,13 +75,22 @@ class FittedTaskFeatures:
         self.n_features_before_selection_ = X.shape[1]
         self.selection_ = None
         settings = cfg["preprocessing"]["feature_selection"]
-        if (self.task == "classification" and settings.get("enabled", False)
-                and settings.get("consensus", {}).get("enabled", False)):
-            target = columns["classification_target"]
+        if (settings.get("enabled", False)
+                and settings.get("consensus", {}).get("enabled", False)
+                and (self.task == "classification" or "invalid_values" in cfg["preprocessing"])):
             date = cfg["preprocessing"]["date_features"]["source_column"]
-            self.selection_ = run_feature_selection(
-                X, raw_train[target], raw_train[date], cfg, raw_train_fold=raw_train
-            )
+            if self.task == "regression":
+                import numpy as np
+                from src.regression_feature_selection import run_feature_selection as regression_selection
+                target = np.log1p(raw_train[columns["regression_target"]])
+                self.selection_ = regression_selection(
+                    X, target, raw_train[date], cfg, raw_train_fold=raw_train, task="regression"
+                )
+            else:
+                target = raw_train[columns["classification_target"]]
+                self.selection_ = run_feature_selection(
+                    X, target, raw_train[date], cfg, raw_train_fold=raw_train
+                )
             X, _ = apply_consensus_selection(X, X, self.selection_, cfg)
         self.selected_features_ = list(X.columns)
         return X

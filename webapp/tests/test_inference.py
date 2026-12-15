@@ -102,7 +102,7 @@ def pipeline_double():
 def ready(tmp_path, monkeypatch, pipeline_double):
     import joblib
     path = tmp_path / "unit-double.joblib"
-    path.write_bytes(b"UNIT TEST PLACEHOLDER - NOT A MODEL")
+    path.write_bytes(DEFAULT_ARTIFACT.read_bytes())
     loader = Mock(return_value=pipeline_double)
     monkeypatch.setattr(joblib, "load", loader)
     service = ClassificationService(path)
@@ -121,6 +121,7 @@ def test_missing_corrupt_and_dependency_failures(tmp_path, monkeypatch):
     broken = ClassificationService(path)
     broken.initialize()
     assert not broken.available and broken.reason_code == "ARTIFACT_INCOMPATIBLE"
+    path.write_bytes(DEFAULT_ARTIFACT.read_bytes())
     monkeypatch.setattr(joblib, "load", Mock(side_effect=ImportError("private path")))
     missing_dep = ClassificationService(path)
     missing_dep.initialize()
