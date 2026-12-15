@@ -1,2 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Preserve the raw training bytes expected by the accepted SHAP reference.
+Project_data/train.csv text eol=crlf
+# Preserve raw bytes and source fingerprints of the reviewed aggregate copies.
+scientific_evidence/regression/historical_model_comparison.txt -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+scientific_evidence/regression/historical_2024_summary.txt -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+scientific_evidence/regression/phase8j_manifest.json -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+scientific_evidence/regression/phase9h_verification.json -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

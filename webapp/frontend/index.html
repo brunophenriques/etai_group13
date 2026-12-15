@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Purchase Predictor · Everything &amp; Then Some</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script type="module" src="/static/app.js">
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <svg aria-hidden="true" focusable="false" class="icon-library" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+        <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24">
+        <path d="M4 20V4m0 16h16M8 16v-4m5 4V8m5 8V5"/>
+      </symbol>
+      <symbol id="i-lab" viewBox="0 0 24 24">
+        <path d="M9 3h6m-5 0v7l-6 9a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2l-6-9V3M7 15h10"/>
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-6-6 6 6-6 6"/>
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6m0-10v1"/>
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+      </symbol>
+      <symbol id="i-box" viewBox="0 0 24 24">
+        <path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10M7 5l9 4"/>
+      </symbol>
+    </svg>
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="/" aria-label="Everything and Then Some home">
+        <span class="brand-mark">e<span>&amp;</span>t.</span>
+        <span>Everything<br>&amp; Then Some<span class="brand-caption">CUSTOMER INTELLIGENCE</span>
+        </span>
+      </a>
+      <div class="workspace-label">WORKSPACE <span>01</span>
+      </div>
+      <nav aria-label="Main">
+        <a class="nav-link" href="#customers" data-view="customers">
+          <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-box"/></svg>Customer Explorer
+        </a>
+        <a class="nav-link active" href="#predictor" data-view="predictor" aria-current="page">
+          <svg aria-hidden="true" focusable="false" class="icon">
+            <use href="#i-grid"/>
+          </svg>Purchase Predictor</a>
+        <a class="nav-link" href="#explainability" data-view="explainability">
+          <svg aria-hidden="true" focusable="false" class="icon">
+            <use href="#i-chart"/>
+          </svg>Model Explainability<span class="nav-dot" title="Check live availability">
+          </span>
+        </a>
+        <a class="nav-link" href="#scenarios" data-view="scenarios">
+          <svg aria-hidden="true" focusable="false" class="icon">
+            <use href="#i-lab"/>
+          </svg>Scenario Lab<span class="nav-dot" title="Check live availability">
+          </span>
+        </a>
+      </nav>
+      <div class="sidebar-note">
+        <span class="tiny-label">BUILT FOR THE NEXT PURCHASE</span>
+        <p>Better context.<br>More considered decisions.</p>
+        <span class="note-rule">
+        </span>
+        <span>Everything &amp; Then Some, Ltd.<br>ETAI · Group 13</span>
+      </div>
+      <div class="sidebar-footer">
+        <span class="avatar">13</span>
+        <div>Group workspace<small>Academic project · Classification</small>
+        </div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Purchase Predictor</strong>
+        </div>
+        <div class="connection">
+          <span class="status-dot" id="connection-dot">
+          </span>
+          <span id="connection-text" role="status">Connecting to backend</span>
+          <button class="text-button" id="retry-connection" type="button" hidden>Retry</button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        <section id="view-customers" class="view" aria-labelledby="customers-title" hidden>
+          <p class="eyebrow">CUSTOMER INTELLIGENCE · READ-ONLY CATALOGUE</p>
+          <h1 id="customers-title">Customer Explorer</h1>
+          <p class="page-description">Find a business profile, inspect coded commercial territories and start a purchase with an explicitly chosen customer context.</p>
+          <p>These are fictionalized geographic labels, not verified real-world locations. No coordinates, boundaries, spending or regional prediction performance are inferred.</p>
+          <p id="customer-status" role="status" aria-live="polite">Loading catalogue…</p>
+          <button type="button" class="text-button" id="customer-retry">Reload catalogue view</button>
+          <article class="panel">
+            <h2>Territory Intelligence</h2>
+            <p id="customer-territory-totals"></p>
+            <p id="customer-territory-denominator"></p>
+            <details><summary>Customer distribution by coded commercial territory — select to filter</summary>
+              <ul id="customer-territory-list"></ul>
+            </details>
+          </article>
+          <article class="panel">
+            <h2>Search customers</h2>
+            <form id="customer-search-form">
+              <label class="field">Exact customer ID or partial company name
+                <input id="customer-query" maxlength="120" autocomplete="off" placeholder="Enter an ID or company name">
+              </label>
+              <label class="field">Commercial territory (coded)
+                <select id="customer-territory-filter"><option value="all">All territories</option></select>
+              </label>
+              <button type="submit" class="primary-button" id="customer-search-button" disabled>Search customers</button>
+            </form>
+            <p id="customer-result-count" role="status">Enter a search or territory filter. An empty unfiltered search does not list the catalogue.</p>
+            <ul id="customer-results"></ul>
+            <button type="button" class="text-button" id="customer-previous" disabled>Previous page</button>
+            <button type="button" class="text-button" id="customer-next" disabled>Next page</button>
+          </article>
+          <article class="panel" id="customer-profile" hidden>
+            <h2>Customer catalogue profile</h2>
+            <dl id="customer-profile-fields"></dl>
+            <p id="customer-source-notes"></p>
+            <label class="field">Explicit purchase context — not inferred from catalogue membership
+              <select id="customer-purchase-kind">
+                <option value="">Choose what you know about this purchase</option>
+                <option value="new">I explicitly know this is a first purchase</option>
+                <option value="returning">Returning purchase — I will supply a valid dated history snapshot</option>
+              </select>
+            </label>
+            <p>Opening Predictor clears previous purchase/history inputs and all old predictions, explanations and scenarios. Only the catalogue ID can fill a returning reference. No history is reconstructed.</p>
+            <button type="button" class="primary-button" id="customer-open-predictor" disabled>Open Purchase Predictor</button>
+            <button type="button" class="text-button" id="customer-clear-selection">Clear profile selection</button>
+          </article>
+        </section>
+        <section id="view-predictor" class="view" aria-labelledby="page-title">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">PURCHASE INTELLIGENCE <span> / </span> 90-DAY OUTLOOK</p>
+              <h1 id="page-title">Understand the<br>next <span>90 days.</span>
+              </h1>
+              <p class="page-description">Start with a purchase. Build a clearer picture of customer<br class="desktop-break"> repeat purchase, using the saved Classification pipeline.</p>
+            </div>
+            <div class="phase-marker">
+              <span class="phase-number">ML
+              </span>
+              <span>CLASSIFICATION</span>
+            </div>
+          </div>
+          <div class="phase-banner">
+            <svg aria-hidden="true" focusable="false" class="icon">
+              <use href="#i-info"/>
+            </svg>
+            <p>
+              <strong>Saved-model inference. No request-time training.</strong>
+              <span>Classification and conditional Regression use their approved fitted artifacts. Check readiness below.</span>
+            </p>
+            <span class="badge amber">Classification</span>
+          </div>
+          <div class="predictor-layout">
+            <aside class="panel" id="catalogue-predictor-context" hidden>
+              <p id="catalogue-predictor-description"></p>
+              <button type="button" class="text-button" id="clear-catalogue-context">Start without a catalogue selection</button>
+            </aside>
+            <form id="purchase-form" class="panel form-panel" novalidate>
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">PURCHASE INPUT</p>
+                  <h2>A new purchase</h2>
+                </div>
+                <button id="load-example" class="secondary-button" type="button">
+                  <svg aria-hidden="true" focusable="false" class="icon">
+                    <use href="#i-box"/>
+                  </svg>Load example</button>
+              </div>
+              <p class="example-notice" id="example-notice" role="status" hidden>Example input loaded: a fictional new-customer purchase. No customer history or model outputs are supplied.</p>
+              <div id="form-errors" class="message error-message" role="alert" tabindex="-1" hidden>
+              </div>
+              <fieldset class="form-section">
+                <legend>
+                  <span class="step">01</span>Customer context</legend>
+                <div class="segmented-control">
+                  <label>
+                    <input type="radio" name="customer.kind" value="new" checked>
+                    <span>First purchase</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="customer.kind" value="returning">
+                    <span>Returning purchase</span>
+                  </label>
+                </div>
+                <p class="field-hint" id="customer-help">A first purchase: no prior purchase history is declared.</p>
+                <div id="returning-fields" hidden>
+                  <label class="field">Customer reference <span class="required-note">Required</span>
+                    <input name="customer.customer_id" autocomplete="off" maxlength="80" placeholder="Enter a customer reference" disabled aria-describedby="reference-help">
+                  </label>
+                  <p class="field-hint" id="reference-help">Use a numeric customer reference and a snapshot prepared for this purchase date. Unknown history cannot be predicted as no history.</p>
+                </div>
+              </fieldset>
+              <fieldset class="form-section">
+                <legend>
+                  <span class="step">02</span>Purchase details</legend>
+                <div class="field-grid">
+                  <label class="field">Purchase date <span class="required-note">Required</span>
+                    <input type="date" name="purchase.purchase_date" required>
+                  </label>
+                  <label class="field">Amount payable <span class="required-note">Required · EUR</span>
+                    <div class="input-with-unit">
+                      <span>€</span>
+                      <input type="number" name="purchase.amount_paid" min="0" step="0.01" placeholder="0.00" required inputmode="decimal">
+                    </div>
+                  </label>
+                  <label class="field">Purchase lines <span class="required-note">Required</span>
+                    <input type="number" name="purchase.line_count" min="1" step="1" placeholder="Number of lines" required inputmode="numeric">
+                  </label>
+                  <label class="field">Payment method <span class="required-note">Optional</span>
+                    <input name="purchase.payment_type" maxlength="80" placeholder="As recorded on the purchase">
+                  </label>
+                </div>
+                <p class="field-hint">Use information available at this purchase. Amount payable is the current purchase value, not predicted future spend.</p>
+                <p class="field-hint" id="purchase-category-help">Payment and transport suggestions do not fill missing values. Categorical scenarios require a known retained original category.</p>
+                <datalist id="purchase-payment_type-suggestions"></datalist>
+                <datalist id="purchase-transport_method-suggestions"></datalist>
+              </fieldset>
+              <details class="advanced">
+                <summary>
+                  <span>Additional purchase details<small>Amounts, invoice count and commercial context</small>
+                  </span>
+                  <span class="expand-symbol" aria-hidden="true">+</span>
+                </summary>
+                <div class="field-grid advanced-content" id="purchase-advanced">
+                </div>
+              </details>
+              <details class="advanced" id="history-details" hidden>
+                <summary>
+                  <span>Purchase-history snapshot<small>Returning customers only · never inferred from an ID</small>
+                  </span>
+                  <span class="expand-symbol" aria-hidden="true">+</span>
+                </summary>
+                <div class="advanced-content">
+                  <label class="field">History availability<select name="history.source" disabled>
+                      <option value="not_provided">Not provided — history is unknown</option>
+                      <option value="manual_snapshot">I have a dated historical snapshot</option>
+                    </select>
+                  </label>
+                  <div id="manual-history" hidden>
+                    <label class="field history-date">Snapshot as-of date <span class="required-note">Required · same date as purchase</span>
+                      <input type="date" name="history.as_of" disabled>
+                    </label>
+                    <p class="field-hint">Only information preceding the current purchase belongs here. Unfilled values remain unknown; nothing is imputed by this form.</p>
+                    <div class="field-grid" id="history-advanced">
+                    </div>
+                  </div>
+                </div>
+              </details>
+              <div class="form-actions">
+                <label class="field-hint"><input type="checkbox" name="available_at_purchase" required> I confirm all supplied information was available at this purchase, and historical values exclude the current purchase.</label>
+                <div>
+                  <button class="primary-button" type="submit" id="submit-purchase">Predict repeat purchase<svg aria-hidden="true" focusable="false" class="icon">
+                      <use href="#i-arrow"/>
+                    </svg>
+                  </button>
+                  <button type="reset" class="text-button">Clear form</button>
+                </div>
+                <p>Uses the approved saved classifier. Never trains on a request.</p>
+              </div>
+            </form>
+            <aside class="results-column" aria-label="Prediction status and results">
+              <section class="panel outlook-panel" aria-labelledby="outlook-title">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">PREDICTION OUTLOOK</p>
+                    <h2 id="outlook-title">Your next 90 days</h2>
+                  </div>
+                  <svg aria-hidden="true" focusable="false" class="icon muted">
+                    <use href="#i-chart"/>
+                  </svg>
+                </div>
+                <div class="outlook-empty" id="outlook-state" role="status" aria-live="polite">
+                  <div class="empty-icon">
+                    <svg aria-hidden="true" focusable="false" class="icon">
+                      <use href="#i-clock"/>
+                    </svg>
+                  </div>
+                  <h3 id="result-title">Waiting for model integration</h3>
+                  <p id="result-message">Validate your purchase details now. Predictions will appear here once a fitted pipeline is connected.</p>
+                </div>
+                <dl class="prediction-metrics">
+                  <div>
+                    <dt>Repeat-purchase probability</dt>
+                    <dd><span id="probability-value">—</span><small id="probability-note">Awaiting a model prediction</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Classification decision</dt>
+                    <dd><span id="decision-value">—</span><small id="threshold-note">Saved decision threshold will be used</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Conditional 90-day spend</dt>
+                    <dd><span id="spend-value">-</span><small id="spend-note">Awaiting a model prediction</small>
+                    </dd>
+                  </div>
+                </dl>
+                <ul class="field-hint" id="prediction-diagnostics" aria-label="Prediction diagnostics"></ul>
+                <p class="outlook-footnote">Probability, a threshold-based decision and spending conditional on returning are different outputs.</p>
+              </section>
+              <section class="readiness-panel" aria-labelledby="readiness-title">
+                <div class="readiness-heading">
+                  <h3 id="readiness-title">Platform readiness</h3>
+                  <span class="tiny-label">LIVE STATUS</span>
+                </div>
+                <ul>
+                  <li>
+                    <span>
+                      <span class="status-dot" id="api-dot">
+                      </span>Application API</span>
+                    <span id="api-readiness">Checking</span>
+                  </li>
+                  <li>
+                    <span>Classification</span>
+                    <span class="badge" id="classification-readiness">Checking</span>
+                  </li>
+                  <li>
+                    <span>Regression</span>
+                    <span class="badge" id="regression-readiness">Checking</span>
+                  </li>
+                  <li>
+                    <span>Explainability &amp; scenarios</span>
+                    <span class="badge" id="research-readiness">Checking</span>
+                  </li>
+                </ul>
+              </section>
+              <p class="privacy-note">
+                <svg aria-hidden="true" focusable="false" class="icon">
+                  <use href="#i-info"/>
+                </svg>Requests are validated in memory. This application does not save customer purchases.</p>
+            </aside>
+          </div>
+          <section class="foundation-strip">
+            <div>
+              <span class="eyebrow">ONE CONSISTENT FOUNDATION</span>
+              <h3>Same purchase. Same fitted pipeline.</h3>
+            </div>
+            <p>Future web, terminal and batch inference will reuse fitted preprocessing.<br>No browser-side feature engineering. No retraining on requests.</p>
+            <span class="outline-arrow" aria-hidden="true">↗</span>
+          </section>
+        </section>
+        <section id="view-explainability" class="view" aria-labelledby="explain-title" hidden>
+          <p class="eyebrow">MODEL TRANSPARENCY · CLASSIFICATION AND REGRESSION</p>
+          <h1 id="explain-title">Understand the<br>
+            <span>reasoning.</span>
+          </h1>
+          <p class="page-description">Global patterns and individual contributions, tied to the actual fitted model.</p>
+          <div class="planned-grid">
+            <article class="panel planned-card">
+              <svg aria-hidden="true" focusable="false" class="icon">
+                <use href="#i-chart"/>
+              </svg>
+              <span class="badge">Actual model SHAP</span>
+              <h2>Explain your last prediction</h2>
+              <p>Uses the exact successfully submitted purchase. Editing the Predictor clears this snapshot.</p>
+              <button type="button" class="primary-button" id="explain-last" disabled>Explain last prediction</button>
+              <p id="local-explanation-status" role="status" aria-live="polite">Submit a valid purchase in Predictor first.</p>
+            </article>
+            <article class="panel planned-card">
+              <svg aria-hidden="true" focusable="false" class="icon">
+                <use href="#i-chart"/>
+              </svg>
+              <span class="badge">Conditional spend in EUR</span>
+              <h2>Explain conditional spending</h2>
+              <p>Available for a predicted returner when the Regression explanation reference is provisioned.</p>
+              <button type="button" class="primary-button" id="explain-regression" disabled>Explain conditional spend</button>
+              <p id="regression-explanation-status" role="status" aria-live="polite">Submit a valid purchase in Predictor first.</p>
+            </article>
+          </div>
+          <article class="panel" id="local-explanation" hidden>
+            <h2>Why this prediction?</h2>
+            <p id="explanation-prediction"></p>
+            <p id="explanation-baseline"></p>
+            <p>Signed contributions in model log-odds: positive raises the score relative to the reference; negative lowers it. These are not probability percentage points or causal effects.</p>
+            <div id="local-shap-chart"></div>
+            <details><summary>All business-variable contributions</summary><ul id="local-shap-groups"></ul></details>
+            <details><summary>Exact selected transformed predictors</summary><ul id="local-shap-details"></ul></details>
+            <p id="explanation-identity"></p>
+          </article>
+          <article class="panel" id="regression-local" hidden>
+            <h2>Conditional spending explanation</h2>
+            <p id="regression-local-summary"></p>
+            <p>Signed contributions in EUR explain the raw Lasso prediction relative to the historical baseline. They are not causal effects.</p>
+            <div id="regression-local-chart"></div>
+            <details><summary>All business-variable contributions</summary><ul id="regression-local-groups"></ul></details>
+            <details><summary>Exact selected transformed predictors</summary><ul id="regression-local-details"></ul></details>
+          </article>
+          <article class="panel">
+            <h2>Conditional spending model drivers</h2>
+            <button type="button" class="primary-button" id="load-regression-global">Load spending model drivers</button>
+            <p id="regression-global-status" role="status" aria-live="polite">Load the historical reference summary.</p>
+            <div id="regression-global" hidden>
+              <p id="regression-global-reference"></p>
+              <p>Mean absolute grouped SHAP in EUR: descriptive, not causal, and not a validation score or independent model evaluation.</p>
+              <div id="regression-global-chart"></div>
+              <details><summary>All business-variable importance</summary><ul id="regression-global-groups"></ul></details>
+            </div>
+          </article>
+          <article class="panel">
+            <h2>Model drivers</h2>
+            <button type="button" class="primary-button" id="load-global-explanation">Load model drivers</button>
+            <p id="global-explanation-status" role="status" aria-live="polite">Load the historical reference summary.</p>
+            <div id="global-explanation" hidden>
+              <p id="global-reference-info"></p>
+              <p>Mean absolute grouped SHAP in log-odds. Signed contributions are summed within each purchase before taking absolute values and averaging.</p>
+              <div id="global-shap-chart"></div>
+              <details><summary>All business-variable importance</summary><ul id="global-shap-groups"></ul></details>
+              <details><summary>Transformed-feature importance</summary><ul id="global-shap-details"></ul></details>
+              <ul id="global-methodology"></ul>
+            </div>
+          </article>
+          <div class="phase-banner">
+            <svg aria-hidden="true" focusable="false" class="icon">
+              <use href="#i-info"/>
+            </svg>
+            <p>
+              <strong>Independent linear SHAP explains the saved classifier.</strong>
+              <span>The reference contains only pre-2024 development purchases. The final model itself was fitted on later eligible data too; these explanations are not independent performance estimates.</span>
+            </p>
+          </div>
+        </section>
+        <section id="view-scenarios" class="view" aria-labelledby="scenarios-title" hidden>
+          <p class="eyebrow">SCENARIO LAB · PREDICTIVE SENSITIVITY</p>
+          <h1 id="scenarios-title">Explore a different<br>
+            <span>possibility.</span>
+          </h1>
+          <p class="page-description">Compare valid purchase alternatives through the same fitted pipeline.</p>
+          <div class="panel scenario-placeholder">
+            <svg aria-hidden="true" focusable="false" class="icon">
+              <use href="#i-lab"/>
+            </svg>
+            <span class="badge">Frozen Classification model</span>
+            <h2>Compare a scenario</h2>
+            <p>Run a real Predictor request first. Its exact submitted purchase becomes the locked baseline. Monetary values, customer history, identity and date cannot be edited here.</p>
+            <div class="scenario-principles">
+              <span>01 · Consistent inputs</span>
+              <span>02 · Shared inference</span>
+              <span>03 · Transparent differences</span>
+            </div>
+          </div>
+          <article class="panel">
+            <h2>Baseline and approved modification</h2>
+            <p id="scenario-status" role="status" aria-live="polite">Run a valid prediction before comparing scenarios.</p>
+            <p id="scenario-requirements" role="status" aria-live="polite">Run a valid prediction before comparing scenarios.</p>
+            <p id="scenario-baseline-summary"></p>
+            <details><summary>Locked baseline inputs (exact submitted values)</summary><pre id="scenario-baseline-inputs"></pre></details>
+            <label class="field">Operation
+              <select id="scenario-operation" disabled>
+                <option value="identity">Identity control — no change</option>
+                <option value="payment_type">Change payment type</option>
+                <option value="transport_method">Change transport method</option>
+              </select>
+            </label>
+            <label class="field">Alternative retained category
+              <select id="scenario-category" disabled></select>
+            </label>
+            <p id="scenario-original-category"></p>
+            <label class="field"><input type="checkbox" id="scenario-terms" disabled>
+              I confirm that this proposed category change leaves all other recorded purchase terms valid and unchanged.
+            </label>
+            <p>Confirmation is required for every categorical change, after choosing a replacement. Identity needs no confirmation. This is your assumption: the application cannot independently verify commercial feasibility, pricing, delivery availability or joint-distribution support.</p>
+            <button type="button" class="primary-button" id="compare-scenario" disabled>Compare with baseline</button>
+          </article>
+          <article class="panel" id="scenario-result" hidden>
+            <h2>Actual saved-model comparison</h2>
+            <div class="planned-grid">
+              <div><h3>Baseline</h3><p id="scenario-before"></p></div>
+              <div><h3>Alternative</h3><p id="scenario-after"></p></div>
+            </div>
+            <p id="scenario-delta"></p>
+            <p id="scenario-crossing"></p>
+            <p id="scenario-representation"></p>
+            <ul id="scenario-changes"></ul>
+            <details><summary>Changed selected model predictors</summary><ul id="scenario-selected-changes"></ul></details>
+            <ul id="scenario-warnings"></ul>
+          </article>
+          <div class="phase-banner">
+            <svg aria-hidden="true" focusable="false" class="icon">
+              <use href="#i-info"/>
+            </svg>
+            <p>
+              <strong>Predictive sensitivity is not a causal effect.</strong>
+              <span>Changing a model input cannot establish that the real-world intervention would change customer behavior.</span>
+            </p>
+          </div>
+        </section>
+        <footer class="page-footer">
+          <span>Everything &amp; Then Some <span class="footer-dot">·</span> Customer Intelligence</span>
+          <span>ETAI Group 13 <span class="footer-dot">·</span> Classification, conditional Regression, SHAP and Scenario Lab</span>
+        </footer>
+      </main>
+    </div>
+    <noscript>
+      <div class="noscript">JavaScript is required for validation, API status and Classification predictions.</div>
+    </noscript>
+  </body>
+</html>

@@ -1,4 +1,13 @@
-"""Temporal cross-validation with target-label availability embargo."""
+"""Stage 03 - Temporal partitioning and label availability.
+
+Invoked repeatedly by evaluation/tuning; RFECV retains its distinct split policy.
+
+Outer and tuning-inner temporal splits with a strict label-availability embargo.
+
+Outer windows include both endpoints; tuning-inner windows are half-open. Keep
+these conventions distinct: sharing this module does not unify the split policies.
+RFECV retains its own feature-count search splits in src.feature_selection.
+"""
 
 import pandas as pd
 
@@ -15,11 +24,25 @@ def temporal_split(
     strategy: str = "expanding_window",
     train_years: int | None = None,
 ):
-    """Split chronologically, excluding training labels unavailable at validation start.
+    """Separate purchases while excluding labels unavailable at validation start.
 
-    Validation boundaries are inclusive for compatibility with the original API.
-    For sliding windows, the training period starts ``train_years`` calendar
-    years before validation starts. The label embargo is applied to both modes.
+    Parameters:
+        df: Transaction DataFrame with nonmissing parseable dates and disjoint row
+            indices.
+        validation_start: Inclusive validation start, convertible to Timestamp.
+        validation_end: Inclusive validation end, convertible to Timestamp.
+        date_column: Date column to split on.
+        horizon_days: Nonnegative target-observation horizon.
+        strategy: expanding_window or sliding_window.
+        train_years: Positive calendar-year training length required in sliding mode.
+
+    Returns:
+        tuple[DataFrame, DataFrame]: Copies of training and validation rows.
+
+    Notes:
+        Training requires date + horizon < validation_start, strictly. Sliding adds a
+        calendar-year lower bound. Invalid dates/settings and overlapping row indices
+        fail rather than weaken the embargo.
     """
     if date_column not in df.columns:
         raise KeyError(f"Missing date column: {date_column}")
@@ -68,7 +91,22 @@ def temporal_cv(
     strategy: str = "expanding_window",
     train_years: int | None = None,
 ):
-    """Generate yearly temporal validation folds using a fixed evaluation period."""
+    """Yield yearly outer folds using the label-availability rule.
+
+    Parameters:
+        df: Dated transaction DataFrame using purchase_date.
+        validation_years: Iterable of years in the requested yield order.
+        horizon_days: Label-observation horizon.
+        strategy: Expanding or sliding training policy.
+        train_years: Calendar-year lookback for sliding mode.
+
+    Yields:
+        generator: Tuples (year, train_fold, validation_fold).
+
+    Notes:
+        Calls temporal_split for each calendar year; empty train/validation folds
+        raise. Uses purchase_date internally, not a configurable column parameter.
+    """
     for year in validation_years:
         train_fold, val_fold = temporal_split(
             df,
@@ -84,3 +122,95 @@ def temporal_cv(
                 f"(strategy={strategy}, train_years={train_years})."
             )
         yield year, train_fold, val_fold
+
+
+def make_inner_folds(train_df, config):
+    """Build tuning validation windows entirely inside an outer training portion.
+
+    Parameters:
+        train_df: Outer training rows with nonmissing purchase_date.
+        config: Nested inner window/count/minimum-size settings and matching target
+            horizon.
+
+    Returns:
+        list[dict]: Chronological folds with train, val, validation_start,
+        validation_end.
+
+    Notes:
+        Inner validation is [start, end), unlike inclusive outer windows. Training
+        labels finish strictly before each start; undersized windows are skipped and
+        no valid windows raises. Does not implement RFECV cutoffs.
+    """
+    settings = config["hyperparameter_tuning"]["nested_cv"]["inner"]
+    strategy = settings["strategy"]
+    if strategy not in VALID_STRATEGIES:
+        raise ValueError(f"Unsupported inner CV strategy: {strategy}")
+
+    max_splits = int(settings["max_splits"])
+    window_days = int(settings["validation_window_days"])
+    step_days = int(settings["step_days"])
+    horizon_days = int(settings["target_horizon_days"])
+    min_train = int(settings["min_train_rows"])
+    min_val = int(settings["min_validation_rows"])
+
+    if min(max_splits, window_days, step_days, min_train, min_val) <= 0 or horizon_days < 0:
+        raise ValueError("Invalid inner CV configuration.")
+    if horizon_days != int(config["validation"]["target_horizon_days"]):
+        raise ValueError("Inner and outer target horizons must match.")
+
+    train_years = None
+    if strategy == "sliding_window":
+        # By default, the same sliding-window length is used inside and outside.
+        train_years = int(
+            settings.get("train_years", config["validation"]["sliding_window"]["train_years"])
+        )
+        if train_years < 1:
+            raise ValueError("inner train_years must be >= 1")
+
+    df = train_df.copy()
+    df["purchase_date"] = pd.to_datetime(df["purchase_date"], errors="raise")
+    if df["purchase_date"].isna().any():
+        raise ValueError("Inner CV contains missing purchase dates.")
+    df = df.sort_values("purchase_date")
+    if df.empty:
+        raise ValueError("Cannot create inner folds from empty outer training data.")
+
+    end = df["purchase_date"].max().normalize() + pd.Timedelta(days=1)
+    folds = []
+
+    for offset in range(max_splits):
+        val_end = end - pd.Timedelta(days=offset * step_days)
+        val_start = val_end - pd.Timedelta(days=window_days)
+
+        dates = df["purchase_date"]
+        train_mask = dates + pd.Timedelta(days=horizon_days) < val_start
+        if strategy == "sliding_window":
+            train_start = val_start - pd.DateOffset(years=train_years)
+            train_mask &= dates >= train_start
+
+        val_mask = (dates >= val_start) & (dates < val_end)
+        inner_train = df.loc[train_mask].copy()
+        inner_val = df.loc[val_mask].copy()
+
+        if len(inner_train) < min_train or len(inner_val) < min_val:
+            continue
+
+        latest_label_date = inner_train["purchase_date"].max() + pd.Timedelta(days=horizon_days)
+        if not latest_label_date < val_start:
+            raise AssertionError("Inner train labels overlap validation start.")
+        if not inner_train.index.intersection(inner_val.index).empty:
+            raise AssertionError("Inner train and validation rows overlap.")
+
+        folds.append({
+            "train": inner_train,
+            "val": inner_val,
+            "validation_start": val_start,
+            "validation_end": val_end,
+        })
+
+    folds.reverse()
+    if not folds:
+        raise ValueError(
+            "No valid inner folds. Review window sizes and minimum observation requirements."
+        )
+    return folds

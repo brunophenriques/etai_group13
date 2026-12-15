@@ -8,14 +8,82 @@ See [integration and reproduction](docs/imputation.md), the executed
 [decision notebook](notebooks/missing_values_analysis.ipynb), and the
 [experiment report](results/imputation_selection/imputation_summary.txt).
 
+## Local commands for the integrated workflow
+
+The commands below are instructions for a user to run, not checks executed by this documentation audit. Provision the four private artifacts and matching train CSV from trusted sources as described in [webapp setup](webapp/README.md); the source-only clone lacks them. The exact runtime versions are checked on startup. A clean macOS installation has not been tested. Use new destinations: writers reject existing paths. Training is expensive and should be run only for an explicitly authorized new fit, not merely to verify the accepted models.
+
+Windows PowerShell, from the repository root:
+
+```powershell
+py -3.14 -m venv webapp/.venv
+.\webapp\.venv\Scripts\python.exe -m pip install -r webapp/requirements.txt
+$py = '.\webapp\.venv\Scripts\python.exe'
+& $py -B -m webapp.preflight --json
+& $py -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000` and check `/api/capabilities`. Preflight does not validate the Regression SHAP reference; capabilities report its service readiness. In another terminal, with existing trusted saved models and **new** output paths:
+
+```powershell
+$py = '.\webapp\.venv\Scripts\python.exe'
+& $py -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/NEW_classification.csv
+& $py -B -m webapp.combined_delivery --output results/NEW_combined.csv
+```
+
+For a separately authorized new training run only, choose absent paths. These do not replace the approved candidates and can require substantial time:
+
+```powershell
+& $py -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_classification.joblib
+& $py -B -m src.train_regression_candidate --fit --alpha 100 --output-dir models/NEW_regression_run
+```
+
+macOS equivalents, subject to a separate native dependency/wheel and end-to-end acceptance check:
+
+```bash
+python3.14 -m venv webapp/.venv
+webapp/.venv/bin/python -m pip install -r webapp/requirements.txt
+webapp/.venv/bin/python -B -m webapp.preflight --json
+webapp/.venv/bin/python -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
+# In another terminal, with private artifacts and new output paths:
+webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/NEW_classification.csv
+webapp/.venv/bin/python -B -m webapp.combined_delivery --output results/NEW_combined.csv
+# Explicitly authorized new fits only:
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_classification.joblib
+webapp/.venv/bin/python -B -m src.train_regression_candidate --fit --alpha 100 --output-dir models/NEW_regression_run
+```
+
+The Regression fit was reproduced locally under its original training environment (NumPy 2.5.4/pandas 3.0.6); the accepted web runtime uses NumPy 2.5.5/pandas 3.1.1. Do not expect byte-identical serialization. See [Regression](docs/regression.md) and [release blockers](docs/REQUIREMENTS_AUDIT.md).
+
 ## Project layout
 
-- `src/`: data loading, preprocessing, feature transformation, and temporal splits.
-- `tests/`: regression checks and exploratory diagnostics.
+Start with the [official requirements audit](docs/REQUIREMENTS_AUDIT.md), [Classification results](docs/classification.md), [Regression results](docs/regression.md), [scientific evidence index](docs/SCIENTIFIC_EVIDENCE.md) and [defense guide](docs/DEFENSE_GUIDE.md). The integrated local application supports both saved models, conditional predictions and local/global SHAP; it is **not ready for final submission**. The official PDF and private runtime artifacts require reviewed access; a compact aggregate Regression evidence set is now portable. The local inventory covers the frozen profile and all four private artifact identities, while privacy, final distribution and clean external-clone checks remain open. The historical `log_clipped` behavior was restored and tested only with focused synthetic cases; see the audit before packaging.
+
+For the proposed academic release, inspect the [content review](docs/RELEASE_CONTENT_REVIEW.md) and [file-by-file manifest](docs/RELEASE_MANIFEST.json). These are review records, not authorization to distribute private artifacts, customer rows or model outputs.
+
+For data rationale see [EDA](docs/eda_findings.md), [imputation](docs/imputation.md), [temporal validation](docs/temporal_validation.md) and [feature engineering/selection](docs/feature_engineering_selection.md). For combined inference, provisioning and platform-specific commands see [webapp setup](webapp/README.md), [demonstration](docs/DEMONSTRATION_GUIDE.md) and [submission checklist](docs/SUBMISSION_CHECKLIST.md). Do not train, generate outputs, overwrite existing artifacts or publish private files merely to navigate this project.
+
+- `src/`: operational/shared ML pipeline, evaluation/tuning engines, and classification delivery.
+- `experiments/`: standalone research comparisons and diagnostic entry points.
+- `tests/`: automated verification plus retained legacy assertion/manual-check scripts.
 - `docs/`: [project structure and preprocessing workflow](docs/README.md).
 - `results/`: configured destination for evaluation artifacts.
 - `notebooks/`: exploratory data analysis.
 - `Project_data/`: raw CSV datasets referenced by the configuration.
+
+There are 14 core Python files in `src/` and 10 study scripts in `experiments/`
+(50 Python files overall). Engineering formulas and fitted
+numeric preparation live together in `src/fold_preprocessing.py`; inner and outer
+temporal validation in `src/validation.py`; tuning and its matrix cache in
+`src/tune_models.py`. Operational CLI module locations are unchanged. Standalone
+research commands now use `python -m experiments.<module>` from the repository
+root; for example, `python -m experiments.compare_temporal_windows`. No old-path
+forwarding modules are provided.
+
+Source headers use conceptual stage IDs **00-12**, shared orchestrator **O1**, and
+experimental IDs such as **E08.1**. These are navigation labels, not import order
+or instructions to run files sequentially. The [numbered map and actual execution
+paths](docs/README.md#numbered-navigation-responsibilities-not-execution-order)
+show repeated calls and the separate comparison, tuning, refit, and prediction paths.
 
 Run development verification with the explicit pytest and module commands in
 [tests/README.md](tests/README.md). The pytest command executes the new integration
@@ -87,6 +155,57 @@ Prediction loads that pipeline and its saved threshold and writes
 The `legacy` profile reproduces the earlier submissions. See the [classification summary](docs/classification.md)
 for the results, configurations and earlier commands.
 
+## Classification CLI output safety
+
+Training fits a new pipeline; prediction loads an existing trusted pipeline and
+never fits. Omitted path arguments retain the configured project-root defaults.
+For the finalists Logistic Regression these are
+`models/classification_finalists_logistic_regression.joblib` and
+`results/kaggle_submission_finalists_logistic_regression.csv`. Existing destinations
+(including the committed submissions) now cause refusal; use a new `--output`.
+The CSV remains `ID,repeat_purchase_90d` in sample-submission order, with the
+saved decision threshold (0.425 for the accepted Logistic Regression).
+
+Arguments:
+
+- `train [--profile legacy|finalists] [--model NAME] [--output PATH]`
+- `predict [--profile legacy|finalists] [--model NAME] [--artifact PATH] [--output PATH]`
+
+The existing default profile is `legacy`; `finalists` still requires `--model`.
+`--artifact` is valid only for prediction. Explicit relative paths use the current
+working directory; absolute paths are accepted. Paths containing spaces must be
+quoted. Selecting another output does not change model parameters or the saved
+training configuration. Only load trusted joblib files after verifying their hash.
+
+Windows PowerShell examples from the repository root:
+
+```powershell
+# New fitted artifact only: requires a deliberate training decision and absent destination.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+# Saved accepted model, new CSV; no retraining.
+.\webapp\.venv\Scripts\python.exe -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+```
+
+macOS/Linux equivalents (platform installation/inference acceptance remains separate):
+
+```bash
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/classification_finalists_logistic_regression_review.joblib
+webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/classification_logistic_regression_review.csv
+```
+
+These examples do not authorize regeneration of accepted artifacts. Choose a new
+name if an example destination already exists; do not delete accepted files to
+make commands succeed. Repeating a completed command refuses its output.
+
+Publication writes a complete same-directory temporary file, closes it, then
+creates an exclusive hard link at the destination. A concurrent destination is
+never replaced. Ordinary failures remove temporary files. Filesystems without
+hard-link support/permission fail clearly with no overwrite fallback; use a
+supported local filesystem. Abrupt termination may leave a temporary file.
+Atomic visibility does not promise durability after power loss.
+
+The preceding CLI is Classification-only. Conditional Regression training uses `python -B -m src.train_regression_candidate --fit --alpha 100 --output-dir NEW_DIRECTORY`; combined saved-model inference uses `python -B -m webapp.combined_delivery --output NEW_FILE.csv`. These are explicit, potentially expensive or output-producing commands: see [setup](webapp/README.md).
+
 ## Temporal Validation
 
 The project uses expanding-window temporal cross-validation (2020–2023) with a 90-day target-availability embargo.
@@ -94,3 +213,20 @@ The project uses expanding-window temporal cross-validation (2020–2023) with a
 Temporal diagnostics identified changes in customer repurchase behavior and probability calibration during 2022. A three-year sliding-window alternative was evaluated but did not improve overall predictive performance.
 
 See [Temporal Validation Diagnostics](docs/temporal_validation.md) for the analysis and experimental comparison.
+
+Classification evidence is indexed in [the results inventory](results/README.md).
+Committed submission CSVs are available, but fitted `.joblib` files are ignored
+by Git and are absent from a source-only clone. Trusted artifacts can exist in a
+provisioned local checkout. Do not retrain automatically or overwrite existing
+models/submissions: delivery now refuses existing destinations before work and at
+exclusive publication. There is no force-overwrite option.
+
+For the Classification web application, use the reviewed
+[`webapp/artifact_manifest.json`](webapp/artifact_manifest.json) and run
+`python -B -m webapp.preflight` **before loading any provisioned joblib**. The
+preflight verifies hashes/metadata without deserializing models, repairing files
+or downloading artifacts. See [webapp setup](webapp/README.md#phase-7a-preflight-and-provisioned-setup)
+for Python 3.14.5, Windows/macOS instructions and the narrow training-CSV checkout
+rule preserving the accepted SHAP reference. Artifact distribution remains a
+separate approval; historical reproduction checks do not imply binaries ship
+with a clone. Regression and combined terminal commands exist, while evidence, packaging and external-clone requirements remain open.

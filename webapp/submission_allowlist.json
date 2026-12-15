@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "purpose": "Read-only proposed bundle inventory, not authorization to package or distribute",
+  "source_files": [
+    ".gitattributes",
+    ".gitignore",
+    "README.md",
+    "requirements.txt",
+    "config.yaml",
+    "Project_data/train.csv",
+    "Project_data/test.csv",
+    "Project_data/clientes.csv",
+    "Project_data/sample_submission.csv",
+    "regression_training.yaml",
+    "scientific_evidence/regression/historical_model_comparison.txt",
+    "scientific_evidence/regression/historical_2024_summary.txt",
+    "scientific_evidence/regression/phase8j_manifest.json",
+    "scientific_evidence/regression/phase9h_verification.json",
+    "scientific_evidence/regression/corrected_nested_aggregate.json",
+    "scientific_evidence/regression/source_provenance.json",
+    "scientific_evidence/regression/target_discrepancies.md",
+    "scientific_evidence/regression/README.md",
+    "scientific_evidence/regression/methodology.md",
+    "scientific_evidence/regression/shap_aggregate.json"
+  ],
+  "source_directories": [
+    "src",
+    "experiments",
+    "tests",
+    "docs",
+    "notebooks",
+    "results",
+    "webapp"
+  ],
+  "excluded_directories": [
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".ipynb_checkpoints",
+    "node_modules",
+    ".idea",
+    ".vscode",
+    "acceptance"
+  ],
+  "excluded_prefixes": [
+    "data/cache",
+    "webapp/artifacts",
+    "models"
+  ],
+  "excluded_name_patterns": [
+    ".env",
+    ".env.*",
+    "*.pyc",
+    "*.pyo",
+    "*.tmp",
+    "*.joblib",
+    "*.zip",
+    "acceptance-*.json",
+    "acceptance-*.log"
+  ],
+  "runtime_artifacts": "Classification from reviewed artifact_manifest.json; Regression only from the two exact private_runtime_artifacts records. Read-only checks never imply distribution approval.",
+  "privacy": "Human approval of data/model recipients and permissions is required. No distribution is authorized by a successful dry run.",
+  "private_runtime_artifacts": [
+    {
+      "id": "regression_model",
+      "path": "models/regression_candidate.joblib",
+      "sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
+      "size_bytes": 294850
+    },
+    {
+      "id": "regression_shap_reference",
+      "path": "webapp/artifacts/regression_explanations.json",
+      "sha256": "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9",
+      "size_bytes": 7136
+    }
+  ]
+}

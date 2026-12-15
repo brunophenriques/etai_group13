@@ -51,9 +51,16 @@ From the repository root, with `requirements.txt` installed:
 
 ```bash
 python -m src.imputation --output results/imputation_reproduction
-python -m tests
+python -B -m tests.test_imputation_contract
 ```
 
 Use a new output directory. The runner records its choice without rewriting the configuration. The notebook reads saved results rather than retraining models.
+
+Use the explicit commands in [tests/README.md](../tests/README.md) for development
+verification; the legacy aggregate runner accesses holdout data and does not run
+pytest functions. Engineering and fitted replacement medians now share
+[`fold_preprocessing.py`](../src/fold_preprocessing.py). The
+[defense guide](DEFENSE_GUIDE.md) distinguishes this historical comparison from
+current classification training and unfinished regression work.
 
 Existing training uses `prepare_numeric_fold`; its third result contains `__preprocessor__`. `TaskPipeline` is available from `src.imputation`. Both accept raw rows and support joblib persistence without refitting at prediction time. Earlier results remain in `previous_24_combinations/` as an archive.

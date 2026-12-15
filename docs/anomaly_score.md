@@ -1,6 +1,12 @@
 
 ## Anomaly Score (Isolation Forest and LOF)
 
+See the [technical study guide](DEFENSE_GUIDE.md) for current project status and
+the complete pipeline. Engineering now lives in `src/fold_preprocessing.py` and
+matrix caching in `src/tune_models.py`; the historical findings below are retained.
+The SHAP mention describes possible use of feature names, not an implemented SHAP
+workflow. Regression experiments here are preliminary, not final regression results.
+
 ### Overview
 
 An optional step adds one feature, `anomaly_score`, to the model matrix: how unusual a purchase is compared with the training purchases (higher = more unusual). It follows the `AnomalyScore` step of the class pipeline (week 11) and supports two detectors:
@@ -153,8 +159,10 @@ validation settings, random seed, fold data, and relevant source fingerprints.
 `python -m src.tune_models` uses the configured single tuning run; the historical
 `run_all_tuning()` experiment helper remains an explicit separate function.
 
-The configured search space is currently empty. No search spaces, thresholds,
-model parameters, or tuning trials were changed in the integration or cleanup.
+At that historical integration point the configured search space was empty. The
+current branch contains later classification search spaces and finalist profiles;
+this structural consolidation changes none of their values. No search spaces, thresholds,
+model parameters, or tuning trials were changed in that integration or cleanup.
 RFECV must still be able to form two embargoed splits inside each tuning training
 portion; insufficient history raises an error rather than relaxing thresholds.
 

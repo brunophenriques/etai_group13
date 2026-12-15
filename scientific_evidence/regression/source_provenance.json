@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "source_sha256": {
+    "historical_model_comparison.txt": "ac8a41dcc7d29e1b7bb53a997b13cf509e0f2727f553e510e616a1a043a569cc",
+    "historical_2024_summary.txt": "05748d8ed5ec233f9204d840f18be1331ee8337faa4a3c9a5670a26753a24500",
+    "phase8j_manifest.json": "d3586bbbfd72d652be90d948df88ef1c8a060fb8361412092fa13d3c5dbf265e",
+    "phase9h_verification.json": "859e3d6d8686f89738f12c8084449618adfd024a83552be7a94cee34c43cfbbf",
+    "phase8i_source": "681fcc73a49d085e961d41a5313665c4c8283c30ba1984679f6cc774cdfa40ce",
+    "phase8g_source": "7a15c50d2c49204ab06d5f885281a46c18247acc6c67eff3c4faf93f0e47b771",
+    "phase8b_source": "198317680e6484c38f24e100d9d531d40b751fda69118d59365ff0d44905a5a3",
+    "phase8a_source": "a92961b38f9753fe20f209ef7cbd9eea16d9f445e2bf6d04358a16dd516ecaae",
+    "phase8e_source": "8a49eb328da740caa2afcd3bc54b545f5517277f693b45477e51d73803b35dc7",
+    "phase8f_source": "0b8507d756d62dda1420609b05c30c41388275b3e7574340c5fdf43add3ec14c",
+    "phase8h_source": "1feb51eeea68a61d25fa10546889ad2cef58833edb2fd7d8b4027bde55ea3be2",
+    "original_report_source": "267a5081bb55c48abd6bd29532a03f8b0aba75cac8dbbdaf9dae93443d0fb827"
+  },
+  "publication": "Four exact byte copies plus a curated aggregate projection. Original paths and worktree are not included; no originals changed.",
+  "privacy": "Contains aggregate metrics, model-selection metadata and synthetic fixture results; no individual rows or fitted references. Human review remains required before external distribution."
+}

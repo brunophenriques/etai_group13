@@ -1,5 +1,12 @@
 # Temporal Validation & Feature Importance Diagnostics
 
+Current implementation map: outer and tuning-inner splits are in
+[`validation.py`](../src/validation.py); RFECV retains its different inner split
+policy in [`feature_selection.py`](../src/feature_selection.py). The historical
+`diagnose_rfecv.py` fits outer preprocessing before sklearn RFECV and should not be
+confused with the current selector's independently fitted inner preprocessing.
+See the [defense guide](DEFENSE_GUIDE.md) for the complete lifecycle and limitations.
+
 ## 1. Overview
 
 This document describes the temporal validation diagnostics conducted for the ETAI Group 13 classification pipeline.
@@ -341,31 +348,31 @@ The diagnostic scripts are located in `src/`.
 ### Temporal Fold Diagnostics
 
 ```bash
-python -m src.diagnose_temporal_folds
+python -m experiments.diagnose_temporal_folds
 ```
 
 ### Feature Importance
 
 ```bash
-python -m src.analyze_feature_importance
+python -m experiments.analyze_feature_importance
 ```
 
 ### Threshold and Probability Calibration
 
 ```bash
-python -m src.diagnose_classification_threshold
+python -m experiments.diagnose_classification_threshold
 ```
 
 ### Monthly Drift Analysis
 
 ```bash
-python -m src.analyze_monthly_drift
+python -m experiments.analyze_monthly_drift
 ```
 
 ### Training-Window Comparison
 
 ```bash
-python -m src.compare_temporal_windows
+python -m experiments.compare_temporal_windows
 ```
 
 All experiments use the shared configuration in `config.yaml`.

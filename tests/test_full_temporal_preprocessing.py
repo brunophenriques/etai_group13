@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from src.data_loader import load_config, load_development_data
-from src.feature_engineering import configured_engineered_features
+from src.fold_preprocessing import configured_engineered_features
 from src.feature_transformer import (
     IMPUTATION_INDICATOR_SUFFIXES,
     apply_feature_transformer,

@@ -5,7 +5,7 @@ pytest command executes the new pipeline integration and cache invalidation test
 as well as the consensus-selection tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_pipeline_integration.py tests/test_feature_selection.py tests/test_tuning_cache.py
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_pipeline_integration.py tests/test_feature_selection.py tests/test_tuning_cache.py tests/test_rolling_calendar.py tests/test_regularization_tuning.py
 ```
 
 On Linux/macOS, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
@@ -19,6 +19,8 @@ Additional development-only assertion scripts retain their module entry points:
 .\.venv\Scripts\python.exe -B -m tests.test_outliers
 .\.venv\Scripts\python.exe -B -m tests.test_inner_cv
 .\.venv\Scripts\python.exe -B -m tests.test_imputation_contract
+.\.venv\Scripts\python.exe -B -m tests.test_sliding_window
+.\.venv\Scripts\python.exe -B -m tests.test_tuning_cache
 ```
 
 The legacy `python -m tests` runner is unchanged. It runs each script in a separate
@@ -55,6 +57,12 @@ Individual scripts retain their existing module entry points, for example:
 
 Keep assertions enabled: do not run these checks with Python's `-O` option.
 
+The three consolidated import owners are `src.fold_preprocessing` (engineering),
+`src.validation` (inner and outer temporal splits), and `src.tune_models`
+(`TuningCache`). Test module names and behavioral assertions remain available.
+The fingerprint coverage assertion now names the destination implementation files.
+See the [study guide](../docs/DEFENSE_GUIDE.md) for lifecycle and compatibility limits.
+
 `test_imputation_contract.py` covers median/KNN/iterative preprocessing, structural
 donor exclusion, empty columns, missing dates, unknown customers, label-free inputs,
 query batch independence, target isolation, serialization of complete task pipelines,
@@ -69,3 +77,14 @@ restricted population. Those counts do not establish a recovery algorithm failur
 nor do they establish that the original full-input expectations are wrong. The
 expected values and assertions remain unchanged; final holdout data was not used
 to validate or replace them.
+
+## Operational verification versus research execution
+
+Standalone research runners now live in top-level `experiments/`, invoked from the
+root as `python -m experiments.<module>`. Tests continue importing operational
+`src.*` code; no test import or algorithm changed for the ten-file migration.
+The existing `check_*.py` scripts are retained manual diagnostics, not pytest tests;
+this migration does not relocate them or change the legacy aggregate runner.
+Experiment entry-point smoke checks must be distinguished from complete historical
+retraining; see the [repository map](../docs/README.md) and
+[study guide](../docs/DEFENSE_GUIDE.md) for their input prerequisites and limitations.

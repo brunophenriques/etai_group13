@@ -6,7 +6,7 @@ import pytest
 from copy import deepcopy
 
 from src.data_loader import load_config
-from src.feature_engineering import (
+from src.fold_preprocessing import (
     _days_until_event, add_engineered_features, configured_engineered_features,
 )
 from src.fold_preprocessing import NumericFeaturePreprocessor

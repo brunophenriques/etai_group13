@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "kind": "curated top-three aggregate projection; not the private reference artifact",
+  "private_source_sha256": "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9",
+  "model_sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
+  "method": "shap.LinearExplainer/independent",
+  "units": "EUR",
+  "cohort": {
+    "rows": 2997,
+    "rule": "purchase_date < 2024-01-01 and actual return with known spend",
+    "date_min": "2015-07-12",
+    "date_max": "2023-12-31",
+    "weighting": "purchase"
+  },
+  "top_three_mean_absolute_group_shap_eur": {
+    "spend_365d": 440.0504049631255,
+    "recent_count_x_value": 304.959955177351,
+    "spend_per_year": 259.43532251911137
+  },
+  "verification": {
+    "analytical": 0.0,
+    "raw_reconstruction": 1.8189894035458565e-12
+  },
+  "note": "Descriptive predictive importance, not causal or independent model performance. Private reference means and all customer-level observations are excluded."
+}

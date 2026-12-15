@@ -1,4 +1,9 @@
-"""Anomaly score (Isolation Forest or LOF) as a learned step of the pipeline.
+"""Stage 07 - Optional anomaly scoring.
+
+Also owns the preserved detector-comparison experiment; the stage is currently disabled
+by configuration.
+
+Anomaly score (Isolation Forest or LOF) as a learned step of the pipeline.
 
 Same idea as the AnomalyScore step taught in class: a detector is fitted on the
 training rows only and its score is appended as ONE extra feature, `anomaly_score`
@@ -45,25 +50,26 @@ DEFAULTS = {
 
 
 class AnomalyScore(TransformerMixin, BaseEstimator):
-    """Append `anomaly_score`: how unusual each row is compared with the training rows.
+    """Append one learned unusualness feature without removing observations.
 
-    method        "isolation_forest": the score is s(x) of the theory, about 0.5 for
-                  ordinary rows and close to 1 for anomalies. "lof": log(1 + LOF),
-                  about 0.7 for ordinary rows (LOF is about 1) and larger for anomalies.
-                  The log keeps a few extreme LOF values (we saw up to ~85 000) from
-                  wrecking linear models.
-    n_estimators  isolation_forest: number of trees.
-    n_neighbors   lof: must be larger than the largest group of identical rows.
-    columns       "all" or "continuous" (columns with more than 2 distinct values, which
-                  leaves out one-hot and 0/1 columns).
-    exclude_columns
-                  never used by the detector. Matched by the name after the block prefix
-                  (`numeric__purchase_year` is matched by "purchase_year"): a calendar
-                  column drifts over time, so every future row would look anomalous.
-    random_state  isolation_forest seed.
+    Parameters:
+        method: isolation_forest or lof.
+        n_estimators: Isolation Forest tree count.
+        n_neighbors: LOF neighbor count; should exceed duplicate-row group size.
+        columns: all or continuous (more than two training values).
+        exclude_columns: Feature suffixes excluded from detection, such as
+            purchase_year.
+        random_state: Isolation Forest seed.
 
-    Fitted on the training rows only, then scores any rows (validation, new customers).
-    DataFrames in, DataFrames out, so feature names survive.
+    Attributes:
+        detector_: Fitted novelty detector. used_columns_: Training-selected columns
+        or None for arrays. n_features_in_: Original input width.
+
+    Notes:
+        Isolation score is negated score_samples, often around 0.5 for ordinary rows.
+        LOF uses log(1 + LOF), around 0.7 when LOF is near one, to contain extreme
+        values observed up to about 85000. DataFrames retain names/indices; arrays
+        receive one extra column. Train only on available training rows.
     """
 
     def __init__(self, method="isolation_forest", n_estimators=100, n_neighbors=20,
@@ -77,6 +83,19 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
 
     # column handling
     def _choose_columns(self, X):
+        """Select detector inputs using training-only variability.
+
+        Parameters:
+            X: Numeric DataFrame, or array when no named filtering is requested.
+
+        Returns:
+            list[str] or None: Retained DataFrame names, or all array columns.
+
+        Notes:
+            Exclusions match the suffix after an encoding prefix. Excluding purchase_year
+            avoids treating calendar progression alone as an anomaly. Continuous
+            filtering must not be reestimated on future query rows.
+        """
         if not isinstance(X, pd.DataFrame):
             if self.columns != "all" or list(self.exclude_columns):
                 raise ValueError("`columns` and `exclude_columns` need a DataFrame.")
@@ -93,6 +112,18 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
         return chosen
 
     def _values(self, X):
+        """Extract the fitted detector columns and require finite numeric input.
+
+        Parameters:
+            X: Frame/array compatible with the fitted detector schema.
+
+        Returns:
+            ndarray: Numeric detector inputs.
+
+        Notes:
+            Missing or infinite values raise; domain imputation must precede anomaly
+            scoring.
+        """
         values = X[self.used_columns_] if self.used_columns_ is not None else X
         values = np.asarray(values, dtype=float)
         if not np.isfinite(values).all():
@@ -101,6 +132,19 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
 
     # scikit-learn contract
     def fit(self, X, y=None):
+        """Fit the configured detector using only supplied training inputs.
+
+        Parameters:
+            X: Finite numeric training matrix.
+            y: Ignored sklearn-compatible argument.
+
+        Returns:
+            AnomalyScore: This fitted instance.
+
+        Notes:
+            LOF uses novelty=True to permit future-row scoring. This method alone does not
+            append scores; fit_transform has a distinct training-LOF path.
+        """
         if self.method == "isolation_forest":
             self.detector_ = IsolationForest(
                 n_estimators=self.n_estimators, random_state=self.random_state
@@ -118,6 +162,19 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
         return self
 
     def _append(self, X, score):
+        """Attach a score while preserving the original row representation.
+
+        Parameters:
+            X: Predictor DataFrame or numeric array.
+            score: One detector score per row.
+
+        Returns:
+            DataFrame or ndarray: Original predictors plus one score column.
+
+        Notes:
+            Rejects an existing named anomaly_score column to prevent accidental double
+            augmentation.
+        """
         if isinstance(X, pd.DataFrame):
             if SCORE_COLUMN in X.columns:
                 raise ValueError(f"X already has a '{SCORE_COLUMN}' column.")
@@ -125,8 +182,19 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
         return np.column_stack([X, score])
 
     def fit_transform(self, X, y=None):
-        """Fit on X and score it. LOF scores its own training rows without counting
-        each row as its own neighbour (negative_outlier_factor_)."""
+        """Fit and append training scores with the correct LOF neighbor convention.
+
+        Parameters:
+            X: Finite training matrix.
+            y: Ignored sklearn-compatible argument.
+
+        Returns:
+            DataFrame or ndarray: Training matrix with anomaly_score appended.
+
+        Notes:
+            LOF uses negative_outlier_factor_ so training rows do not count as their own
+            neighbors. Replacing this with fit().transform() changes LOF behavior.
+        """
         self.fit(X)
         if self.method == "lof":
             score = np.log1p(-self.detector_.negative_outlier_factor_)
@@ -134,11 +202,36 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
         return self.transform(X)
 
     def transform(self, X):
+        """Score new rows against the frozen training detector.
+
+        Parameters:
+            X: Query matrix matching fitted detector inputs.
+
+        Returns:
+            DataFrame or ndarray: Query predictors plus one unusualness score.
+
+        Notes:
+            Does not refit or use other query rows as detector training data. LOF novelty
+            scores are log-transformed; training rows should use fit_transform during
+            fitting.
+        """
         raw = -self.detector_.score_samples(self._values(X))
         score = np.log1p(raw) if self.method == "lof" else raw
         return self._append(X, score)
 
     def get_feature_names_out(self, input_features=None):
+        """Append the score name to the input schema.
+
+        Parameters:
+            input_features: Optional original feature names; omitted uses x0, x1, and so
+                on.
+
+        Returns:
+            ndarray: Input names followed by anomaly_score.
+
+        Notes:
+            Requires fitted input width when names are omitted.
+        """
         if input_features is None:
             input_features = [f"x{i}" for i in range(self.n_features_in_)]
         return np.append(np.asarray(input_features, dtype=object), SCORE_COLUMN)
@@ -146,7 +239,18 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
 
 # config helpers
 def anomaly_settings(config):
-    """The `anomaly` block of config.yaml over the module defaults."""
+    """Resolve and validate the top-level anomaly configuration.
+
+    Parameters:
+        config: Mapping with an optional anomaly block.
+
+    Returns:
+        dict: Copied defaults overlaid with configured values.
+
+    Notes:
+        Missing settings switch the stage off. Nested mappings use the existing
+        shallow update policy; unsupported methods raise.
+    """
     settings = deepcopy(DEFAULTS)
     for key, value in (config.get("anomaly") or {}).items():
         if isinstance(value, dict) and isinstance(settings.get(key), dict):
@@ -161,7 +265,19 @@ def anomaly_settings(config):
 
 
 def build_anomaly_scorer(config, method=None):
-    """An unfitted AnomalyScore from the config, or None when the step is off."""
+    """Construct an unfitted optional detector from configuration.
+
+    Parameters:
+        config: Anomaly settings and default seed.
+        method: Optional method override, otherwise the configured method.
+
+    Returns:
+        AnomalyScore or None: Unfitted transformer, or None for the disabled stage.
+
+    Notes:
+        No data are inspected here; fitting remains the caller training-fold
+        responsibility.
+    """
     settings = anomaly_settings(config)
     method = settings["method"] if method is None else method
     if method not in METHODS:
@@ -179,15 +295,20 @@ def build_anomaly_scorer(config, method=None):
 
 
 def add_anomaly_score(X_train, X_val, config):
-    """Fit on X_train, append the score to X_train and X_val.
+    """Fit on training predictors and append scores to both matrices.
 
-    Returns (X_train, X_val, scorer); scorer is None (matrices untouched) when
-    `anomaly.method` is "none".
+    Parameters:
+        X_train: Prepared training matrix.
+        X_val: Prepared query matrix with matching detector inputs.
+        config: Detector method and parameters.
 
-    Call it BEFORE feature selection. The selectors that work on the matrix they
-    receive (mRMR, Boruta, L1) see the score as one more column. RFECV rebuilds the
-    features in its own inner folds, and there `select_rfecv` fits a new detector on
-    each inner training split and appends the score, so no inner validation row leaks.
+    Returns:
+        tuple: Scored training, scored query, fitted scorer; disabled returns inputs
+        and None.
+
+    Notes:
+        Call after encoding and before selection. RFECV must rebuild its own training-
+        fitted detector inside inner splits, rather than reuse outer scores.
     """
     scorer = build_anomaly_scorer(config)
     if scorer is None:
@@ -197,10 +318,20 @@ def add_anomaly_score(X_train, X_val, config):
 
 # comparison of the methods
 def anomaly_profile(config, task):
-    """How different are the most anomalous rows? Top 5% of each fold's validation rows
-    by anomaly score against the rest: return rate (classification) or mean spend of
-    returners (regression), averaged over folds. Detectors are fitted on the training
-    fold only; feature selection is not applied here."""
+    """Compare outcomes of highly unusual validation purchases with the rest.
+
+    Parameters:
+        config: Temporal, preprocessing, target, and detector settings.
+        task: classification or regression.
+
+    Returns:
+        DataFrame: Mean top-5-percent/rest outcomes by detector over folds.
+
+    Notes:
+        Fits detectors on training only but uses validation outcomes for descriptive
+        diagnostics, not a feature. Uses the historical manual preparation path
+        without selection; does not establish anomaly causality.
+    """
     from src.data_loader import load_data
     from src.feature_transformer import apply_feature_transformer, fit_feature_transformer
     from src.fold_preprocessing import prepare_numeric_fold
@@ -248,7 +379,21 @@ def anomaly_profile(config, task):
 
 
 def compare_methods(task=None, models=None, skip_selection=False):
-    """Run the evaluation once per anomaly method (same folds, same models) and compare."""
+    """Run preserved paired anomaly-method experiments and write their evidence.
+
+    Parameters:
+        task: Optional task override.
+        models: Optional enabled-model list, otherwise anomaly experiment defaults.
+        skip_selection: Disable classification selection to isolate detector changes.
+
+    Returns:
+        DataFrame: Combined fold/model results with paired deltas versus none.
+
+    Notes:
+        Also writes comparison/report artifacts and runs profiles. Includes the no-
+        detector reference, preserves both task paths, and does not change operational
+        config.yaml.
+    """
     from datetime import datetime
     from pprint import pformat
 
