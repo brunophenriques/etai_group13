@@ -1,5 +1,10 @@
 
 
+
+## Contents
+
+- [Feature Engineering & Feature Selection](#feature-engineering-feature-selection)
+
 ## Feature Engineering & Feature Selection
 
 For the current end-to-end implementation and project status, see the
@@ -8,6 +13,18 @@ their original results and limitations. Engineering formulas now live with fitte
 numeric preparation in [`fold_preprocessing.py`](../src/fold_preprocessing.py).
 Seven features are enabled by default; six further average/calendar candidates
 are implemented and offered by the thirteen-feature finalist profile.
+
+
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [fold_preprocessing.py](../src/fold_preprocessing.py) | Engineer features and fit numeric preparation | `add_engineered_features`, `NumericFeaturePreprocessor` |
+| [feature_selection.py](../src/feature_selection.py) | Run selectors and apply consensus | `run_feature_selection`, `apply_consensus_selection` |
+| [regression_feature_selection.py](../src/regression_feature_selection.py) | Select Regression features and temporal RFECV | `select_rfecv`, `run_feature_selection` |
+| [evaluate_feature_selection.py](../experiments/evaluate_feature_selection.py) | Compare feature-selection strategies | `main` |
+| [test_feature_selection.py](../tests/test_feature_selection.py) | Check feature-selection contracts | `test_consensus_threshold_two`, `test_temporal_inner_splits_respect_embargo` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
 
 ### Feature Engineering
 
@@ -44,7 +61,7 @@ A conservative RFECV selection rule was also introduced: among feature counts wh
 
 Instead of relying on a single algorithm, the pipeline combines their decisions through a rejection-voting mechanism.
 
-Each method classifies an encoded feature as selected or rejected. Boruta may additionally return a tentative decision, which is not counted as a rejection.
+Each method classifies an encoded feature as selected or rejected. Boruta can also return a tentative decision; this does not count as a rejection.
 
 Three consensus strategies were evaluated:
 
@@ -108,6 +125,8 @@ All eight Feature Selection unit tests passed during the initial integration.
 - The four methods optimize different notions of relevance; agreement does not establish causal or universal feature importance.
 - The comparison of consensus strategies was exploratory. Choosing the best-performing strategy using the same cross-validation folds introduces model-selection bias.
 - Computational costs of the selection methods are not included in the model-training performance metrics.
-- The 2024 holdout remains reserved for final evaluation after model selection and hyperparameter tuning.
+- At the time of this experiment, 2024 was reserved for later evaluation. It has since been examined and is not an untouched independent test.
 
-**Current status:** Consensus 2/4 is integrated as the leading Feature Selection candidate for the next modeling stage. It is not yet a finalized or independently validated model configuration.
+**Historical decision:** Consensus 2/4 was the leading candidate at this experiment stage. Later modelling and its limitations are described in the [Classification report](classification.md) and [Regression report](regression.md).
+
+[Follow the selector and consensus code](DEFENSE_GUIDE.md#9-run-feature-selectors).

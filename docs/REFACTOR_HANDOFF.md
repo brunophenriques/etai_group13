@@ -1,5 +1,7 @@
 # ETAI Group 13 — Handoff técnico da reorganização do código
 
+> Historical record: this document describes a past checkpoint. Consult the [defense guide](DEFENSE_GUIDE.md) for current navigation and status.
+
 **Destinatário:** colega que vai rever a branch sem ter acompanhado o refactor.
 **Data da inspeção:** 11 de dezembro de 2026, Europe/Lisbon.
 **Branch:** `refactor/python-codebase-organization`.
@@ -887,7 +889,7 @@ completa mais recente continua a ser evidência histórica, não fresca.
 
 ### 12.1. Evidência histórica registada
 
-Fonte principal: [secção 17 do guia](DEFENSE_GUIDE.md#17-verification-compatibility-and-limitations),
+Fonte principal: [secção 17 do guia](https://github.com/brunophenriques/etai_group13/blob/9caa3e7f0ff422c255de22dd13793704a58b851d/docs/DEFENSE_GUIDE.md#17-verification-compatibility-and-limitations),
 incluindo versões acessíveis por `git show <commit>:docs/DEFENSE_GUIDE.md`.
 São registos de execução, não logs imutáveis anexados a todos os artefactos.
 

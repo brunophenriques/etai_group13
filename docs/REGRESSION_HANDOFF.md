@@ -1,5 +1,7 @@
 # Regression team handoff and integration gates
 
+> Historical record: this document describes a past checkpoint. Consult the [defense guide](DEFENSE_GUIDE.md) for current navigation and status.
+
 Planning only. No Regression model, schema or prediction is invented here.
 Inspect/deliver the team's reviewed work explicitly; do not inspect or merge
 colleagues' active branches automatically. The application currently reports

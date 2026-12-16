@@ -1,5 +1,28 @@
 # EDA — Complete Key Findings for the Classification Task
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [data_loader.py](../src/data_loader.py) | Load configuration and development data | `load_config`, `load_development_data` |
+| [preprocessing.py](../src/preprocessing.py) | Prepare dates and recover historical values | `prepare_rows`, `recover_recency` |
+| [fold_preprocessing.py](../src/fold_preprocessing.py) | Engineer features and fit numeric preparation | `add_engineered_features`, `NumericFeaturePreprocessor` |
+
+## Contents
+
+- [1. The dataset and target](#1-the-dataset-and-target)
+- [2. Data quality: findings we cannot ignore](#2-data-quality-findings-we-cannot-ignore)
+- [3. The strongest recurring theme: customer history matters](#3-the-strongest-recurring-theme-customer-history-matters)
+- [4. Historical spending is associated with retention — but strongly overlaps with frequency](#4-historical-spending-is-associated-with-retention-but-strongly-overlaps-with-frequency)
+- [5. Current purchase size and complexity are weaker univariate patterns](#5-current-purchase-size-and-complexity-are-weaker-univariate-patterns)
+- [6. Discounts: large raw associations, substantial customer confounding](#6-discounts-large-raw-associations-substantial-customer-confounding)
+- [7. Commercial and operational categories: beware of customer concentration](#7-commercial-and-operational-categories-beware-of-customer-concentration)
+- [8. Time and apparent seasonality](#8-time-and-apparent-seasonality)
+- [9. Purchase-gap regularity: surprising result, then explanation](#9-purchase-gap-regularity-surprising-result-then-explanation)
+- [10. Customer metadata (`clientes.csv`) — findings from the subsequent chat analyses](#10-customer-metadata-clientescsv-findings-from-the-subsequent-chat-analyses)
+- [11. What we can confidently tell the team](#11-what-we-can-confidently-tell-the-team)
+- [12. Specific questions to resolve before fitting classification models](#12-specific-questions-to-resolve-before-fitting-classification-models)
+
 **Project:** Everything & Then Some — *Will They Return, and How Much Will They Spend?*  
 **Current scope:** `repeat_purchase_90d` (classification only)  
 **Purpose:** Share the important exploratory findings with the team before preprocessing and model development.  

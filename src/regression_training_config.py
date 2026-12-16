@@ -1,5 +1,4 @@
 """Load and validate the isolated audited Regression training profile."""
-from pathlib import Path
 import yaml
 
 from src.data_loader import PROJECT_ROOT

@@ -1,4 +1,5 @@
 
+
 ## Anomaly Score (Isolation Forest and LOF)
 
 See the [technical study guide](DEFENSE_GUIDE.md) for current project status and
@@ -6,6 +7,15 @@ the complete pipeline. Engineering now lives in `src/fold_preprocessing.py` and
 matrix caching in `src/tune_models.py`; the historical findings below are retained.
 The SHAP mention describes possible use of feature names, not an implemented SHAP
 workflow. Regression experiments here are preliminary, not final regression results.
+
+
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [outliers.py](../src/outliers.py) | Build and fit optional anomaly scores | `AnomalyScore`, `build_anomaly_scorer` |
+| [feature_transformer.py](../src/feature_transformer.py) | Encode categories and scale features | `fit_feature_transformer`, `apply_feature_transformer` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
 
 ### Overview
 

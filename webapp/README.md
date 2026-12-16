@@ -2,6 +2,18 @@
 
 > **Current integrated checkpoint:** local Classification and Regression prediction and SHAP are implemented; [requirements audit](../docs/REQUIREMENTS_AUDIT.md) and [Regression report](../docs/regression.md) supersede earlier phase-specific statements below. Four private artifacts are required. The updated submission inventory includes the Regression profile, portable aggregate evidence and four exact private artifact identities; clean macOS acceptance and lawful distribution remain unresolved. Historical phase notes remain as dated evidence, not current readiness claims.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [main.py](backend/main.py) | Application endpoints | `create_app`, `predict_combined` |
+| [inference.py](backend/inference.py) | Classification inference | `ClassificationService` |
+| [combined.py](backend/combined.py) | Combined prediction gating | `combined_prediction` |
+| [explanations.py](backend/explanations.py) | Classification SHAP | `checked_values` |
+| [regression_explanations.py](backend/regression_explanations.py) | Regression SHAP | `checked_explanations` |
+| [preflight.py](preflight.py) | Check runtime artifacts | `check` |
+| [test_combined.py](tests/test_combined.py) | Test combined predictions | `test_gate_boundary_and_unavailable` |
+
 ## Historical Phase 5 checkpoint (superseded)
 
 The following paragraph describes that earlier branch and does not describe the current integrated application.
@@ -133,7 +145,7 @@ history; artifact-distribution permissions still require review.
 Datasets/configuration use SHA-256 after **only CRLF-to-LF normalization**, with
 `size_bytes` measured in that representation; artifact sizes are exact raw bytes.
 This preflight normalization is separate from unchanged SHAP format-1 validation.
-Training data additionally requires its original raw CRLF SHA-256. Reference
+Training data also requires its original raw CRLF SHA-256. Reference
 cohort/sample fingerprints are checked as trusted JSON metadata; the preflight
 does not reimplement feature construction or independently rerun those cohorts.
 
@@ -1305,7 +1317,7 @@ Preflight JSON reports classification_ready and combined_ready separately. A mis
 
 ## Phase 9G local provisioning and interface
 
-Provision the reviewed Classification model at `models/classification_finalists_logistic_regression.joblib` and its SHAP reference at `webapp/artifacts/classification_explanations.json` from trusted private sources. Provision the verified Regression candidate at `models/regression_candidate.joblib` and the private Regression SHAP reference at `webapp/artifacts/regression_explanations.json`. These files are ignored by Git and must not be committed. Use the reviewed manifests and run `python -B -m webapp.preflight` before loading artifacts. The Regression SHAP reference additionally requires the fingerprinted local `Project_data/train.csv`, the model identity and the dependency versions recorded in the reference; incompatible or missing references leave Classification available. The private reference contains aggregate fitted means and must be handled as sensitive.
+Provision the reviewed Classification model at `models/classification_finalists_logistic_regression.joblib` and its SHAP reference at `webapp/artifacts/classification_explanations.json` from trusted private sources. Provision the verified Regression candidate at `models/regression_candidate.joblib` and the private Regression SHAP reference at `webapp/artifacts/regression_explanations.json`. These files are ignored by Git and must not be committed. Use the reviewed manifests and run `python -B -m webapp.preflight` before loading artifacts. The Regression SHAP reference also requires the fingerprinted local `Project_data/train.csv`, the model identity and the dependency versions recorded in the reference; incompatible or missing references leave Classification available. The private reference contains aggregate fitted means and must be handled as sensitive.
 
 The Predictor uses `/api/predict/combined`, with a Classification-only fallback. Spending is conditional on the predicted return decision. Local Regression SHAP reconstructs raw EUR before reporting the nonnegative clipping adjustment. Global grouped importance describes 2,997 observed returner purchases before 2024; it is neither causal nor a validation result. The Classification-only `/api/predict` contract is unchanged.
 
@@ -1319,6 +1331,6 @@ The local browser acceptance script requires Node.js, Edge at its standard Windo
 
 Use the exact Python and package versions in `webapp/artifact_manifest.json` and install `webapp/requirements.txt` in an isolated environment. The requirements include the repository requirements and SHAP. Provision the four verified files privately: Classification model `models/classification_finalists_logistic_regression.joblib` (SHA-256 `28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7`), Classification reference `webapp/artifacts/classification_explanations.json` (`d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8`), Regression model `models/regression_candidate.joblib` (`5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95`) and Regression reference `webapp/artifacts/regression_explanations.json` (`0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9`). Obtain these only from a trusted source; hashes do not authenticate the manifest itself. Never commit model binaries, references, or customer data.
 
-The Regression SHAP reference additionally requires the exact private training CSV identified by its recorded source hash and the dependency versions recorded in the reference. The read-only `python -B -m webapp.preflight --json` checks Classification and Regression model readiness, but does not check the Regression SHAP reference. After preflight, start the app and check `/api/capabilities`: `classification` reports classifier readiness, `regression` reports combined prediction readiness, and `explainability.regression_local` / `regression_global` report reference-dependent explanation readiness. An unavailable Regression candidate or reference does not disable Classification. Readiness is distinct from a validation score.
+The Regression SHAP reference also requires the exact private training CSV identified by its recorded source hash and the dependency versions recorded in the reference. The read-only `python -B -m webapp.preflight --json` checks Classification and Regression model readiness, but does not check the Regression SHAP reference. After preflight, start the app and check `/api/capabilities`: `classification` reports classifier readiness, `regression` reports combined prediction readiness, and `explainability.regression_local` / `regression_global` report reference-dependent explanation readiness. An unavailable Regression candidate or reference does not disable Classification. Readiness is distinct from a validation score.
 
 Phase 8J used Python 3.14.5, NumPy 2.5.4 and pandas 3.0.6 for candidate fitting, whereas the approved web runtime uses NumPy 2.5.5 and pandas 3.1.1. Fitting reproduction needs the original fitting versions and an exclusive output directory; never replace the approved binary. A clean machine also needs the private datasets, approved artifact manifests, compatible wheels and source tree. No automated install, artifact transfer or deployment is implied by these instructions.

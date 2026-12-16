@@ -8,7 +8,6 @@ from boruta import BorutaPy
 from mrmr import mrmr_classif, mrmr_regression
 
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.feature_selection import RFECV
 from sklearn.linear_model import Lasso, LogisticRegression
 
 from sklearn.feature_selection import RFE

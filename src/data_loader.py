@@ -12,15 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def load_config():
-    """Read the root configuration used to reproduce a pipeline run.
-
-    Returns:
-        dict: Parsed config.yaml.
-
-    Notes:
-        Resolves from PROJECT_ROOT rather than the current working directory; does not
-        mutate configuration.
-    """
+    """Read config.yaml from the project root without changing it."""
     config_path = PROJECT_ROOT / "config.yaml"
 
     with config_path.open("r", encoding="utf-8") as file:
@@ -28,17 +20,10 @@ def load_config():
 
 
 def load_development_data(config):
-    """Load only transactions allowed in development experiments.
+    """Load pre-holdout training rows and retain undated rows.
 
-    Parameters:
-        config: Mapping with training path, source date column, and holdout year.
-
-    Returns:
-        DataFrame: Training rows dated before the holdout year, plus undated rows.
-
-    Notes:
-        Never opens competition test data. Undated rows are left for prepare_rows;
-        filtering before learned preprocessing protects the holdout.
+    The config provides the training path, date column and holdout year. This
+    function never opens competition test data; prepare_rows handles undated rows.
     """
     date = config["preprocessing"]["date_features"]["source_column"]
     holdout_year = config["validation"]["holdout_year"]
@@ -49,17 +34,10 @@ def load_development_data(config):
 
 
 def load_data(config):
-    """Load the complete configured datasets for explicit full-data analysis.
+    """Load and return the configured train, test and customer CSVs.
 
-    Parameters:
-        config: Mapping containing train, test, and customer CSV paths.
-
-    Returns:
-        tuple: Raw training transactions, test transactions, and customer metadata.
-
-    Notes:
-        All three CSVs are opened. Use load_development_data instead for ordinary
-        development evaluation; this loader does not perform a join or holdout split.
+    This full-data loader does not join data or exclude the holdout. Use
+    load_development_data for ordinary development evaluation.
     """
     paths = config["paths"]
 

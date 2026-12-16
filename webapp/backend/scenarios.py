@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 import platform
 
-from .inference import (ClassificationService, InputError, InferenceFailed,
+from .inference import (ClassificationService, InputError,
                         ModelUnavailable, PROJECT_ROOT, PURCHASE_COLUMNS,
                         HISTORY_COLUMNS, HISTORY_FACTS, validate_purchase_context)
 from .schemas import (PredictionRequest, ScenarioRequest, ScenarioChange,

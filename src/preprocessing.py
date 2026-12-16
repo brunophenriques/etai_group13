@@ -11,7 +11,6 @@ src.fold_preprocessing. Older imputer helpers remain for historical diagnostics.
 """
 
 import pandas as pd
-import numpy as np
 from sklearn.impute import SimpleImputer, KNNImputer
 from sklearn.preprocessing import RobustScaler
 
@@ -377,7 +376,7 @@ def fit_recency_imputer(train_df: pd.DataFrame):
 
     Notes:
         Retained for historical diagnostics. The operational ImputationPreprocessor
-        additionally excludes structural donors.
+        also excludes structural donors.
     """
     imputer = SimpleImputer(strategy="median")
 

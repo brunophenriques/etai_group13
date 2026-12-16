@@ -4,6 +4,19 @@ Start with the [official requirements audit](REQUIREMENTS_AUDIT.md), [Classifica
 
 Follow the [demonstration guide](DEMONSTRATION_GUIDE.md), [submission checklist](SUBMISSION_CHECKLIST.md) and [webapp setup](../webapp/README.md). Prior Windows and headless browser evidence does not establish macOS acceptance or public deployment.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [data_loader.py](../src/data_loader.py) | Load configuration and development data | `load_config`, `load_development_data` |
+| [pipeline_preprocessing.py](../src/pipeline_preprocessing.py) | Fit and reuse task-specific features | `FittedTaskFeatures` |
+| [models.py](../src/models.py) | Construct configured estimators | `build_models`, `build_regression_models` |
+| [evaluate_models.py](../src/evaluate_models.py) | Evaluate and record model comparisons | `evaluate_predictions`, `evaluate_regression_predictions` |
+| [tune_models.py](../src/tune_models.py) | Tune classifiers and decision thresholds | `search_parameters`, `optimize_threshold` |
+| [tune_regression.py](../src/tune_regression.py) | Run corrected temporal Regression tuning | `prepare_inner_folds`, `nested_evaluation` |
+| [main.py](../webapp/backend/main.py) | Expose prediction and explanation endpoints | `create_app`, `predict_combined` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
+
 ## Repository boundaries
 
 - **`src/` (14 Python files):** reusable operational preparation, validation,
@@ -176,3 +189,5 @@ checks. [EDA findings](eda_findings.md), [imputation](imputation.md),
 [feature selection](feature_engineering_selection.md),
 [temporal diagnostics](temporal_validation.md), [classification](classification.md),
 and [verification instructions](../tests/README.md) provide the supporting evidence.
+
+The [historical detailed defense guide](https://github.com/brunophenriques/etai_group13/blob/9caa3e7f0ff422c255de22dd13793704a58b851d/docs/DEFENSE_GUIDE.md) remains available at the previous Git revision. For the current code walkthrough, use the [defense guide](DEFENSE_GUIDE.md).
