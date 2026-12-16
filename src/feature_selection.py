@@ -13,7 +13,6 @@ from boruta import BorutaPy
 from mrmr import mrmr_classif
 
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_selection import RFECV
 from sklearn.linear_model import LogisticRegression
 
 from sklearn.feature_selection import RFE

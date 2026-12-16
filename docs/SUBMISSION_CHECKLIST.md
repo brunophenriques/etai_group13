@@ -4,6 +4,14 @@ The authoritative [requirements audit](REQUIREMENTS_AUDIT.md) links the original
 
 The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [proposed manifest](RELEASE_MANIFEST.json) classify the current inventory, privacy decisions and platform instructions. The manifest is a review snapshot, not an authorized bundle.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [preflight.py](../webapp/preflight.py) | Check required artifacts | `check` |
+| [classification_delivery.py](../src/classification_delivery.py) | Saved classifier delivery | `train_classifier`, `write_submission` |
+| [test_combined.py](../webapp/tests/test_combined.py) | Test combined predictions | `test_gate_boundary_and_unavailable` |
+
 ## Release blockers
 
 - **Submission inventory:** the updated allowlist explicitly includes the Regression profile, portable aggregate evidence and two exact private Regression artifacts. A local read-only inventory reports four matching runtime hashes; it does not authorize distribution or replace extracted-bundle testing. The pre-existing Classification inventory still includes tracked historical `results/`, including row-level prediction and submission CSVs: every historical result is marked for human distribution review, not approved for release.

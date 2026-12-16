@@ -1,5 +1,7 @@
 # Decisao de imputacao
 
+> Historical record: this document describes a past checkpoint. Consult the [defense guide](../../../docs/DEFENSE_GUIDE.md) for current navigation and status.
+
 - **classification: median_0_uniform__unknown**. F1 medio = 0.715440; melhor valor observado = 0.718827 (knn_10_uniform__unknown).
 - **regression: median_0_uniform__unknown**. MAE medio = 1438.552329; melhor valor observado = 1436.809923 (knn_3_distance__unknown).
 

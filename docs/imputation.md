@@ -1,10 +1,23 @@
 # Missing-value imputation
 
-## Decision
+<a id="decision"></a>
+
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [preprocessing.py](../src/preprocessing.py) | Prepare dates and recover historical values | `prepare_rows`, `recover_recency` |
+| [imputation.py](../src/imputation.py) | Fit imputation and the task pipeline | `ImputationPreprocessor`, `TaskPipeline` |
+| [fold_preprocessing.py](../src/fold_preprocessing.py) | Engineer features and fit numeric preparation | `add_engineered_features`, `NumericFeaturePreprocessor` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
+
+## 1. Decision
 
 **Median for remaining numerical gaps and `Unknown` for missing categories**, for both classification and conditional spending regression. These settings are active in `config.yaml`.
 
-## Treatment applied
+<a id="treatment-applied"></a>
+
+## 2. Treatment applied
 
 | Condition | Action |
 |---|---|
@@ -21,7 +34,9 @@ For example, four prior purchases totalling EUR 800 recover a missing historical
 
 Indicators retain original missingness, recovery, corrections and insufficient history. Their individual predictive value was not tested. Entirely empty donor columns use zero with a dedicated flag. Undated rows are excluded from temporal evaluation but preserved during prediction using calendar placeholders and a missing-date flag. Targets are never imputed.
 
-## Comparison
+<a id="comparison"></a>
+
+## 3. Comparison
 
 Five combinations were evaluated:
 
@@ -39,9 +54,11 @@ Validation uses 2020–2023 folds, three-year training windows and a 90-day emba
 
 Scores are averaged equally across each task's two models and four folds. We prefer the simplest option within **0.005 F1** of the classification best or **1% MAE** of the regression best. Median + Unknown meets both tolerances. These are selection results, not independent final-performance estimates.
 
-The conditional regressor uses returners with observed spending. Combined predictions assign zero to predicted nonreturners and the regression estimate to predicted returners, at threshold 0.5. Combined monetary evaluation includes actual nonreturners at zero spending and excludes returners with unknown spending.
+In this historical imputation experiment, the conditional regressor used returners with observed spending. Its combined monetary evaluation assigned zero to predicted nonreturners and used threshold 0.5; it included actual nonreturners at zero spending and excluded returners with unknown spending. The current application instead reports a null spending prediction for predicted nonreturners; see the [Regression report](regression.md).
 
-## Files and reproduction
+<a id="files-and-reproduction"></a>
+
+## 4. Files and reproduction
 
 - [Notebook](../notebooks/missing_values_analysis.ipynb): comparison, plots and conclusion.
 - [Experiment report](../results/imputation_selection/imputation_summary.txt): scores, fold details and configuration parameters.
@@ -61,6 +78,8 @@ verification; the legacy aggregate runner accesses holdout data and does not run
 pytest functions. Engineering and fitted replacement medians now share
 [`fold_preprocessing.py`](../src/fold_preprocessing.py). The
 [defense guide](DEFENSE_GUIDE.md) distinguishes this historical comparison from
-current classification training and unfinished regression work.
+current classification and Regression workflows.
 
 Existing training uses `prepare_numeric_fold`; its third result contains `__preprocessor__`. `TaskPipeline` is available from `src.imputation`. Both accept raw rows and support joblib persistence without refitting at prediction time. Earlier results remain in `previous_24_combinations/` as an archive.
+
+[Follow the imputation code](DEFENSE_GUIDE.md#5-recover-and-impute-missing-values).

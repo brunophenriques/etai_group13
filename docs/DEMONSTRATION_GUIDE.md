@@ -2,6 +2,17 @@
 
 This is a live demonstration of the provisioned local implementation, not evidence of public deployment or an independent performance evaluation. Consult the [requirements audit](REQUIREMENTS_AUDIT.md), [Regression report](regression.md) and [defense guide](DEFENSE_GUIDE.md).
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [main.py](../webapp/backend/main.py) | Expose prediction and explanation endpoints | `create_app`, `predict_combined` |
+| [inference.py](../webapp/backend/inference.py) | Validate input and serve Classification | `ClassificationService`, `validate_purchase_context` |
+| [combined.py](../webapp/backend/combined.py) | Gate conditional spending with Classification | `combined_prediction` |
+| [explanations.py](../webapp/backend/explanations.py) | Check and serve Classification SHAP | `checked_values`, `ClassificationExplanationService` |
+| [regression_explanations.py](../webapp/backend/regression_explanations.py) | Check and serve Regression SHAP | `checked_explanations`, `RegressionExplanationService` |
+| [test_combined.py](../webapp/tests/test_combined.py) | Check gating and combined predictions | `test_gate_boundary_and_unavailable`, `test_combined_missing_regressor_keeps_classification` |
+
 ## Prepare
 
 Provision the four private, hash-verified artifacts and matching training source as described in [webapp setup](../webapp/README.md). Run read-only `python -B -m webapp.preflight` and check `/api/capabilities` after starting the application. Preflight alone does not validate the Regression SHAP reference. Never run training, reference generation or retrospective studies as a demonstration startup step. The accepted optional Scenario Lab study files are absent in the current local artifact directory, so do not claim they are provisioned.

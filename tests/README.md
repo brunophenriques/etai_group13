@@ -78,6 +78,16 @@ nor do they establish that the original full-input expectations are wrong. The
 expected values and assertions remain unchanged; final holdout data was not used
 to validate or replace them.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [validation.py](../src/validation.py) | Temporal splits | `temporal_split`, `make_inner_folds` |
+| [feature_selection.py](../src/feature_selection.py) | Feature selection | `run_feature_selection`, `apply_consensus_selection` |
+| [test_feature_selection.py](test_feature_selection.py) | Feature-selection tests | `test_consensus_threshold_two` |
+| [test_regression_protocol.py](test_regression_protocol.py) | Regression protocol tests | `test_protocol_stdout_only` |
+| [test_combined.py](../webapp/tests/test_combined.py) | Combined-prediction tests | `test_gate_boundary_and_unavailable` |
+
 ## Operational verification versus research execution
 
 Standalone research runners now live in top-level `experiments/`, invoked from the

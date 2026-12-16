@@ -2,6 +2,14 @@
 
 The [portable Regression evidence set](../scientific_evidence/regression/README.md) contains exact byte copies of reviewed aggregate reports and manifests, a labelled aggregate projection of the corrected nested study, source SHA-256 fingerprints, an aggregate Phase 9H reproduction record and a bounded target discrepancy diagnostic. It excludes individual predictions, customer histories, fitted coefficient arrays and private SHAP references. The `.gitattributes` entries for the four exact copies preserve raw source bytes across checkouts. Source fingerprints are not signatures or permission to distribute; human privacy and provenance review is still required.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [audit_models.py](../experiments/audit_models.py) | Inspect saved scores | `run_audit` |
+| [tune_regression.py](../src/tune_regression.py) | Corrected Regression evaluation | `prepare_inner_folds`, `nested_evaluation` |
+| [train_regression_candidate.py](../src/train_regression_candidate.py) | Candidate fitting and inspection | `inspect`, `main` |
+
 | Class | Evidence | What it supports / qualification |
 | --- | --- | --- |
 | Essential Classification | [Classification report](classification.md), [results index](../results/README.md), [Logistic 2024 summary](../results/tuning_finalist_holdout_2026-12-09_12-57-10-013689/tuning_summary.txt) | Multi-model experiments, 38-feature model and exploratory, previously consulted 2024. The threshold-selected follow-up is partly in the executed notebook. |

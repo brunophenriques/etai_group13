@@ -1,13 +1,33 @@
 # Classification result inventory
 
 Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12).
-Regression, complete explainability, and production deployment are not declared
-finished. This inventory documents existing evidence; it does not regenerate runs.
+Local conditional Regression and model-specific SHAP are implemented; production deployment and approved artifact distribution remain open. This inventory documents existing evidence; it does not regenerate runs.
 The saved-results audit found 244 tracked files, including 162 CSVs, and all 77
 result files added by PR #12 unchanged. See the [classification report](../docs/classification.md)
 and [defense study guide](../docs/DEFENSE_GUIDE.md) for interpretation.
 
-## Baselines, feature studies, and historical diagnostics
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [evaluate_models.py](../src/evaluate_models.py) | Evaluate model comparisons | `evaluate_predictions`, `evaluate_regression_predictions` |
+| [audit_models.py](../experiments/audit_models.py) | Inspect saved scores | `run_audit` |
+| [compare_rolling_calendar.py](../experiments/compare_rolling_calendar.py) | Compare engineered features | `evaluate_variant` |
+| [evaluate_feature_selection.py](../experiments/evaluate_feature_selection.py) | Compare selection strategies | `main` |
+| [tune_regression.py](../src/tune_regression.py) | Corrected Regression evaluation | `prepare_inner_folds`, `nested_evaluation` |
+
+## Contents
+
+- [1. Baselines, feature studies, and historical diagnostics](#baselines-feature-studies-and-historical-diagnostics)
+- [2. Tuning and finalist run identities](#tuning-and-finalist-run-identities)
+- [3. Committed submissions versus local saved models](#committed-submissions-versus-local-saved-models)
+- [4. Read-only score inspection](#read-only-score-inspection)
+- [5. Historical organization record (not the current directory map)](#historical-organization-record-not-the-current-directory-map)
+
+
+<a id="baselines-feature-studies-and-historical-diagnostics"></a>
+
+## 1. Baselines, feature studies, and historical diagnostics
 
 All paths below are relative to `results/`. `*` groups historical runs; it does
 not imply that their configurations or scores may be pooled. Where available,
@@ -33,7 +53,9 @@ Older runs without sufficient configuration cannot be assigned invented provenan
 | Earlier baseline archive | `baselines_commuitasvariaveis/` and eight `2026-11-24_*/classification_cv.csv` / `classification_summary.txt` pairs | Historical imputation/window/feature settings; insufficient snapshots must remain explicitly uncertain. |
 | Ablations | [classification notebook](../notebooks/classification_modeling.ipynb), exploratory follow-up section | Removing engineered features: mean F1 0.7431 versus 0.7381; balanced weights: 0.7201. Development-only checks added after original holdout review; not a replacement finalist selection. |
 
-## Tuning and finalist run identities
+<a id="tuning-and-finalist-run-identities"></a>
+
+## 2. Tuning and finalist run identities
 
 Each directory below contains `outer_results.csv`, `comparison_summary.csv`,
 `trials.csv`, and `tuning_summary.txt`. The summary records the run configuration.
@@ -64,7 +86,9 @@ comparisons are exploratory, not untouched final validation.** Selected-threshol
 scores live in stored notebook outputs (code cells 12 and 14, zero-based indices).
 They are not extra rows in the fixed-threshold CSVs.
 
-## Committed submissions versus local saved models
+<a id="committed-submissions-versus-local-saved-models"></a>
+
+## 3. Committed submissions versus local saved models
 
 Five files named `kaggle_submission_finalists_<model>.csv` exist for the models in
 the table above. Earlier submissions are [kaggle_submission.csv](kaggle_submission.csv),
@@ -83,7 +107,9 @@ Historical byte-for-byte reproduction checks are prior records, not newly execut
 checks or proof that binaries are available here. No historical experiments or
 submissions were regenerated for the saved-results audit.
 
-## Read-only score inspection
+<a id="read-only-score-inspection"></a>
+
+## 4. Read-only score inspection
 
 From the repository root:
 
@@ -100,7 +126,9 @@ feature preparation uses the current configuration/full-data loader and prints
 its feature counts separately; it does not reconstruct the selected saved run.
 No model training is performed by this auditor.
 
-## Historical organization record (not the current directory map)
+<a id="historical-organization-record-not-the-current-directory-map"></a>
+
+## 5. Historical organization record (not the current directory map)
 
 The Portuguese text below preserves an earlier organization description. Its
 `baselines/`, `tuning/`, and `sliding_tuning_analysis/` directories are absent here.

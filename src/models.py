@@ -136,18 +136,11 @@ class LogTargetRegressor(BaseEstimator, RegressorMixin):
 
 
 def build_models(config: dict) -> dict:
-    """Construct enabled estimators for the configured prediction task.
+    """Build configured, unfitted estimators, keyed by model name.
 
-    Parameters:
-        config: Task, enabled model parameter dictionaries, and default random seed.
-
-    Returns:
-        dict[str, estimator]: Unfitted models keyed by configured names.
-
-    Notes:
-        Dispatches regression to build_regression_models. For classification adds
-        random_state only when supported and not explicitly set; invalid tasks/models
-        or no enabled models raise.
+    Regression uses build_regression_models. For classification, set the default
+    random_state only when supported and not already configured. Invalid tasks,
+    models or an empty selection raise an error.
     """
 
     modeling = config["modeling"]

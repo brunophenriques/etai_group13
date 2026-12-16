@@ -7,6 +7,32 @@ policy in [`feature_selection.py`](../src/feature_selection.py). The historical
 confused with the current selector's independently fitted inner preprocessing.
 See the [defense guide](DEFENSE_GUIDE.md) for the complete lifecycle and limitations.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [validation.py](../src/validation.py) | Create temporal splits and inner folds | `temporal_split`, `make_inner_folds` |
+| [diagnose_temporal_folds.py](../experiments/diagnose_temporal_folds.py) | Inspect fold composition and drift | `numeric_drift`, `main` |
+| [tune_models.py](../src/tune_models.py) | Tune classifiers and decision thresholds | `search_parameters`, `optimize_threshold` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
+
+## Contents
+
+- [1. Overview](#1-overview)
+- [2. Temporal Cross-Validation Strategy](#2-temporal-cross-validation-strategy)
+- [3. Target Distribution Shift](#3-target-distribution-shift)
+- [4. Feature Distribution Shift](#4-feature-distribution-shift)
+- [5. Feature Importance and Temporal Stability](#5-feature-importance-and-temporal-stability)
+- [6. Classification Performance in 2022](#6-classification-performance-in-2022)
+- [7. Classification Threshold Sensitivity](#7-classification-threshold-sensitivity)
+- [8. Probability Calibration](#8-probability-calibration)
+- [9. Monthly Analysis of 2022](#9-monthly-analysis-of-2022)
+- [10. Expanding Window vs. Sliding Window](#10-expanding-window-vs-sliding-window)
+- [11. Final Decision](#11-final-decision)
+- [12. Methodological Limitations and Future Work](#12-methodological-limitations-and-future-work)
+- [13. Reproduction](#13-reproduction)
+
+
 ## 1. Overview
 
 This document describes the temporal validation diagnostics conducted for the ETAI Group 13 classification pipeline.
@@ -130,7 +156,7 @@ Permutation Importance measures the change in model performance when feature val
 
 Importance may also be underestimated for correlated features, since remaining variables can preserve overlapping predictive information.
 
-Additionally, the feature subsets differ between folds because Consensus Feature Selection is fitted independently on each training period.
+Feature subsets also differ between folds because consensus selection is fitted separately on each training period.
 
 ## 6. Classification Performance in 2022
 
@@ -382,3 +408,5 @@ Experiment outputs are stored in timestamped directories under `results/`.
 ---
 
 **Conclusion:** Expanding-window validation with a 90-day target-availability embargo remains the preferred strategy for the current classification pipeline. The 2022 results reveal a meaningful temporal generalization and calibration challenge, but the diagnostics do not justify excluding that fold or replacing the existing validation strategy with a three-year sliding window.
+
+[Follow the complete temporal split function](DEFENSE_GUIDE.md#4-split-chronologically).

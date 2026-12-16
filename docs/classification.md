@@ -6,6 +6,28 @@ Classification modelling was completed in [PR #12](https://github.com/brunophenr
 
 We set out to predict whether a customer would make another purchase within 90 days of their current one. Our five main models are Random Forest, Oblique Random Forest, Histogram Gradient Boosting, CatBoost and Logistic Regression. Regularization reduced the training-to-validation gaps across all five. Random Forest led the 2020–2023 development comparison, while Histogram Gradient Boosting led the 2024 follow-up at its selected threshold.
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [models.py](../src/models.py) | Construct configured estimators | `build_models`, `build_regression_models` |
+| [evaluate_models.py](../src/evaluate_models.py) | Evaluate and record model comparisons | `evaluate_predictions`, `evaluate_regression_predictions` |
+| [tune_models.py](../src/tune_models.py) | Tune classifiers and decision thresholds | `search_parameters`, `optimize_threshold` |
+| [classification_delivery.py](../src/classification_delivery.py) | Fit and save classifier; write predictions | `train_classifier`, `write_submission` |
+| [compare_rolling_calendar.py](../experiments/compare_rolling_calendar.py) | Compare engineered-feature configurations | `evaluate_variant` |
+| [explanations.py](../webapp/backend/explanations.py) | Check and serve Classification SHAP | `checked_values`, `ClassificationExplanationService` |
+| [config.yaml](../config.yaml) | Classification and shared pipeline settings | Configuration |
+
+## Contents
+
+- [1. Initial model comparison](#1-initial-model-comparison)
+- [2. How we tuned the finalists](#2-how-we-tuned-the-finalists)
+- [3. Final results](#3-final-results)
+- [4. Reproducing Kaggle submissions](#4-reproducing-kaggle-submissions)
+- [5. Evidence provenance and local availability](#5-evidence-provenance-and-local-availability)
+- [Current saved-model schema and SHAP](#current-saved-model-schema-and-shap)
+
+
 ## 1. Initial model comparison
 
 We started by handling missing values and preparing categorical inputs such as payment type. We also added seven features that summarised buying behaviour, including how often the customer usually bought and how recent the current purchase was relative to their usual pattern. We fitted the preprocessing and feature selection separately on each training split so the models could be assessed on later purchases.
@@ -218,7 +240,7 @@ This selects the original comparison explicitly. To inspect the December baselin
 use `results/rolling_calendar_2026-12-09_01-52-21/baseline/2026-12-09_01-58-07-292679/classification_cv.csv`.
 Do not pass the combined four-variant table: its repeated fold/model keys are
 intentionally rejected. The score auditor does not accept tuning's `outer_year`
-schema or relabel experiments automatically. Omitting `--scores-only` additionally
+schema or relabel experiments automatically. Omitting `--scores-only` also
 fits the preserved current-config feature preparation for the first configured
 fold; those feature counts are not evidence about the selected historical model.
 
@@ -266,3 +288,5 @@ numeric__days_until_easter
 numeric__days_until_christmas
 numeric__purchase_year
 ```
+
+[Follow the conditional prediction code](DEFENSE_GUIDE.md#17-serve-conditional-predictions).

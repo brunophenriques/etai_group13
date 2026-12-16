@@ -31,6 +31,14 @@ Statuses are scoped: **VERIFIED** means evidence inspected or previously execute
 | 40-minute defense; randomly chosen member order, all members accountable (7) | IMPLEMENTED NOT VERIFIED | [Defense guide](DEFENSE_GUIDE.md), [demo](DEMONSTRATION_GUIDE.md). | Rehearse all code and scientific limitations with every member; P1. |
 | Optional customer table (3) | OPTIONAL | Read-only [Customer Explorer](../webapp/backend/customers.py); metadata not automatically a model predictor. | Explain timestamp/fictional territory limits; P2. |
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [preflight.py](../webapp/preflight.py) | Check required artifacts | `check` |
+| [classification_delivery.py](../src/classification_delivery.py) | Saved classifier delivery | `train_classifier`, `write_submission` |
+| [combined.py](../webapp/backend/combined.py) | Combined prediction gating | `combined_prediction` |
+
 ## Checks in this audit
 
 Read the seven-page PDF with text extraction; checked Git state, selected artifact hashes, CSV structure against saved baseline, scientific summaries, code and manifest contracts. During the prior audit the read-only submission inventory failed on the missing profile. Phase 10A updated the policy and local inventory now reports four hash-verified runtime artifacts with distribution authorization false; focused synthetic tests passed. No full pytest/browser suite, training, tuning, holdout evaluation or full-data prediction was run in Phase 10A. Prior Phase 9H: 320 passed, 620 warnings; Phase 9G/9H included real headless Edge acceptance. Those are historical checks, not new independent scientific scores.

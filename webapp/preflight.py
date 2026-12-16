@@ -109,7 +109,7 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
 
     Missing optional research outputs are warnings. Present corrupted outputs fail
     integrity verification. LF hashing only normalizes CRLF, preserving other edits;
-    the accepted training source additionally requires its original raw-byte hash.
+    the accepted training source also requires its original raw-byte hash.
     """
     result = {"ok": False, "checks": [], "warnings": [], "errors": []}
     try:

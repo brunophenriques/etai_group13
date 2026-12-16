@@ -1,5 +1,24 @@
 # Release content review and clean-install plan
 
+## Related Source Files
+
+| File | Responsibility | Key functions / classes |
+| --- | --- | --- |
+| [preflight.py](../webapp/preflight.py) | Check required artifacts | `check` |
+| [classification_delivery.py](../src/classification_delivery.py) | Saved classifier delivery | `train_classifier`, `write_submission` |
+| [main.py](../webapp/backend/main.py) | Application endpoints | `create_app`, `predict_combined` |
+| [regression_training.yaml](../regression_training.yaml) | Frozen Regression training settings | Configuration |
+
+## Contents
+
+- [Findings and proposed release content](#findings-and-proposed-release-content)
+- [Release-only documentation and link closure](#release-only-documentation-and-link-closure)
+- [Kaggle and combined CSV reconciliation](#kaggle-and-combined-csv-reconciliation)
+- [Distribution decision checklist](#distribution-decision-checklist)
+- [Runtime identities and secure provisioning](#runtime-identities-and-secure-provisioning)
+- [Installation and verification](#installation-and-verification)
+- [Remaining gates](#remaining-gates)
+
 **Status: NOT READY to publish or submit.** This is a proposed review manifest, not an instruction to copy, publish or ZIP files. The [machine-readable file-by-file review](RELEASE_MANIFEST.json) enumerates the inventory snapshot and its hashes; inclusion categories and exclusions are recommendations, not distribution permission. The initial local Phase 10B baseline was `3c672d995155e631f9387b4737b323079aa088c8`: 386 tracked source candidates and four private runtime candidates. The review document and a release-only results-index variant are included in the manifest snapshot; the manifest itself is one additional proposed file and cannot contain its own final hash.
 
 ## Findings and proposed release content
