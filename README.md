@@ -224,9 +224,35 @@ exclusive publication. There is no force-overwrite option.
 For the Classification web application, use the reviewed
 [`webapp/artifact_manifest.json`](webapp/artifact_manifest.json) and run
 `python -B -m webapp.preflight` **before loading any provisioned joblib**. The
-preflight verifies hashes/metadata without deserializing models, repairing files
-or downloading artifacts. See [webapp setup](webapp/README.md#phase-7a-preflight-and-provisioned-setup)
+preflight verifies artifact and dataset hashes without deserializing models, repairing files
+or downloading artifacts. It validates editable operational YAML and the pinned
+Classification profile separately; changing training settings does not change a
+saved model. See [webapp setup](webapp/README.md#phase-7a-preflight-and-provisioned-setup)
 for Python 3.14.5, Windows/macOS instructions and the narrow training-CSV checkout
 rule preserving the accepted SHAP reference. Artifact distribution remains a
 separate approval; historical reproduction checks do not imply binaries ship
 with a clone. Regression and combined terminal commands exist, while evidence, packaging and external-clone requirements remain open.
+
+
+## Regression terminal delivery
+
+The operational profile is under `regression` in [config.yaml](config.yaml). It uses the approved Lasso alpha 100 and Logistic Regression threshold 0.425. The frozen [historical profile](regression_training.yaml) remains available for reproduction. Inspect and update trusted SHA-256 values when intentionally using different input data or artifacts.
+
+From the repository root, use the project environment. On Windows PowerShell:
+
+```powershell
+$py = '.\webapp\.venv\Scripts\python.exe'
+& $py -B -m src.regression_delivery train --model models/new_regression.joblib --manifest models/new_regression.json
+& $py -B -m src.regression_delivery predict --model models/new_regression.joblib --manifest models/new_regression.json --regression-sha256 TRUSTED_SHA256 --output results/new_combined.csv --returners-output results/new_returners.csv
+```
+
+On macOS:
+
+```bash
+webapp/.venv/bin/python -B -m src.regression_delivery train --model models/new_regression.joblib --manifest models/new_regression.json
+webapp/.venv/bin/python -B -m src.regression_delivery predict --model models/new_regression.joblib --manifest models/new_regression.json --regression-sha256 TRUSTED_SHA256 --output results/new_combined.csv --returners-output results/new_returners.csv
+```
+
+The first command fits a new model and prints its hash; compare and distribute that hash through a trusted channel before using it as `TRUSTED_SHA256`. It records the resolved configuration, input fingerprint and dependency versions in the manifest. Choose new paths: existing files are never overwritten. The second command loads trusted models without fitting and writes the all-ID CSV and optional returners-only CSV from the same predictions. To use the provisioned approved models, omit `--model`, `--manifest` and `--regression-sha256`.
+
+The existing [Classification CLI](src/classification_delivery.py) writes the separate two-column Kaggle file. Alpha-grid selection has an explicit `--profile operational` option; the default historical profile remains frozen. Training and alpha studies are expensive and should be run only when intended.

@@ -176,11 +176,11 @@ def outer_folds(config, data):
     )
 
 
-def inspect_protocol(config):
+def inspect_protocol(config, expected_sha256=EXPECTED_DATA_SHA256):
     """Inspect actual development splits without constructing a fitted pipeline."""
     data = prepare_rows(load_development_data(config), config)
     path = PROJECT_ROOT / config["paths"]["train"]
-    if hashlib.sha256(path.read_bytes()).hexdigest() != EXPECTED_DATA_SHA256:
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected_sha256:
         raise ValueError("Training dataset fingerprint differs from reviewed source")
     columns = config["columns"]
     horizon = pd.Timedelta(days=config["validation"]["target_horizon_days"])

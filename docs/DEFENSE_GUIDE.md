@@ -935,6 +935,8 @@ The prediction date and target horizon define mature training rows. The code pre
 
 ## 17. Serve conditional predictions
 
+The terminal path is [regression_delivery.py](../src/regression_delivery.py): it verifies trusted artifact hashes, loads fitted pipelines and writes gated batch outputs without launching the webapp. See the [terminal commands](../README.md#regression-terminal-delivery). The webapp path below remains pinned to the approved candidate.
+
 **Related source files**
 
 | File | Responsibility | Key functions / classes |

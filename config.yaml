@@ -799,3 +799,215 @@ hyperparameter_tuning:
     save_all_trials: true
     save_best_parameters: true
     save_outer_fold_results: true
+
+# Operational Regression profile; the historical snapshot remains unchanged.
+regression:
+  overrides:
+    preprocessing:
+      feature_engineering:
+        regression_features:
+          avg_purchase_value_90d: true
+          avg_purchase_value_365d: true
+          avg_purchase_value_ratio: true
+          days_until_easter: true
+          days_until_christmas: true
+          days_until_black_friday: true
+          expected_spend_90d: true
+          spend_per_year: true
+          recent_count_x_value: true
+          max_vs_mean: true
+          min_vs_mean: true
+          spend_trend: true
+          recent_spend_share: true
+          margin_pct: true
+          gap_cv: true
+      invalid_values:
+        apply_to_tasks:
+        - regression
+        add_correction_indicator: true
+        rules:
+        - column: days_since_previous_purchase
+          min_value: 0
+        - column: prior_mean_purchase_value
+          min_value: 0
+          sentinel_values:
+          - 1000000000
+          max_column: prior_max_purchase_value
+        - column: spend_365d
+          max_column: prior_total_spend
+      feature_selection:
+        methods:
+          logistic_l1:
+            regression_alpha: 0.01
+    modeling:
+      regression_models:
+        ridge_cv:
+          enabled: true
+          parameters:
+            alphas:
+            - 0.01
+            - 0.1
+            - 1.0
+            - 10.0
+            - 100.0
+            - 1000.0
+            - 10000.0
+            cv: 5
+        lasso_cv:
+          enabled: true
+          parameters:
+            alphas: 50
+            cv: 5
+            max_iter: 10000
+        lightgbm:
+          enabled: true
+          parameters:
+            n_estimators: 300
+            learning_rate: 0.05
+            max_depth: -1
+            num_leaves: 31
+            random_state: 42
+            n_jobs: -1
+            verbosity: -1
+        catboost:
+          enabled: true
+          parameters:
+            iterations: 300
+            learning_rate: 0.05
+            depth: 6
+            random_seed: 42
+            verbose: false
+            allow_writing_files: false
+      regression_evaluation:
+        target_transforms:
+        - euros
+        - log_clipped
+    regression_tuning:
+      outer_cv_years:
+      - 2021
+      - 2022
+      - 2023
+      models:
+      - catboost
+      - random_forest
+      n_trials: 15
+      random_state: 42
+      starting_trials:
+        lasso:
+        - alpha: 1.0
+        ridge:
+        - alpha: 1.0
+        hist_gradient_boosting:
+        - learning_rate: 0.1
+          max_iter: 100
+          max_leaf_nodes: 15
+          min_samples_leaf: 20
+        catboost:
+        - depth: 6
+          iterations: 300
+          learning_rate: 0.05
+          l2_leaf_reg: 3.0
+        random_forest:
+        - max_depth: 20
+          min_samples_leaf: 5
+          max_features: 1.0
+      search_spaces:
+        lasso:
+          alpha:
+            type: float
+            low: 0.1
+            high: 2000.0
+            log: true
+        ridge:
+          alpha:
+            type: float
+            low: 0.01
+            high: 10000.0
+            log: true
+        hist_gradient_boosting:
+          learning_rate:
+            type: float
+            low: 0.01
+            high: 0.3
+            log: true
+          max_iter:
+            type: int
+            low: 50
+            high: 500
+            step: 50
+          max_leaf_nodes:
+            type: int
+            low: 4
+            high: 31
+          min_samples_leaf:
+            type: int
+            low: 10
+            high: 100
+            log: true
+        catboost:
+          depth:
+            type: int
+            low: 2
+            high: 6
+          iterations:
+            type: int
+            low: 100
+            high: 500
+            step: 50
+          learning_rate:
+            type: float
+            low: 0.01
+            high: 0.2
+            log: true
+          l2_leaf_reg:
+            type: float
+            low: 1.0
+            high: 30.0
+            log: true
+        random_forest:
+          max_depth:
+            type: int
+            low: 3
+            high: 20
+          min_samples_leaf:
+            type: int
+            low: 2
+            high: 40
+            log: true
+          max_features:
+            type: categorical
+            choices:
+            - sqrt
+            - 0.5
+            - 1.0
+    regression_delivery:
+      model: lasso
+      parameters:
+        alpha: 28.4845844185308
+      classifier: logistic_regression
+      spend_bins:
+      - 500
+      - 2000
+      - 5000
+      model_file: regression_lasso.joblib
+      delivery_file: regression_delivery.csv
+  delivery:
+    model: lasso
+    training_sha256: 93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5
+    parameters:
+      alpha: 100.0
+    alpha_grid:
+    - 1.0
+    - 10.0
+    - 28.4845844185308
+    - 100.0
+    - 1000.0
+    prediction_start: '2025-05-24'
+    model_file: models/regression_candidate.joblib
+    manifest_file: webapp/regression_manifest.json
+    classification_model: logistic_regression
+    classification_model_file: models/classification_finalists_logistic_regression.joblib
+    classification_sha256: 28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7
+    regression_sha256: 5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95
+    combined_file: results/combined_delivery.csv
+    returners_file: null

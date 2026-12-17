@@ -6,8 +6,10 @@ from importlib import metadata
 import json
 from pathlib import Path
 import subprocess
+from unittest.mock import Mock
 
 import pytest
+import yaml
 
 from webapp import preflight
 
@@ -20,7 +22,8 @@ def bundle(tmp_path):
     for item in records.values():
         item["metadata"] = deepcopy(item.get("metadata", {}))
     for item in manifest["datasets"]:
-        data = b"id,value\r\n1,fixture\r\n"
+        data = ((preflight.ROOT / "config.yaml").read_bytes() if item["id"] == "config"
+                else b"id,value\r\n1,fixture\r\n")
         destination = tmp_path / item["path"]
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
@@ -140,6 +143,87 @@ def test_lf_dataset_hashing_and_strict_accepted_train_bytes(bundle):
     assert run(bundle)["ok"]
     train.write_bytes(train.read_bytes().replace(b"fixture", b"changed"))
     assert not run(bundle)["ok"]
+
+
+def test_editable_operational_settings_do_not_change_fitted_artifact(bundle):
+    root, _, _, records = bundle
+    path = root / records["config"]["path"]
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    config["regression"]["delivery"]["parameters"]["alpha"] = 101
+    config["regression"]["delivery"]["alpha_grid"] = [2, 101]
+    config["regression"]["delivery"]["combined_file"] = "results/alternate.csv"
+    config["paths"]["results"] = "alternative-results/"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    result = run(bundle)
+    assert result["ok"] and result["classification_ready"]
+    assert any("do not change an already fitted model" in item for item in result["warnings"])
+    assert any("classifier: verified" in item for item in result["checks"])
+    assert any("shap_reference: verified" in item for item in result["checks"])
+
+
+def test_fitted_app_unchanged_when_regression_settings_change(monkeypatch):
+    from fastapi.testclient import TestClient
+    from src import data_loader
+    from webapp.backend.main import create_app
+    baseline_path = Path("phase9b_baseline.json")
+    if not baseline_path.is_file():
+        pytest.skip("Private local baseline evidence is not provisioned")
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    config = data_loader.load_config()
+    config["regression"]["delivery"]["parameters"]["alpha"] = 101
+    config["regression"]["delivery"]["alpha_grid"] = [2, 101]
+    monkeypatch.setattr(data_loader, "load_config", lambda: config)
+    with TestClient(create_app()) as client:
+        for name in ("new", "returning"):
+            request = baseline[name]["request"]
+            assert client.post("/api/predict", json=request).json() == baseline[name]["prediction"]
+            assert client.post("/api/explain/classification", json=request).json() == baseline[name]["shap"]
+        assert client.app.state.regressor.pipeline.model.alpha == 100
+
+
+def test_tampered_regression_model_is_not_deserialized(tmp_path, monkeypatch):
+    import joblib
+    from webapp.backend.regression import MANIFEST, RegressionService
+    artifact = tmp_path / "tampered.joblib"
+    artifact.write_bytes(b"not a trusted model")
+    loader = Mock()
+    monkeypatch.setattr(joblib, "load", loader)
+    service = RegressionService(artifact, MANIFEST)
+    service.initialize()
+    assert not service.available
+    loader.assert_not_called()
+
+
+@pytest.mark.parametrize("change", ["threshold", "features", "horizon", "inner_override", "alpha", "grid", "cleaning", "years", "yaml"])
+def test_incompatible_operational_configuration_fails_closed(bundle, change):
+    root, _, _, records = bundle
+    path = root / records["config"]["path"]
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if change == "threshold":
+        config["classification_delivery"]["finalists"]["models"]["logistic_regression"]["threshold"] = .7
+    elif change == "features":
+        config["classification_delivery"]["finalists"]["features"].pop()
+    elif change == "horizon":
+        config["validation"]["target_horizon_days"] = 30
+    elif change == "inner_override":
+        config["regression"]["overrides"]["hyperparameter_tuning"] = {"nested_cv": {"inner": {"target_horizon_days": 30}}}
+    elif change == "alpha":
+        config["regression"]["delivery"]["parameters"]["alpha"] = -1
+    elif change == "grid":
+        config["regression"]["delivery"]["alpha_grid"] = []
+    elif change == "cleaning":
+        config["regression"]["overrides"]["preprocessing"]["invalid_values"]["rules"][0]["unknown"] = 1
+    elif change == "years":
+        config["regression"]["overrides"]["regression_tuning"]["outer_cv_years"] = [2023, 2021]
+    path.write_text("{broken" if change == "yaml" else yaml.safe_dump(config), encoding="utf-8")
+    result = run(bundle)
+    assert not result["ok"]
+    if change in {"alpha", "grid", "inner_override", "cleaning", "years"}:
+        assert result["classification_ready"]
+        assert any(message.startswith("operational configuration:") for message in result["errors"])
+    else:
+        assert not result["classification_ready"]
+        assert any(message.startswith("config:") for message in result["errors"])
 
 
 @pytest.mark.parametrize("relative", ["../escape", "/absolute", "C:/absolute", "a\\b", "a/../b", "a//b", "./a"])

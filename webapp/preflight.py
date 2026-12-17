@@ -5,15 +5,136 @@ The reviewed manifest is the trust anchor; checksums do not authenticate its ori
 """
 
 import argparse
+from copy import deepcopy
+from datetime import date
 from hashlib import sha256
 from importlib import metadata
 import json
+import math
 from pathlib import Path, PurePosixPath
 import platform
 import re
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "webapp/artifact_manifest.json"
+
+
+def classification_profile(config):
+    """Project editable YAML onto the profile required by the pinned classifier."""
+    delivery = deepcopy(config["classification_delivery"])
+    finalist = delivery["finalists"]["models"]["logistic_regression"]
+    delivery.update(model="logistic_regression",
+                    model_file="classification_finalists_logistic_regression.joblib",
+                    submission_file="kaggle_submission_finalists_logistic_regression.csv",
+                    parameters=deepcopy(finalist["parameters"]))
+    preprocessing = deepcopy(config["preprocessing"])
+    preprocessing["feature_engineering"] = {
+        "enabled": True, "features": deepcopy(delivery["finalists"]["features"])}
+    parameters = deepcopy(config["modeling"]["models"]["logistic_regression"]["parameters"])
+    parameters.update(finalist["parameters"])
+    return {"classification_delivery": delivery, "preprocessing": preprocessing,
+            "columns": config["columns"], "validation": config["validation"],
+            "anomaly": config["anomaly"], "random_state": config["random_state"],
+            "model_parameters": parameters, "threshold": finalist["threshold"]}
+
+
+def validate_classification_profile(data, manifest):
+    """Check the editable YAML fields used by the pinned classifier."""
+    try:
+        config = yaml.safe_load(data)
+        if not isinstance(config, dict):
+            raise ValueError("Configuration must be a mapping")
+        profile = classification_profile(config)
+        canonical = json.dumps(profile, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        if sha256(canonical.encode("utf-8")).hexdigest() != manifest["classification_profile_sha256"]:
+            raise ValueError("Classification settings are incompatible with the pinned fitted model")
+        return config
+    except (yaml.YAMLError, KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"Invalid Classification configuration: {error}") from error
+
+
+def validate_operational_config(data, manifest):
+    """Validate settings without loading a fitted model or treating YAML as immutable."""
+    try:
+        config = validate_classification_profile(data, manifest)
+        if config["validation"]["target_horizon_days"] != 90:
+            raise ValueError("The target horizon must be 90 days")
+        if config["hyperparameter_tuning"]["nested_cv"]["inner"]["target_horizon_days"] != 90:
+            raise ValueError("The inner target horizon must be 90 days")
+        regression = config["regression"]
+        delivery = regression["delivery"]
+        if not isinstance(regression["overrides"], dict) or not isinstance(delivery, dict):
+            raise ValueError("Regression settings must be mappings")
+        effective = deepcopy(config)
+        def merge(target, overrides):
+            for key, value in overrides.items():
+                if isinstance(value, dict) and isinstance(target.get(key), dict):
+                    merge(target[key], value)
+                else:
+                    target[key] = deepcopy(value)
+        merge(effective, regression["overrides"])
+        if (effective["validation"]["target_horizon_days"] != 90
+                or effective["hyperparameter_tuning"]["nested_cv"]["inner"]["target_horizon_days"] != 90):
+            raise ValueError("Regression target horizons must both be 90 days")
+        model = delivery["model"]
+        if not isinstance(model, str) or not model:
+            raise ValueError("Regression model must be named")
+        models = effective["modeling"]["regression_models"]
+        if model not in models or not models[model].get("enabled"):
+            raise ValueError("Regression model must be enabled in the configuration")
+        parameters = delivery["parameters"]
+        if not isinstance(parameters, dict):
+            raise ValueError("Regression parameters must be a mapping")
+        grid = delivery["alpha_grid"]
+        if not isinstance(grid, list) or not grid or any(
+                isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0 for x in grid):
+            raise ValueError("Regression alpha grid must contain positive finite values")
+        if model == "lasso":
+            alpha = parameters.get("alpha")
+            if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not math.isfinite(alpha) or alpha <= 0:
+                raise ValueError("Lasso alpha must be positive and finite")
+        date.fromisoformat(str(delivery["prediction_start"]))
+        for field in ("training_sha256", "classification_sha256", "regression_sha256"):
+            if field == "regression_sha256" and delivery[field] is None:
+                continue  # An explicit trusted hash can be supplied to the CLI.
+            if not isinstance(delivery[field], str) or not re.fullmatch(r"[0-9a-f]{64}", delivery[field]):
+                raise ValueError(f"Invalid trusted hash: {field}")
+        for field in ("model_file", "manifest_file", "classification_model_file", "combined_file"):
+            if not isinstance(delivery[field], str) or not delivery[field].strip():
+                raise ValueError(f"Invalid Regression delivery path: {field}")
+        if delivery.get("returners_file") is not None and (
+                not isinstance(delivery["returners_file"], str) or not delivery["returners_file"].strip()):
+            raise ValueError("Invalid returners-only output path")
+        cleaning = effective["preprocessing"]["invalid_values"]
+        if cleaning.get("apply_to_tasks") != ["regression"] or not isinstance(cleaning.get("rules"), list) or not cleaning["rules"]:
+            raise ValueError("Invalid Regression cleaning policy")
+        if type(cleaning.get("add_correction_indicator")) is not bool:
+            raise ValueError("Regression cleaning indicator must be boolean")
+        for rule in cleaning["rules"]:
+            if (not isinstance(rule, dict) or set(rule) - {"column", "min_value", "sentinel_values", "max_column"}
+                    or not isinstance(rule.get("column"), str) or not rule["column"]):
+                raise ValueError("Invalid Regression cleaning rule")
+            if "max_column" in rule and (not isinstance(rule["max_column"], str) or not rule["max_column"]):
+                raise ValueError("Invalid Regression cleaning comparison column")
+            if "sentinel_values" in rule and not isinstance(rule["sentinel_values"], list):
+                raise ValueError("Regression cleaning sentinels must be a list")
+        years = effective["regression_tuning"]["outer_cv_years"]
+        holdout = effective["validation"]["holdout_year"]
+        if (type(holdout) is not int or not isinstance(years, list) or not years
+                or any(type(year) is not int or year >= holdout for year in years)
+                or years != sorted(set(years))):
+            raise ValueError("Regression validation years must be ordered and before the holdout")
+        classifier = delivery["classification_model"]
+        if classifier not in config["classification_delivery"]["finalists"]["models"]:
+            raise ValueError("Regression delivery classifier is not a configured finalist")
+        threshold = config["classification_delivery"]["finalists"]["models"][classifier]["threshold"]
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or not 0 <= threshold <= 1:
+            raise ValueError("Regression delivery threshold must be between zero and one")
+        return config
+    except (yaml.YAMLError, KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"Invalid operational configuration: {error}") from error
 
 
 def resolve_path(root, relative):
@@ -36,6 +157,8 @@ def read_manifest(path, root):
         raise ValueError("Unsupported manifest format")
     if not isinstance(manifest.get("python"), str) or not re.fullmatch(r"\d+\.\d+\.\d+", manifest["python"]):
         raise ValueError("Manifest requires an exact Python version")
+    if not isinstance(manifest.get("classification_profile_sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", manifest["classification_profile_sha256"]):
+        raise ValueError("Missing trusted Classification profile fingerprint")
     dependencies = manifest.get("dependencies")
     if not isinstance(dependencies, dict) or not dependencies or any(
         not isinstance(k, str) or not isinstance(v, str) or not k or not v for k, v in dependencies.items()
@@ -78,6 +201,10 @@ def read_manifest(path, root):
             if not isinstance(dependency, str) or dependency not in ids or dependency == item["id"]:
                 raise ValueError("Unknown/self dependency")
     by_id = {item["id"]: item for item in records}
+    config_record = by_id.get("config")
+    if (config_record is None or config_record not in manifest["datasets"]
+            or config_record["path"] != "config.yaml" or not config_record["required"]):
+        raise ValueError("Manifest requires the operational config.yaml")
     def visit(identifier, ancestors):
         if identifier in ancestors:
             raise ValueError("Cyclic artifact dependency")
@@ -142,7 +269,14 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
                 continue
             data = path.read_bytes()
             hashed = data.replace(b"\r\n", b"\n") if item["hash_mode"] == "lf" else data
-            if sha256(hashed).hexdigest() != item["sha256"] or len(hashed) != item["size_bytes"]:
+            if item["id"] == "config" and item["path"] == "config.yaml":
+                validate_classification_profile(data, manifest)
+                try:
+                    validate_operational_config(data, manifest)
+                except ValueError as error:
+                    result["errors"].append(f"operational configuration: {error}")
+                result["warnings"].append("Operational training settings do not change an already fitted model; the webapp uses its pinned artifacts.")
+            elif sha256(hashed).hexdigest() != item["sha256"] or len(hashed) != item["size_bytes"]:
                 raise ValueError("hash/size mismatch; restore trusted bytes (check Git line endings for source data)")
             if item.get("raw_sha256") and sha256(data).hexdigest() != item["raw_sha256"]:
                 raise ValueError("raw source hash mismatch; accepted SHAP requires CRLF checkout bytes; do not rewrite the reference")
@@ -157,7 +291,10 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
                         raise ValueError(f"inconsistent metadata: {dotted}")
             verified.add(item["id"])
             present.append(item)
-            result["checks"].append(f"{item['id']}: verified {item['path']}")
+            if item["id"] == "config" and item["path"] == "config.yaml":
+                result["checks"].append("config: validated pinned Classification profile; operational settings checked separately")
+            else:
+                result["checks"].append(f"{item['id']}: verified {item['path']}")
         except (OSError, ValueError, TypeError, KeyError) as error:
             result["errors"].append(f"{item['id']}: {error}. No file was loaded as a model or repaired.")
     for item in present:
@@ -190,7 +327,8 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
     except (OSError, ValueError, TypeError, KeyError, metadata.PackageNotFoundError) as error:
         regression_errors.append(f"Regression unavailable: {error}")
         result["warnings"].extend(regression_errors)
-    result["classification_ready"] = not result["errors"]
+    result["classification_ready"] = not any(
+        not error.startswith("operational configuration:") for error in result["errors"])
     result["combined_ready"] = result["classification_ready"] and not regression_errors
     result["ok"] = not result["errors"]
     result["checks"].append("Metadata/hash verification only: no model deserialization or inference. Run real-artifact acceptance separately.")
