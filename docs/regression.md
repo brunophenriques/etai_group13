@@ -140,3 +140,8 @@ The frozen Regression profile requests `log_clipped`. The integrated factory now
 The target is observed only for a subset of returners; missing outcomes and repeat customers limit representativeness and independence. Later-period drift, high-spend error, correlated predictors and reference-background choice matter. Corrected tree models have not been compared under an equally corrected tuning protocol. The previously examined 2024 year and public leaderboard cannot provide a pristine final estimate. Competition test labels are not available locally: no RMSE, MAE or R2 on actual test returners can be claimed. Secure artifact distribution, independent later evaluation and portable evidence packaging remain open.
 
 [Follow the Regression training and SHAP code](DEFENSE_GUIDE.md#12-prepare-corrected-regression-folds).
+
+
+## Operational terminal delivery
+
+[src/regression_delivery.py](../src/regression_delivery.py) resolves Regression-specific overrides from [config.yaml](../config.yaml), fits the existing `TaskPipeline`, and saves a model with a provenance manifest. Prediction requires independently trusted hashes before loading artifacts and never calls `fit`. The configured alpha grid can be used by `python -m src.select_regression_alpha --profile operational`; the default historical mode and [frozen profile](../regression_training.yaml) remain separate. See the [terminal commands](../README.md#regression-terminal-delivery).

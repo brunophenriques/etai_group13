@@ -142,12 +142,19 @@ transitive lockfile. Node 22.22.3 was used for frontend tests, not API runtime.
 It contains aggregate metadata only. The model itself retains fitted donor
 history; artifact-distribution permissions still require review.
 
-Datasets/configuration use SHA-256 after **only CRLF-to-LF normalization**, with
-`size_bytes` measured in that representation; artifact sizes are exact raw bytes.
-This preflight normalization is separate from unchanged SHAP format-1 validation.
-Training data also requires its original raw CRLF SHA-256. Reference
-cohort/sample fingerprints are checked as trusted JSON metadata; the preflight
-does not reimplement feature construction or independently rerun those cohorts.
+Datasets use SHA-256 after **only CRLF-to-LF normalization**, with `size_bytes`
+measured in that representation; artifact sizes are exact raw bytes. The training
+source also requires its original raw SHA-256 for the approved SHAP provenance.
+The manifest records the earlier configuration fingerprint as provenance, but
+preflight validates the editable YAML instead of requiring the whole file to match.
+
+Preflight checks that Classification settings match the pinned fitted profile and
+that Regression delivery settings have valid structure and a 90-day horizon. It
+reports invalid training settings separately from Classification readiness. Editing
+alpha or a search grid affects future training, not an existing model. Arbitrary
+estimator parameters are validated when training runs. Pinned model and reference
+hashes remain mandatory; model loading checks fitted schema separately. Preflight
+does not check the Regression SHAP reference or rerun reference cohorts.
 
 Run from the repository root:
 
@@ -159,8 +166,7 @@ Run from the repository root:
 Exit 0 means declared environment/files/metadata match. Exit 1 means missing
 required files, incompatible dependencies, malformed manifest, wrong fingerprints,
 or corrupt present files. Missing optional study files warn without failing;
-corrupt present study outputs fail integrity verification. The tool uses only the
-standard library and **never deserializes even a matching joblib**. Model identity
+corrupt present study outputs fail integrity verification. The tool uses the standard library and PyYAML and **never deserializes even a matching joblib**. Model identity
 is verified from its approved byte hash and the paired reference metadata. Real
 model loading, inference and SHAP reconstruction require the separate suite below.
 Do not treat a passing preflight as successful model inference or full submission
@@ -1334,3 +1340,6 @@ Use the exact Python and package versions in `webapp/artifact_manifest.json` and
 The Regression SHAP reference also requires the exact private training CSV identified by its recorded source hash and the dependency versions recorded in the reference. The read-only `python -B -m webapp.preflight --json` checks Classification and Regression model readiness, but does not check the Regression SHAP reference. After preflight, start the app and check `/api/capabilities`: `classification` reports classifier readiness, `regression` reports combined prediction readiness, and `explainability.regression_local` / `regression_global` report reference-dependent explanation readiness. An unavailable Regression candidate or reference does not disable Classification. Readiness is distinct from a validation score.
 
 Phase 8J used Python 3.14.5, NumPy 2.5.4 and pandas 3.0.6 for candidate fitting, whereas the approved web runtime uses NumPy 2.5.5 and pandas 3.1.1. Fitting reproduction needs the original fitting versions and an exclusive output directory; never replace the approved binary. A clean machine also needs the private datasets, approved artifact manifests, compatible wheels and source tree. No automated install, artifact transfer or deployment is implied by these instructions.
+
+
+The independent Regression terminal workflow is documented in the [repository README](../README.md#regression-terminal-delivery). It does not change the webapp services or their pinned model and SHAP identities.

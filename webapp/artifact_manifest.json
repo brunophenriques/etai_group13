@@ -1,5 +1,6 @@
 {
   "format_version": 1,
+  "classification_profile_sha256": "083d35a9ae6cf29c5136ec777ac2e98ff6cb1458f325ac77b9b32f812d8d0141",
   "python": "3.14.5",
   "dependencies": {
     "asttokens": "3.0.2",
@@ -75,10 +76,10 @@
       "path": "config.yaml",
       "required": true,
       "hash_mode": "lf",
-      "sha256": "96432f2d1d21995b598271f3411f99c2353dc48dc772f3bb5c4f43bcef5b31a1",
-      "size_bytes": 20941,
+      "sha256": "69cc8093a9e05fd544d9093e56ae377c7f58dfcfca9860755a6f80b5db121005",
+      "size_bytes": 26333,
       "depends_on": [],
-      "purpose": "Runtime compatibility checks and regeneration configuration."
+      "purpose": "Recorded configuration snapshot fingerprint; editable operational settings are validated separately."
     },
     {
       "id": "train",
