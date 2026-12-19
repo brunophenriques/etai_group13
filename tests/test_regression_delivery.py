@@ -22,6 +22,7 @@ def test_default_config_preserves_historical_pipeline():
     assert operational == load_regression_config()
     assert settings["model"] == "lasso"
     assert settings["parameters"]["alpha"] == 100
+    assert settings["returners_file"] == "results/regression_returners.csv"
     assert settings["alpha_grid"] == [1, 10, 28.4845844185308, 100, 1000]
     assert operational["classification_delivery"]["finalists"]["models"]["logistic_regression"]["threshold"] == .425
     changed = load_config()
@@ -64,18 +65,23 @@ def test_train_reload_and_gated_prediction(config, purchases, tmp_path, monkeypa
     pd.DataFrame({"ID": rows.ID.iloc[::-1].astype(str), "repeat_purchase_90d": 0}).to_csv(tmp_path / "sample.csv", index=False)
     cfg["paths"]["test"] = str(tmp_path / "test.csv")
     cfg["classification_delivery"]["sample_submission"] = str(tmp_path / "sample.csv")
-    cfg["classification_delivery"]["finalists"]["models"]["logistic_regression"]["threshold"] = .6
+    cfg["classification_delivery"]["finalists"]["models"]["logistic_regression"]["threshold"] = .8
     classifier = Mock()
     classifier.model_name = "logistic_regression"
-    classifier.config = {"classification_delivery": {"prediction_start": "2022-01-01"}}
+    classifier.config = {
+        "classification_delivery": {"prediction_start": "2022-01-01"},
+        "modeling": {"evaluation": {"classification_threshold": .6}},
+    }
     classifier.predict.return_value = np.array([.59, .6, .9])
     monkeypatch.setattr(delivery.TaskPipeline, "fit", Mock(side_effect=AssertionError("prediction must not fit")))
     result = delivery.predict(cfg, params, classifier, loaded, tmp_path / "all.csv", tmp_path / "returners.csv")
     assert result.ID.tolist() == rows.ID.iloc[::-1].astype(str).tolist()
     assert result.repeat_purchase_90d.tolist() == [0, 1, 1]
     assert pd.isna(result.spend_next_90d.iloc[0])
-    filtered = pd.read_csv(tmp_path / "returners.csv")
-    assert len(filtered) == 2
+    filtered = pd.read_csv(tmp_path / "returners.csv", dtype={"ID": "string"})
+    assert filtered.columns.tolist() == ["ID", "repeat_purchase_90d", "spend_next_90d"]
+    assert filtered.ID.tolist() == result.ID.iloc[1:].tolist()
+    assert filtered.repeat_purchase_90d.tolist() == [1, 1]
     np.testing.assert_allclose(filtered.spend_next_90d, result.spend_next_90d.iloc[1:])
     direct = [loaded.predict(rows.loc[[index]])[0] for index in rows.index]
     np.testing.assert_allclose(loaded.predict(rows), direct)
@@ -128,3 +134,20 @@ def test_terminal_train_dispatches_explicit_paths(tmp_path, monkeypatch, capsys)
     assert actual_model == model and actual_manifest == manifest
     assert settings["model"] == "lasso" and settings["parameters"]["alpha"] == 100
     assert json.loads(capsys.readouterr().out)["model_sha256"] == "a" * 64
+
+
+def test_terminal_predict_defaults_to_returners_export(tmp_path, monkeypatch):
+    classifier, regressor = object(), object()
+    predict = Mock(return_value=pd.DataFrame({"repeat_purchase_90d": [0, 1]}))
+    monkeypatch.setattr(delivery, "load_trusted", Mock(side_effect=[classifier, regressor]))
+    monkeypatch.setattr(delivery, "predict", predict)
+    monkeypatch.setattr(delivery, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["regression_delivery", "predict"])
+
+    delivery.main()
+
+    assert predict.call_args.args[2:] == (
+        classifier, regressor,
+        tmp_path / "results/combined_delivery.csv",
+        tmp_path / "results/regression_returners.csv",
+    )

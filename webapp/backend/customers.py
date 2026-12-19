@@ -91,6 +91,8 @@ class CustomerCatalogueService:
                 profiles[identifier] = profile.model_dump()
             self._profiles = profiles
             self._ordered = tuple(sorted(profiles, key=lambda identifier: (int(identifier), identifier)))
+            self._summaries = tuple(CustomerSummary(**{key: profiles[identifier][key] for key in SUMMARY_FIELDS})
+                                    for identifier in self._ordered)
             self._names = {identifier: normalized(row["company_name"] or "") for identifier, row in profiles.items()}
             self._counts = Counter(row["commercial_region"] for row in profiles.values())
             self._sha256 = sha256(payload).hexdigest()
@@ -114,6 +116,11 @@ class CustomerCatalogueService:
         row = self._profiles.get(customer_id.strip())
         if row is None: raise CustomerNotFound()
         return CustomerProfileResponse(customer=CustomerProfile(**row), source=self.source())
+
+    def summaries(self):
+        """Return the public fields in stable catalogue order."""
+        self._require()
+        return self._summaries
 
     def search(self, query="", territory=None, missing_territory=False, limit=20, offset=0):
         """Bounded exact-ID or casefolded literal-name search with intersecting filters.

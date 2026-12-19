@@ -275,7 +275,7 @@ def test_actual_frontend_rendering_and_stale_state_dom_double(actual, first_purc
     global_ = actual.global_summary().model_dump(mode="json")
     source = (Path(__file__).resolve().parents[1] / "frontend/app.js").read_text(encoding="utf-8")
     names = ("invalidateExplanation", "explanationIsCurrent", "shapNumber", "renderShapList", "renderShapBars",
-             "renderLocalExplanation", "explainLastPrediction", "renderGlobalExplanation", "loadGlobalExplanation")
+             "renderPlainDrivers", "renderLocalExplanation", "explainLastPrediction", "renderInsightRanking", "renderGlobalExplanation", "loadGlobalExplanation")
     functions = "\n".join(re.search(r"^(?:async )?function " + name + r"\([^)]*\) \{.*?^\}", source, re.S | re.M).group() for name in names)
     script = r'''
 const vm=require('node:vm'); const assert=require('node:assert/strict');
@@ -283,10 +283,10 @@ const fixture=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
 const elements={}; function element(){return {textContent:'',hidden:true,disabled:false,children:[],attributes:{},
 replaceChildren(...v){this.children=v;},append(v){this.children.push(v);},setAttribute(k,v){this.attributes[k]=v;}};}
 let resolveRequest; let posted;
-const context={fixture,AbortController,setTimeout,clearTimeout,document:{querySelector(id){return elements[id] ||= element();},
+const context={fixture,AbortController,setTimeout,clearTimeout,registerScenarioFactors(){},document:{querySelector(id){return elements[id] ||= element();},
 createElement:element,createElementNS:element},fetchJSON(url,options){posted=options;return new Promise(resolve=>{resolveRequest=resolve;});}};
 vm.createContext(context);
-vm.runInContext('let lastSuccessfulPrediction=null; let pendingExplanation=null; let explanationVersion=0;',context);
+vm.runInContext('let lastSuccessfulPrediction=null; let pendingExplanation=null; let explanationVersion=0; const scenarioFactors=new Map();',context);
 '''
     script += "vm.runInContext(" + json.dumps(functions) + ",context);\n"
     script += r'''

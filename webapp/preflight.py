@@ -309,7 +309,7 @@ def check(root=ROOT, manifest_path=MANIFEST, *, version_getter=None, python_vers
         from hashlib import sha256 as digest
         info = json.loads((Path(root) / "webapp/regression_manifest.json").read_text(encoding="utf-8"))
         artifact = info["artifact"]
-        expected = "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95"
+        expected = "5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de"
         if (artifact["sha256"] != expected or info["target"] != "spend_next_90d"
                 or info["unit"] != "EUR" or info["selected_alpha"] != 100
                 or len(info["selected_features"]) != 34

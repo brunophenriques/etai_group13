@@ -47,8 +47,10 @@ def test_inventory_is_read_only_and_distinguishes_source_artifacts(package, monk
         result = run()
     assert result["ok"] and result["dry_run_only"] and not result["distribution_authorized"]
     assert not result["source_clean"]  # Staged temporary source; not a reviewed commit.
-    assert result["artifact_count"] == 4
-    assert {item["origin"] for item in result["candidates"]} == {"tracked_source", "generated_runtime_artifact", "optional_research_artifact"}
+    assert result["artifact_count"] == 5
+    assert {item["origin"] for item in result["candidates"]} == {
+        "tracked_source", "generated_runtime_artifact", "optional_research_artifact", "competition_artifact",
+    }
     dataset = next(item for item in result["candidates"] if item["path"] == "Project_data/train.csv")
     assert dataset["privacy"] == "dataset" and dataset["requires_distribution_approval"]
     evidence = next(item for item in result["candidates"] if item["path"] == "scientific_evidence/regression/phase8j_manifest.json")
@@ -81,7 +83,7 @@ def test_required_and_optional_artifacts(package):
     for identifier in ("study_manifest", "study_summary"):
         (root / records[identifier]["path"]).unlink()
     result = run()
-    assert result["ok"] and result["artifact_count"] == 2 and result["warnings"]
+    assert result["ok"] and result["artifact_count"] == 3 and result["warnings"]
     (root / records["classifier"]["path"]).write_bytes(b"corrupt")
     result = run()
     assert not result["ok"] and any("hash/size mismatch" in x for x in result["errors"])

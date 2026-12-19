@@ -297,18 +297,53 @@ class GlobalExplanation(Contract):
     notes: list[str]
 
 
-ScenarioField = Literal["payment_type", "transport_method"]
+ScenarioField = Literal["payment_type", "transport_method", "salesperson"]
 
 
 class ScenarioModification(Contract):
     field: ScenarioField
     value: Text
+    supplement_missing: bool = False
+
+
+class AmountScenarioModification(Contract):
+    field: Literal["amount_paid"]
+    value: Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
+
+
+class LineCountScenarioModification(Contract):
+    field: Literal["line_count"]
+    value: Annotated[int, Field(ge=1, strict=True)]
+
+
+class HistorySpendScenarioModification(Contract):
+    field: Literal["prior_total", "spend_30d", "spend_90d", "spend_180d", "spend_365d"]
+    value: Money
+
+
+class PurchaseDateScenarioModification(Contract):
+    field: Literal["purchase_date"]
+    value: date
+
+
+class PurchaseComponentScenarioModification(Contract):
+    field: Literal["line_discount", "net_amount", "tax_amount", "cost"]
+    value: Money
+
+
+class AddedOrdersScenarioModification(Contract):
+    field: Literal["prior_orders"]
+    count: Annotated[int, Field(ge=1, le=20, strict=True)]
+    amount: Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
+    days_before: Annotated[int, Field(ge=1, le=36500, strict=True)]
 
 
 class ScenarioRequest(Contract):
     baseline: PredictionRequest
     expected_model_id: Annotated[str, StringConstraints(min_length=1, max_length=200)]
-    modification: ScenarioModification | None = None
+    modification: (ScenarioModification | AmountScenarioModification | LineCountScenarioModification
+                   | HistorySpendScenarioModification | PurchaseComponentScenarioModification | PurchaseDateScenarioModification
+                   | AddedOrdersScenarioModification | None) = None
     terms_unchanged_confirmed: Annotated[bool, Field(strict=True)] = False
 
 
@@ -339,6 +374,9 @@ class ScenarioComparison(Contract):
     selected_features_changed: list[str]
     representation_changed: bool
     warnings: list[str]
+    baseline_spend: ConditionalRegression | None = None
+    alternative_spend: ConditionalRegression | None = None
+    delta_spend_eur: Finite | None = None
 
 
 class CatalogueSource(Contract):

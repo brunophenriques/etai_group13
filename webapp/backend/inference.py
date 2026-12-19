@@ -123,7 +123,7 @@ class ClassificationService:
             from sklearn.exceptions import InconsistentVersionWarning
 
             payload = self.path.read_bytes()
-            if sha256(payload).hexdigest() != "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7":
+            if sha256(payload).hexdigest() != "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1":
                 raise ValueError("Classifier artifact hash mismatch")
             with warnings.catch_warnings():
                 warnings.simplefilter("error", InconsistentVersionWarning)
@@ -278,22 +278,32 @@ class ClassificationService:
         with self._lock:
             return self.pipeline.features.transform(frame).copy(deep=True)
 
+    def predict_frame(self, frame):
+        """Apply the saved classifier to already validated raw rows."""
+        try:
+            with self._lock:
+                probabilities = self.pipeline.predict(frame)
+            if getattr(probabilities, "shape", None) != (len(frame),):
+                raise ValueError("Unexpected prediction dimensions")
+            if any(not math.isfinite(value) or not 0 <= value <= 1 for value in probabilities):
+                raise ValueError("Invalid probability")
+            return [
+                ClassificationPrediction(status="available", probability=float(probability),
+                    decision=float(probability) >= self.threshold, threshold=self.threshold, model_id=self.model_id)
+                for probability in probabilities
+            ]
+        except Exception as error:
+            LOGGER.error("Classifier prediction failed (%s)", type(error).__name__)
+            raise InferenceFailed("The saved classifier could not process this purchase. No prediction was returned.") from None
+
     def predict(self, request: PredictionRequest):
         try:
             frame, notes = self.raw_frame(request)
-            with self._lock:
-                probabilities = self.pipeline.predict(frame)
-            if getattr(probabilities, "shape", None) != (1,):
-                raise ValueError("Unexpected prediction dimensions")
-            probability = float(probabilities[0])
-            if not math.isfinite(probability) or not 0 <= probability <= 1:
-                raise ValueError("Invalid probability")
-            result = ClassificationPrediction(status="available", probability=probability,
-                decision=probability >= self.threshold, threshold=self.threshold, model_id=self.model_id)
+            result = self.predict_frame(frame)[0]
             notes.append("Probability is a model estimate, not a calibrated confidence interval.")
             notes.append("The decision uses the unrounded probability and saved threshold.")
             return result, notes
-        except (InputError, ModelUnavailable):
+        except (InputError, ModelUnavailable, InferenceFailed):
             raise
         except Exception as error:
             LOGGER.error("Classifier prediction failed (%s)", type(error).__name__)

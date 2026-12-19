@@ -1,10 +1,9 @@
 {
-  "commit": "b4e4b9f14cb12b7d0b8922aa7c126c08caae4bf9",
   "dataset_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
   "python": "3.14.5",
   "versions": {
-    "numpy": "2.5.4",
-    "pandas": "3.0.6",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
     "scikit-learn": "1.9.1",
     "optuna": "5.0.0",
     "joblib": "1.6.0",
@@ -58,11 +57,18 @@
   "nonzero_coefficients": 11,
   "artifact": {
     "filename": "regression_candidate.joblib",
-    "sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
-    "bytes": 294850
+    "sha256": "5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de",
+    "bytes": 300962
   },
   "verified_runtime_versions": {
     "numpy": "2.5.5",
     "pandas": "3.1.1"
+  },
+  "delivery_rebuild": {
+    "source_commit": "b4e4b9f14cb12b7d0b8922aa7c126c08caae4bf9",
+    "historical_model_sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
+    "historical_reference_sha256": "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9",
+    "resolved_config_sha256": "54ec7d1ce0c9346d6067b63eef833a501c89c35d3ffd9f4fdb1f4953dc1618b3",
+    "validation": "Windows CPython 3.14.5 refit matched the archived ordered feature schema, alpha, nonzero coefficient count and both synthetic audit predictions."
   }
 }

@@ -68,14 +68,14 @@
     {
       "id": "regression_model",
       "path": "models/regression_candidate.joblib",
-      "sha256": "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95",
-      "size_bytes": 294850
+      "sha256": "5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de",
+      "size_bytes": 300962
     },
     {
       "id": "regression_shap_reference",
       "path": "webapp/artifacts/regression_explanations.json",
-      "sha256": "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9",
-      "size_bytes": 7136
+      "sha256": "afce3f07d2dca7a3c1b13decceb4cb5c1a51572b2451dde31457986b7205bc8f",
+      "size_bytes": 7140
     }
   ]
 }

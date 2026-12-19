@@ -82,7 +82,8 @@ def test_complete_bundle_and_cli_are_read_only(bundle, monkeypatch, capsys):
         for method in ("write_bytes", "write_text", "mkdir", "unlink", "rename", "replace"):
             guard.setattr(Path, method, lambda *a, **k: pytest.fail("Preflight attempted a mutation"))
         result = run(bundle)
-    assert result["ok"] and len(result["checks"]) == 10
+    assert result["ok"]
+    assert f'kaggle_classifier: verified {bundle[3]["kaggle_classifier"]["path"]}' in result["checks"]
     assert {p: p.read_bytes() for p in root.rglob("*") if p.is_file()} == before
     monkeypatch.setattr(preflight, "check", lambda: result)
     assert preflight.main(["--json"]) == 0

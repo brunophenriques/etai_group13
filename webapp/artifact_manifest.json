@@ -129,15 +129,15 @@
       "path": "models/classification_finalists_logistic_regression.joblib",
       "required": true,
       "hash_mode": "raw",
-      "sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
-      "size_bytes": 319772,
+      "sha256": "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
+      "size_bytes": 329068,
       "depends_on": [
         "train",
         "config"
       ],
-      "identity": "finalists/logistic_regression:sha256:28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+      "identity": "finalists/logistic_regression:sha256:e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
       "generation_command": "python -B -m src.classification_delivery train --profile finalists --model logistic_regression",
-      "generation_safety": "Separate approval; destination must be absent. Existing CLI writer can overwrite. Never run during startup/preflight/requests.",
+      "generation_safety": "Create new output paths only. Never train at app startup.",
       "privacy": "Fitted donor history retains 6469 customer/date/category records; trusted academic distribution review required."
     },
     {
@@ -145,21 +145,21 @@
       "path": "webapp/artifacts/classification_explanations.json",
       "required": true,
       "hash_mode": "raw",
-      "sha256": "d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8",
+      "sha256": "579b37d486407c01d0e0c35f941db2eebdfe8fb14032f8322a5bd8fe6d5ca829",
       "size_bytes": 27107,
       "depends_on": [
         "classifier",
         "train"
       ],
-      "identity": "reference:sha256:5c4ef29c7bd22602a573691d43b98713ceec2673644318a422021583e4a9dc93",
+      "identity": "reference:sha256:3ed0b324927bf2822d19508ee0c248751da4af886cd42ecd290ba636d77832c6",
       "generation_command": "python -B -m webapp.backend.explanations prepare",
       "generation_safety": "Separate approval; exclusive creation. Do not replace accepted reference.",
       "metadata": {
         "format_version": 1,
-        "model_sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+        "model_sha256": "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
         "source_train_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
-        "global.model_id": "finalists/logistic_regression:sha256:28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
-        "global.reference_id": "reference:sha256:5c4ef29c7bd22602a573691d43b98713ceec2673644318a422021583e4a9dc93",
+        "global.model_id": "finalists/logistic_regression:sha256:e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
+        "global.reference_id": "reference:sha256:3ed0b324927bf2822d19508ee0c248751da4af886cd42ecd290ba636d77832c6",
         "global.cohort.dataset_fingerprint": "4d54ceb9cefd74808d43525ffb71a84bf5d0b7ad8635c0e7a363fe34fb302033",
         "global.versions": {
           "python": "3.14.5",
@@ -210,6 +210,20 @@
       "metadata": {
         "units": "probability percentage points"
       }
+    },
+    {
+      "id": "kaggle_classifier",
+      "path": "models/classification_finalists_catboost.joblib",
+      "required": false,
+      "hash_mode": "raw",
+      "size_bytes": 370575,
+      "sha256": "ebe89352c80ed330e79c09ea3832dd7960fe903401460f24fe5cf4a86fca2732",
+      "depends_on": [
+        "train",
+        "config"
+      ],
+      "generation_command": "python -B -m src.classification_delivery train --profile finalists --model catboost",
+      "privacy": "Competition-only fitted model. Includes fitted customer history."
     }
   ],
   "provenance": {
@@ -224,6 +238,11 @@
       "Historical experiment metrics are not reproduced by startup. Previously documented LR submission-label equivalence does not imply byte-identical fitted models.",
       "Study outputs are optional for interactive use; missing optional outputs warn, present corrupted outputs fail integrity checks."
     ],
-    "reviewed_base_commit": "70da540"
+    "reviewed_base_commit": "70da540",
+    "classification_delivery_rebuild": {
+      "historical_app_sha256": "28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7",
+      "historical_shap_sha256": "d4848dc13c8ff1a749ab03d00955a828d039097bd01a7e318d338238427b8ad8",
+      "validation": "Both Windows CPython 3.14.5 finalist refits reproduced all 986 ordered decisions in their historical CSVs."
+    }
   }
 }

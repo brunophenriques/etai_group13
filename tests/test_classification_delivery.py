@@ -132,8 +132,9 @@ def test_failed_writer_and_unsupported_publication_clean_up(tmp_path, monkeypatc
     with pytest.raises(ValueError, match="writer failed"):
         delivery.write_atomic(output, failed)
     assert not list(tmp_path.iterdir())
-    def unsupported(*args): raise OSError(errno.ENOTSUP, "no hard links")
-    monkeypatch.setattr(delivery.os, "link", unsupported)
+    def unsupported(*args): raise OSError(errno.ENOTSUP, "exclusive publication unavailable")
+    operation = "rename" if delivery.os.name == "nt" else "link"
+    monkeypatch.setattr(delivery.os, operation, unsupported)
     with pytest.raises(OSError, match="no overwrite fallback"):
         delivery.write_atomic(output, lambda p: p.write_bytes(b"complete"))
     assert not list(tmp_path.iterdir())
