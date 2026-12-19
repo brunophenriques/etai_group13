@@ -16,8 +16,8 @@ from . import preflight
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "webapp/submission_allowlist.json"
 PRIVATE_REGRESSION = {
-    "regression_model": ("models/regression_candidate.joblib", "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95", 294850),
-    "regression_shap_reference": ("webapp/artifacts/regression_explanations.json", "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9", 7136),
+    "regression_model": ("models/regression_candidate.joblib", "5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de", 300962),
+    "regression_shap_reference": ("webapp/artifacts/regression_explanations.json", "afce3f07d2dca7a3c1b13decceb4cb5c1a51572b2451dde31457986b7205bc8f", 7140),
 }
 
 
@@ -112,7 +112,10 @@ def inventory(root=ROOT, policy_path=POLICY, manifest_path=None, *, preflight_ch
                 if item["path"] in selected:
                     raise ValueError("Artifact incorrectly classified as source")
                 data = source.read_bytes()
-                result["candidates"].append({"path": item["path"], "origin": "generated_runtime_artifact" if item["required"] else "optional_research_artifact",
+                origin = "generated_runtime_artifact" if item["required"] else "optional_research_artifact"
+                if item["id"] == "kaggle_classifier":
+                    origin = "competition_artifact"
+                result["candidates"].append({"path": item["path"], "origin": origin,
                     "size_bytes": len(data), "sha256_raw": sha256(data).hexdigest(), "sha256_expected": item["sha256"], "requires_distribution_approval": True})
         private_verified = set()
         for identifier, item in records.items():

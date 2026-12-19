@@ -10,9 +10,11 @@ See [integration and reproduction](docs/imputation.md), the executed
 
 ## Local commands for the integrated workflow
 
-The commands below are instructions for a user to run, not checks executed by this documentation audit. Provision the four private artifacts and matching train CSV from trusted sources as described in [webapp setup](webapp/README.md); the source-only clone lacks them. The exact runtime versions are checked on startup. A clean macOS installation has not been tested. Use new destinations: writers reject existing paths. Training is expensive and should be run only for an explicitly authorized new fit, not merely to verify the accepted models.
+Provision the four private app artifacts, the finalist CatBoost artifact for Kaggle batch prediction, and the matching train CSV from trusted sources. The current identities are recorded in the [Classification manifest](webapp/artifact_manifest.json), [Regression manifest](webapp/regression_manifest.json), and [submission inventory](webapp/submission_allowlist.json). A source-only clone lacks the private model and SHAP files. Use the exact runtime versions and choose new output destinations. A clean macOS installation has not been tested.
 
 Windows PowerShell, from the repository root:
+
+If Git reports a filename-length error while cloning the historical results, clone to a shorter directory or run `git -c core.longpaths=true clone <repository-url>`.
 
 ```powershell
 py -3.14 -m venv webapp/.venv
@@ -22,18 +24,21 @@ $py = '.\webapp\.venv\Scripts\python.exe'
 & $py -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` and check `/api/capabilities`. Preflight does not validate the Regression SHAP reference; capabilities report its service readiness. In another terminal, with existing trusted saved models and **new** output paths:
+Open `http://127.0.0.1:8000` and check `/api/capabilities`, including Regression SHAP readiness. The preflight checks the Regression model but the app checks its SHAP reference on startup. The final commands below require trusted saved models and **new** output paths.
+
+The Kaggle pipeline uses finalist CatBoost (threshold 0.450) and produces a two-column CSV for all 986 IDs. The company pipeline uses finalist Logistic Regression (threshold 0.425) in the app and as the gate for conditional Lasso spending. Submit the CatBoost CSV to Kaggle and use the Logistic-gated returners CSV as the Regression deliverable.
 
 ```powershell
 $py = '.\webapp\.venv\Scripts\python.exe'
-& $py -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/NEW_classification.csv
-& $py -B -m webapp.combined_delivery --output results/NEW_combined.csv
+& $py -B -m src.classification_delivery predict --profile finalists --model catboost --output results/NEW_kaggle_catboost.csv
+& $py -B -m src.regression_delivery predict --output results/NEW_combined.csv --returners-output results/NEW_regression_returners.csv
 ```
 
 For a separately authorized new training run only, choose absent paths. These do not replace the approved candidates and can require substantial time:
 
 ```powershell
-& $py -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_classification.joblib
+& $py -B -m src.classification_delivery train --profile finalists --model catboost --output models/NEW_catboost.joblib
+& $py -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_logistic.joblib
 & $py -B -m src.train_regression_candidate --fit --alpha 100 --output-dir models/NEW_regression_run
 ```
 
@@ -45,14 +50,15 @@ webapp/.venv/bin/python -m pip install -r webapp/requirements.txt
 webapp/.venv/bin/python -B -m webapp.preflight --json
 webapp/.venv/bin/python -B -m uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000
 # In another terminal, with private artifacts and new output paths:
-webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --artifact models/classification_finalists_logistic_regression.joblib --output results/NEW_classification.csv
-webapp/.venv/bin/python -B -m webapp.combined_delivery --output results/NEW_combined.csv
+webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model catboost --output results/NEW_kaggle_catboost.csv
+webapp/.venv/bin/python -B -m src.regression_delivery predict --output results/NEW_combined.csv --returners-output results/NEW_regression_returners.csv
 # Explicitly authorized new fits only:
-webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_classification.joblib
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model catboost --output models/NEW_catboost.joblib
+webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/NEW_logistic.joblib
 webapp/.venv/bin/python -B -m src.train_regression_candidate --fit --alpha 100 --output-dir models/NEW_regression_run
 ```
 
-The Regression fit was reproduced locally under its original training environment (NumPy 2.5.4/pandas 3.0.6); the accepted web runtime uses NumPy 2.5.5/pandas 3.1.1. Do not expect byte-identical serialization. See [Regression](docs/regression.md) and [release blockers](docs/REQUIREMENTS_AUDIT.md).
+The CatBoost prediction command uses the configured finalist artifact by default. To reproduce the CSV with a new CatBoost fit, pass its path via `--artifact` and compare the IDs and decisions against the recorded finalist CatBoost CSV. The historical Regression fit was reproduced under NumPy 2.5.4 and pandas 3.0.6. The pinned app runtime uses NumPy 2.5.5 and pandas 3.1.1. See [Regression](docs/regression.md) and [release blockers](docs/REQUIREMENTS_AUDIT.md).
 
 ## Project layout
 
@@ -197,12 +203,11 @@ These examples do not authorize regeneration of accepted artifacts. Choose a new
 name if an example destination already exists; do not delete accepted files to
 make commands succeed. Repeating a completed command refuses its output.
 
-Publication writes a complete same-directory temporary file, closes it, then
-creates an exclusive hard link at the destination. A concurrent destination is
-never replaced. Ordinary failures remove temporary files. Filesystems without
-hard-link support/permission fail clearly with no overwrite fallback; use a
-supported local filesystem. Abrupt termination may leave a temporary file.
-Atomic visibility does not promise durability after power loss.
+Publication writes and closes a complete temporary file in the output directory.
+Windows publishes it with an exclusive rename. macOS uses a hard link on a
+filesystem that supports it. Both reject a competing destination and clean up
+temporary files on ordinary failures. Abrupt termination can leave a temporary
+file behind.
 
 The preceding CLI is Classification-only. Conditional Regression training uses `python -B -m src.train_regression_candidate --fit --alpha 100 --output-dir NEW_DIRECTORY`; combined saved-model inference uses `python -B -m webapp.combined_delivery --output NEW_FILE.csv`. These are explicit, potentially expensive or output-producing commands: see [setup](webapp/README.md).
 
@@ -253,6 +258,6 @@ webapp/.venv/bin/python -B -m src.regression_delivery train --model models/new_r
 webapp/.venv/bin/python -B -m src.regression_delivery predict --model models/new_regression.joblib --manifest models/new_regression.json --regression-sha256 TRUSTED_SHA256 --output results/new_combined.csv --returners-output results/new_returners.csv
 ```
 
-The first command fits a new model and prints its hash; compare and distribute that hash through a trusted channel before using it as `TRUSTED_SHA256`. It records the resolved configuration, input fingerprint and dependency versions in the manifest. Choose new paths: existing files are never overwritten. The second command loads trusted models without fitting and writes the all-ID CSV and optional returners-only CSV from the same predictions. To use the provisioned approved models, omit `--model`, `--manifest` and `--regression-sha256`.
+The train command fits a new model, prints its hash and records the resolved configuration, input fingerprint and dependency versions. Confirm its provenance before using the hash as `TRUSTED_SHA256`. Choose new paths because the commands reject existing files. The predict command takes the threshold from the saved classifier and writes both outputs from the same predictions. The official Regression deliverable contains `ID,repeat_purchase_90d,spend_next_90d` for predicted returners in sample order. The default destination is `results/regression_returners.csv`, set in `regression.delivery.returners_file`. Use `--returners-output` to choose a different destination. To use the provisioned models, omit `--model`, `--manifest` and `--regression-sha256`.
 
 The existing [Classification CLI](src/classification_delivery.py) writes the separate two-column Kaggle file. Alpha-grid selection has an explicit `--profile operational` option; the default historical profile remains frozen. Training and alpha studies are expensive and should be run only when intended.

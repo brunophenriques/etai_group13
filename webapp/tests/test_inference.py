@@ -323,7 +323,7 @@ const payload = {classification:{status:'available', probability:.61, threshold:
   decision:true, model_id:'unit-double-only'}, regression:{status:'unavailable',conditional_spend_90d:null}, diagnostics:['Test-only diagnostic']};
 context.renderPrediction(payload);
 assert.equal(elements['#probability-value'].textContent, '61%');
-assert.equal(elements['#threshold-note'].textContent, 'Decision threshold: 0.6');
+assert.equal(elements['#threshold-note'].textContent, 'Return expected at 60% or higher');
 payload.classification.threshold=.7;
 payload.classification.decision=false;
 payload.regression.status='not_applicable';

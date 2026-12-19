@@ -13,7 +13,7 @@ REFERENCE = PROJECT_ROOT / "webapp/artifacts/regression_explanations.json"
 TOLERANCE = 1e-8
 METHOD = "shap.LinearExplainer/independent"
 DATA_HASH = "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5"
-REFERENCE_HASH = "0cd759072d55a7b302e70ca7ccb6a777e4eee7c62bbcc47c5051d3b3408b10d9"
+REFERENCE_HASH = "afce3f07d2dca7a3c1b13decceb4cb5c1a51572b2451dde31457986b7205bc8f"
 
 
 def versions():

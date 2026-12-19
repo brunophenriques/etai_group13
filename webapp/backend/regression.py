@@ -13,7 +13,7 @@ from .inference import PROJECT_ROOT
 
 MODEL = PROJECT_ROOT / "models/regression_candidate.joblib"
 MANIFEST = PROJECT_ROOT / "webapp/regression_manifest.json"
-EXPECTED_HASH = "5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95"
+EXPECTED_HASH = "5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de"
 
 
 class RegressionService:

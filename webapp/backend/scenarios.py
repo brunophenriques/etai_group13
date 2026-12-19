@@ -6,6 +6,7 @@ separate operator action requiring approval, and never relaxes HTTP date checks.
 
 import argparse
 from collections import Counter
+from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
 from importlib.metadata import version
 import json
@@ -16,10 +17,12 @@ import platform
 from .inference import (ClassificationService, InputError,
                         ModelUnavailable, PROJECT_ROOT, PURCHASE_COLUMNS,
                         HISTORY_COLUMNS, HISTORY_FACTS, validate_purchase_context)
-from .schemas import (PredictionRequest, ScenarioRequest, ScenarioChange,
+from .schemas import (History, PredictionRequest, ScenarioRequest, ScenarioChange,
                       ScenarioComparison, ScenarioOptions)
+from .combined import conditional_spend
 
-FIELDS = ("payment_type", "transport_method")
+FIELDS = ("payment_type", "transport_method", "salesperson")
+HISTORY_SPEND_FIELDS = {"prior_total", "spend_30d", "spend_90d", "spend_180d", "spend_365d"}
 STUDY_ROOT = PROJECT_ROOT / "webapp/artifacts/scenario_lab"
 DEFAULT_STUDY = STUDY_ROOT / "phase4_seed42_v1"
 TOLERANCE = 1e-12
@@ -28,7 +31,7 @@ NOTES = [
     "Predictive sensitivity only: probability differences are not causal retention or revenue uplift.",
     "Unchanged purchase terms are confirmed by the user, not independently verified by the application.",
     "Retained training vocabulary does not establish commercial feasibility or joint-distribution support.",
-    "Missing locked inputs still use saved preprocessing; history, dates and monetary inputs are never edited.",
+    "Missing amounts remain unknown. Customer history, identity and purchase date stay fixed.",
 ]
 
 
@@ -53,7 +56,8 @@ def retained_categories(pipeline):
     transformer = pipeline.features.transformer
     missing = pipeline.config["preprocessing"]["categorical_missing"]["fallback_value"]
     categories = {}
-    for field, branch in (("payment_type", "frequency"), ("transport_method", "rare_categorical")):
+    for field, branch in (("payment_type", "frequency"), ("transport_method", "rare_categorical"),
+                          ("salesperson", "rare_categorical")):
         encoder = transformer.named_transformers_[branch]
         excluded = {missing, encoder.other_labels_.get(field)}
         categories[field] = sorted(str(value) for value in encoder.kept_categories_[field] if value not in excluded)
@@ -61,8 +65,121 @@ def retained_categories(pipeline):
     return categories
 
 
-def make_alternative(baseline, modification, confirmed, categories):
-    """Deep-copy, patch one permitted purchase field and revalidate all other facts.
+def scaled_purchase_amounts(purchase, target):
+    """Scale known order components and reconcile both recorded identities."""
+    penny = Decimal(".01")
+
+    def money(value):
+        return Decimal(str(value)).quantize(penny, rounding=ROUND_HALF_UP)
+
+    try:
+        amounts = {name: money(purchase[name]) for name in (
+            "amount_paid", "net_amount", "tax_amount", "gross_amount", "global_discount", "line_discount", "cost"
+        ) if purchase[name] is not None}
+        base = amounts["amount_paid"]
+        target = money(target)
+        if base <= 0 or target <= 0:
+            raise InputError({"modification.value": "Use positive amounts for both purchases."})
+        if target == base:
+            raise InputError({"modification.value": "Enter an amount different from the original."})
+        net_tax = {"net_amount", "tax_amount"} <= amounts.keys()
+        gross_net = {"gross_amount", "net_amount", "global_discount", "line_discount"} <= amounts.keys()
+        if net_tax and abs(base - amounts["net_amount"] - amounts["tax_amount"]) > penny:
+            raise InputError({"baseline.purchase.amount_paid": "The original amount payable must equal net amount plus tax."})
+        if gross_net and abs(amounts["gross_amount"] - amounts["global_discount"] - amounts["line_discount"]
+                             - amounts["net_amount"]) > penny:
+            raise InputError({"baseline.purchase.net_amount": "The original net amount must equal gross amount minus discounts."})
+        scaled = {name: money(value * target / base) for name, value in amounts.items()}
+        if net_tax:
+            scaled["net_amount"] = target - scaled["tax_amount"]
+        if gross_net:
+            scaled["gross_amount"] = scaled["net_amount"] + scaled["global_discount"] + scaled["line_discount"]
+        if any(value < 0 for value in scaled.values()):
+            raise InputError({"modification.value": "Recheck the original amounts before scaling this purchase."})
+        return {name: float(value) for name, value in scaled.items()}
+    except ArithmeticError as error:
+        raise InputError({"modification.value": "Enter amounts that can be represented in cents."}) from error
+
+
+def update_hypothetical_history(baseline, modification):
+    """Build a coherent alternative history before the same purchase date."""
+    history = baseline.history.model_dump(mode="json")
+    if baseline.customer.kind != "returning":
+        raise InputError({"modification.field": "Use a returning customer for a purchase history scenario."})
+
+    if modification.field in HISTORY_SPEND_FIELDS:
+        original = history[modification.field]
+        if not original or modification.value == original:
+            raise InputError({"modification.value": "Start with positive historical spending and enter a different total."})
+        factor = modification.value / original
+        for field in ("prior_total", "prior_mean", "prior_std", "prior_min", "prior_max",
+                      "spend_30d", "spend_90d", "spend_180d", "spend_365d"):
+            if history[field] is not None:
+                history[field] *= factor
+        history[modification.field] = modification.value
+        return history
+
+    amount, days, count = modification.amount, modification.days_before, modification.count
+    additional_spend = round(amount * count, 2)
+    history["prior_count"] += count
+    history["prior_total"] = round(history["prior_total"] + additional_spend, 2)
+    history["tenure_days"] = max(history["tenure_days"], days)
+    recency = history["recency_days"]
+    history["recency_days"] = min(recency, days) if recency is not None else days
+    for window in (30, 90, 180, 365):
+        if days <= window:
+            history[f"count_{window}d"] += count
+            key = f"spend_{window}d"
+            history[key] = round(history[key] + additional_spend, 2)
+    if history["prior_mean"] is not None:
+        history["prior_mean"] = history["prior_total"] / history["prior_count"]
+    if history["prior_min"] is not None:
+        history["prior_min"] = min(history["prior_min"], amount)
+    if history["prior_max"] is not None:
+        history["prior_max"] = max(history["prior_max"], amount)
+    for field in ("prior_std", "prior_mean_gap", "prior_std_gap"):
+        history[field] = None  # The dated aggregate cannot reconstruct these statistics.
+    return history
+
+
+def change_order_component(purchase, field, target):
+    """Update a known component and any totals that can be reconciled."""
+    original = purchase.copy()
+    changes = {field: round(target, 2)}
+    gross = original["gross_amount"]
+    net = original["net_amount"]
+    tax = original["tax_amount"]
+    discount = original["line_discount"]
+    other = original["global_discount"]
+    if field == "line_discount":
+        if gross is not None and other is not None:
+            changes["net_amount"] = round(gross - other - target, 2)
+        elif net is not None and discount is not None:
+            changes["net_amount"] = round(net + discount - target, 2)
+        if "net_amount" in changes and tax is not None:
+            changes["amount_paid"] = round(changes["net_amount"] + tax, 2)
+        elif "net_amount" in changes and net is not None:
+            changes["amount_paid"] = round(original["amount_paid"] + changes["net_amount"] - net, 2)
+    elif field == "net_amount":
+        if other is not None and discount is not None:
+            changes["gross_amount"] = round(target + other + discount, 2)
+        if tax is not None:
+            changes["amount_paid"] = round(target + tax, 2)
+        elif net is not None:
+            changes["amount_paid"] = round(original["amount_paid"] + target - net, 2)
+    elif field == "tax_amount":
+        if net is not None:
+            changes["amount_paid"] = round(net + target, 2)
+        elif tax is not None:
+            changes["amount_paid"] = round(original["amount_paid"] + target - tax, 2)
+    if any(value < 0 for value in changes.values()):
+        raise InputError({"modification.value": "The proposed component is incompatible with the known order totals."})
+    return changes
+
+
+
+def make_alternative(baseline, modification, confirmed, categories, portfolio=None):
+    """Deep-copy, apply one permitted scenario and revalidate the other facts.
 
     Parameters:
         baseline: Existing validated PredictionRequest; it is never mutated.
@@ -75,11 +192,71 @@ def make_alternative(baseline, modification, confirmed, categories):
     data = baseline.model_dump(mode="json")
     original = baseline.model_dump(mode="json")
     changes = []
-    if modification is not None:
+    if modification is not None and modification.field == "amount_paid":
+        if not confirmed:
+            raise InputError({"terms_unchanged_confirmed": "Confirm the proportional change to the recorded amounts."})
+        for field, value in scaled_purchase_amounts(data["purchase"], modification.value).items():
+            before = data["purchase"][field]
+            data["purchase"][field] = value
+            if before != value:
+                changes.append(ScenarioChange(public_field=f"purchase.{field}", raw_field=PURCHASE_COLUMNS[field],
+                                              before=f"{before:.2f}", after=f"{value:.2f}"))
+    elif modification is not None and modification.field == "purchase_date":
+        if not confirmed:
+            raise InputError({"terms_unchanged_confirmed": "Confirm the proposed date and unchanged order details."})
+        if modification.value == baseline.purchase.purchase_date:
+            raise InputError({"modification.value": "Choose a different purchase date."})
+        data["purchase"]["purchase_date"] = modification.value.isoformat()
+        changes.append(ScenarioChange(public_field="purchase.purchase_date", raw_field="purchase_date",
+                                      before=original["purchase"]["purchase_date"], after=data["purchase"]["purchase_date"]))
+        if baseline.customer.kind == "returning":
+            if portfolio is None or baseline.customer.customer_id not in portfolio.histories:
+                raise InputError({"modification.value": "Changing the date requires a recorded purchase history. Adjust the date and history in the Lab."})
+            customer = baseline.customer.customer_id
+            recorded = History.model_validate(portfolio.history_snapshot(customer, baseline.purchase.purchase_date)["history"])
+            if baseline.history != recorded:
+                raise InputError({"modification.value": "The original history contains manual changes. Adjust the date and history in the Lab."})
+            replacement = History.model_validate(portfolio.history_snapshot(customer, modification.value)["history"])
+            data["history"] = replacement.model_dump(mode="json")
+            for field, value in data["history"].items():
+                before = original["history"][field]
+                if value != before:
+                    changes.append(ScenarioChange(public_field=f"history.{field}",
+                                                  raw_field=HISTORY_COLUMNS.get(field, "purchase_date"),
+                                                  before=str(before) if before is not None else "Unknown",
+                                                  after=str(value) if value is not None else "Unknown"))
+    elif modification is not None and (modification.field == "prior_orders" or modification.field in HISTORY_SPEND_FIELDS):
+        if not confirmed:
+            raise InputError({"terms_unchanged_confirmed": "Confirm that the original order stays fixed."})
+        data["history"] = update_hypothetical_history(baseline, modification)
+        for field, value in data["history"].items():
+            before = original["history"][field]
+            if value != before:
+                changes.append(ScenarioChange(public_field=f"history.{field}", raw_field=HISTORY_COLUMNS[field],
+                                              before=str(before) if before is not None else "Unknown",
+                                              after=str(value) if value is not None else "Unknown"))
+    elif modification is not None and modification.field in {"line_discount", "net_amount", "tax_amount", "cost"}:
+        if not confirmed:
+            raise InputError({"terms_unchanged_confirmed": "Confirm the proposed order component."})
+        for field, value in change_order_component(data["purchase"], modification.field, modification.value).items():
+            before = data["purchase"][field]
+            if before != value:
+                data["purchase"][field] = value
+                changes.append(ScenarioChange(public_field=f"purchase.{field}", raw_field=PURCHASE_COLUMNS[field],
+                                              before=str(before) if before is not None else "Unknown", after=f"{value:.2f}"))
+    elif modification is not None and modification.field == "line_count":
+        if not confirmed:
+            raise InputError({"terms_unchanged_confirmed": "Confirm that the other order details stay fixed."})
+        before = baseline.purchase.line_count
+        data["purchase"]["line_count"] = modification.value
+        if before != modification.value:
+            changes.append(ScenarioChange(public_field="purchase.line_count", raw_field=PURCHASE_COLUMNS["line_count"],
+                                          before=str(before), after=str(modification.value)))
+    elif modification is not None:
         field, value = modification.field, modification.value
         if field not in FIELDS: raise InputError({"modification.field": "This field is locked."})
         before = getattr(baseline.purchase, field)
-        if before is None or before not in categories[field]:
+        if before not in categories[field] and not (modification.supplement_missing and before is None):
             raise InputError({f"baseline.purchase.{field}": "An explicitly known retained original category is required for this edit."})
         if value not in categories[field]:
             raise InputError({"modification.value": "Choose a retained real model category; Unknown, pooled and unseen values cannot be scenario choices."})
@@ -87,12 +264,19 @@ def make_alternative(baseline, modification, confirmed, categories):
             raise InputError({"terms_unchanged_confirmed": "Confirm that all other recorded purchase terms remain valid. The app cannot verify commercial feasibility."})
         data["purchase"][field] = value
         if before != value:
-            changes.append(ScenarioChange(public_field=f"purchase.{field}", raw_field=PURCHASE_COLUMNS[field], before=before, after=value))
-    alternative = PredictionRequest.model_validate(data)
+            changes.append(ScenarioChange(public_field=f"purchase.{field}", raw_field=PURCHASE_COLUMNS[field], before=before if before is not None else "Unknown", after=value))
+    from pydantic import ValidationError
+
+    try:
+        alternative = PredictionRequest.model_validate(data)
+    except ValidationError as error:
+        raise InputError({"modification.value": "These values produce an invalid purchase or history."}) from error
     validate_purchase_context(alternative)
     # Explicitly compare the entire envelope, including nulls and provenance.
     restored = alternative.model_dump(mode="json")
-    if modification is not None: restored["purchase"][modification.field] = original["purchase"][modification.field]
+    for change in changes:
+        group, field = change.public_field.split(".", 1)
+        restored[group][field] = original[group][field]
     if restored != original: raise ScenarioFailed("Locked purchase context changed")
     return alternative, changes
 
@@ -117,8 +301,10 @@ def compare_outputs(baseline, alternative, before_x, after_x):
 class ClassificationScenarioService:
     """Reuse a process's ClassificationService; no second model or preparation fit."""
 
-    def __init__(self, classifier):
+    def __init__(self, classifier, regression=None, portfolio=None):
         self.classifier = classifier
+        self.regression = regression
+        self.portfolio = portfolio
         self.available = False
         self.reason = "Scenario Lab is not initialized."
         self._initialized = False
@@ -142,7 +328,7 @@ class ClassificationScenarioService:
         return ScenarioOptions(model_id=self.classifier.model_id, threshold=self.classifier.threshold,
                                categories=self.categories, notes=NOTES)
 
-    def compare(self, request: ScenarioRequest):
+    def compare(self, request: ScenarioRequest, *, include_spend=False):
         """Validate and predict both isolated purchases through the existing service."""
         validate_purchase_context(request.baseline)
         if not self.available: raise ScenarioUnavailable(self.reason)
@@ -150,19 +336,34 @@ class ClassificationScenarioService:
             raise ScenarioConflict("The saved model changed. Run a fresh Predictor request.")
         try:
             alternative, changes = make_alternative(request.baseline, request.modification,
-                request.terms_unchanged_confirmed, self.categories)
+                request.terms_unchanged_confirmed, self.categories, self.portfolio)
             baseline_prediction, _ = self.classifier.predict(request.baseline)
             alternative_prediction, _ = self.classifier.predict(alternative)
             before_x = self.classifier.explanation_context(request.baseline)
             after_x = self.classifier.explanation_context(alternative)
             delta, crossing, selected = compare_outputs(baseline_prediction, alternative_prediction, before_x, after_x)
+            history_changed = any(change.public_field.startswith("history.") for change in changes)
             warnings = list(NOTES)
+            if request.modification is not None and request.modification.field == "purchase_date":
+                warnings = [NOTES[0], "The order date was changed. Any recorded customer history was recalculated for that date."]
+            elif history_changed:
+                warnings = [
+                    NOTES[0],
+                    "The alternative changes a hypothetical purchase history. The purchase and its date stay fixed.",
+                ]
             if not changes: warnings.append("Identity control: no raw field changed.")
-            elif not selected: warnings.append("Different raw categories produced an identical selected representation and unchanged prediction.")
+            elif not selected: warnings.append("The change left the inputs used by the return model unchanged.")
+            before_spend = after_spend = spend_delta = None
+            if include_spend and self.regression is not None:
+                before_spend = conditional_spend(self.classifier, self.regression, request.baseline, baseline_prediction)
+                after_spend = conditional_spend(self.classifier, self.regression, alternative, alternative_prediction)
+                if before_spend["status"] == after_spend["status"] == "available":
+                    spend_delta = after_spend["conditional_spend_90d"] - before_spend["conditional_spend_90d"]
             return ScenarioComparison(model_id=self.classifier.model_id, threshold=self.classifier.threshold,
                 baseline=baseline_prediction, alternative=alternative_prediction, delta_probability_pp=delta,
                 threshold_crossing=crossing, changes=changes, selected_features_changed=selected,
-                representation_changed=bool(selected), warnings=warnings)
+                representation_changed=bool(selected), warnings=warnings, baseline_spend=before_spend,
+                alternative_spend=after_spend, delta_spend_eur=spend_delta)
         except (InputError, ModelUnavailable): raise
         except Exception as error:
             LOGGER.error("Scenario comparison failed (%s)", type(error).__name__)

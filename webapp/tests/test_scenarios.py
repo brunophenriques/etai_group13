@@ -62,6 +62,120 @@ def scenario_request(service, purchase, field=None, value=None, confirmed=True):
         "terms_unchanged_confirmed": confirmed})
 
 
+def test_amount_scenario_reconciles_totals_and_gates_spend(first_purchase):
+    baseline = first_purchase
+    amounts = baseline.purchase
+    amounts.amount_paid = 1250
+    amounts.net_amount = 1000
+    amounts.tax_amount = 250
+    amounts.gross_amount = 1050
+    amounts.line_discount = 50
+    amounts.global_discount = 0
+    amounts.shipping_amount = 12
+    classifier = Mock(model_id="sample-classifier", threshold=.425)
+    regression = Mock(available=True)
+    regression.predict.return_value = [475.25]
+    classifier.raw_frame.return_value = (pd.DataFrame(), [])
+    classifier.explanation_context.side_effect = lambda request: pd.DataFrame({"amount": [request.purchase.amount_paid]})
+
+    def prediction(request):
+        returning = request.purchase.amount_paid > 1300
+        return ClassificationPrediction(status="available", probability=.5 if returning else .4,
+                                        decision=returning, threshold=.425, model_id=classifier.model_id), []
+
+    classifier.predict.side_effect = prediction
+    service = ClassificationScenarioService(classifier, regression)
+    service.available = True
+    service.categories = {}
+    request = scenario_request(service, baseline, "amount_paid", 1599.99)
+    alternative, changes = make_alternative(baseline, request.modification, True, {})
+    assert alternative.purchase.amount_paid == 1599.99
+    assert alternative.purchase.net_amount + alternative.purchase.tax_amount == pytest.approx(1599.99)
+    assert alternative.purchase.gross_amount - alternative.purchase.line_discount == pytest.approx(alternative.purchase.net_amount)
+    assert alternative.purchase.shipping_amount == 12 and alternative.purchase.cost is None
+    assert alternative.customer == baseline.customer and alternative.history == baseline.history
+    assert baseline.purchase.amount_paid == 1250 and changes
+    result = service.compare(request, include_spend=True)
+    assert result.threshold_crossing == "negative_to_positive"
+    assert result.baseline_spend.status == "not_applicable" and result.delta_spend_eur is None
+    assert result.alternative_spend.conditional_spend_90d == 475.25
+    regression.predict.assert_called_once()
+    both = service.compare(scenario_request(service, alternative, "amount_paid", 1700), include_spend=True)
+    assert both.baseline_spend.status == both.alternative_spend.status == "available"
+    assert both.delta_spend_eur == 0
+    amounts.net_amount = 900
+    with pytest.raises(InputError):
+        make_alternative(baseline, request.modification, True, {})
+
+
+def test_historical_order_scenario_updates_windows_and_keeps_purchase(actual_scenarios, returning, first_purchase):
+    baseline = returning.model_dump(mode="json")
+    request = ScenarioRequest.model_validate({
+        "baseline": baseline, "expected_model_id": actual_scenarios.classifier.model_id,
+        "modification": {"field": "prior_orders", "count": 2, "amount": 250, "days_before": 41},
+        "terms_unchanged_confirmed": True,
+    })
+    alternative, changes = make_alternative(returning, request.modification, True, {})
+    assert alternative.purchase == returning.purchase and alternative.customer == returning.customer
+    assert alternative.history.as_of == returning.history.as_of
+    assert alternative.history.count_30d == returning.history.count_30d
+    assert alternative.history.spend_30d == returning.history.spend_30d
+    assert alternative.history.count_90d == returning.history.count_90d + 2
+    assert alternative.history.spend_365d == returning.history.spend_365d + 500
+    assert alternative.history.prior_count == returning.history.prior_count + 2
+    assert alternative.history.prior_total == returning.history.prior_total + 500
+    assert alternative.history.recency_days == returning.history.recency_days
+    assert returning.model_dump(mode="json") == baseline
+    assert all(change.public_field.startswith("history.") for change in changes)
+    comparison = actual_scenarios.compare(request)
+    assert abs(comparison.delta_probability_pp) > 0.1
+    assert comparison.selected_features_changed
+    with pytest.raises(InputError):
+        make_alternative(first_purchase, request.modification, True, {})
+
+
+def test_factor_discount_and_date_scenarios_with_recorded_history():
+    with TestClient(create_app()) as client:
+        service = client.app.state.scenarios
+        if not service.available:
+            pytest.skip("Approved model unavailable")
+        customer_id = "131189"
+        draft = client.get(f"/api/portfolio/customers/{customer_id}/history", params={"as_of": "2025-05-24"}).json()
+        original_order = {key: value for key, value in draft["reference"].items() if key != "source_date"}
+        original = {"customer": {"kind": "returning", "customer_id": customer_id}, "purchase": original_order,
+                    "history": draft["history"], "available_at_purchase": True}
+        def compare(modification, baseline=original):
+            return client.post("/api/scenarios/classification?include_spend=true", json={
+                "baseline": baseline, "expected_model_id": service.classifier.model_id,
+                "modification": modification, "terms_unchanged_confirmed": True,
+            })
+        result = compare({"field": "line_discount", "value": 10})
+        result.raise_for_status()
+        assert any(change["public_field"] == "purchase.line_discount" for change in result.json()["changes"])
+        assert result.json()["delta_spend_eur"] != 0
+        result = compare({"field": "purchase_date", "value": "2025-06-02"})
+        result.raise_for_status()
+        fields = {change["public_field"] for change in result.json()["changes"]}
+        assert {"purchase.purchase_date", "history.as_of", "history.recency_days"} <= fields
+        manual = deepcopy(original)
+        manual["history"]["prior_count"] += 1
+        assert compare({"field": "purchase_date", "value": "2025-06-02"}, manual).status_code == 422
+
+
+def test_historical_spending_scenario_keeps_order_counts_and_rescales_totals(actual_scenarios, returning):
+    target = returning.history.spend_365d * 1.25
+    request = scenario_request(actual_scenarios, returning, "spend_365d", target)
+    alternative, changes = make_alternative(returning, request.modification, True, {})
+    assert alternative.purchase == returning.purchase
+    assert alternative.history.spend_365d == target
+    assert alternative.history.spend_90d == returning.history.spend_90d * 1.25
+    assert alternative.history.prior_total == returning.history.prior_total * 1.25
+    assert alternative.history.recency_days == returning.history.recency_days
+    assert alternative.history.prior_count == returning.history.prior_count
+    assert all(change.public_field.startswith("history.") for change in changes)
+    assert abs(actual_scenarios.compare(request).delta_probability_pp) > 0.01
+
+
 @pytest.mark.parametrize("kind", ["new", "returning"])
 @pytest.mark.parametrize("locked_category", [None, "UNSEEN LOCKED CATEGORY TEST"])
 @pytest.mark.parametrize("operation", ["identity", "payment", "transport_selected", "transport_equivalent"])
@@ -255,12 +369,13 @@ def test_frontend_actual_results_snapshot_and_stale_dom_double(actual_scenarios,
     identity = service.compare(scenario_request(service, purchase)).model_dump(mode="json")
     snapshot = {"purchase":purchase.model_dump(mode="json"),"classification":result["baseline"]}
     source = (Path(__file__).resolve().parents[1] / "frontend/app.js").read_text(encoding="utf-8")
-    names = ("shapNumber","renderShapList","freezeScenarioSnapshot","invalidateScenarioComparison","syncScenarioReadiness","resetScenarioBaseline","scenarioIsCurrent","useScenarioBaseline","scenarioOperationChanged","scenarioCategoryChanged","scenarioErrorMessage","loadPurchaseCategorySuggestions","renderScenarioComparison","compareScenario")
+    names = ("shapNumber","euro","renderShapList","freezeScenarioSnapshot","invalidateScenarioComparison","syncScenarioReadiness","resetScenarioBaseline","scenarioIsCurrent","useScenarioBaseline","scenarioOperationChanged","scenarioCategoryChanged","scenarioOperation","applyScenarioFactor","scenarioErrorMessage","loadPurchaseCategorySuggestions","renderScenarioComparison","compareScenario")
     functions = "\n".join(re.search(r"^(?:async )?function "+name+r"\([^)]*\) \{.*?^\}",source,re.S|re.M).group() for name in names)
     script = r'''
 const vm=require('node:vm'); const assert=require('node:assert/strict');
 const fixture=JSON.parse(require('node:fs').readFileSync(0,'utf8')); const elements={};
 function element(){return {textContent:'',value:'identity',checked:false,disabled:false,hidden:true,children:[],
+querySelector(selector){return elements[selector] ||= element();},
 attributes:{},setAttribute(k,v){this.attributes[k]=v;},replaceChildren(...v){this.children=v;},append(v){this.children.push(v);}};}
 let resolver;let posted;let calls=0;
 const fields={};
@@ -268,7 +383,7 @@ const context={fixture,structuredClone,AbortController,setTimeout,clearTimeout,d
 field(name){return fields[name] ||= element();},
 fetchJSON(url,options){calls++;posted=options;return new Promise(resolve=>{resolver=resolve;});}};
 vm.createContext(context);
-vm.runInContext('let lastSuccessfulPrediction=fixture.snapshot; let scenarioBaseline=null; let scenarioOptions=null; let scenarioVersion=0; let pendingScenario=null;',context);
+vm.runInContext('let lastSuccessfulPrediction=fixture.snapshot; let scenarioBaseline=null; let scenarioOptions=null; let scenarioVersion=0; let pendingScenario=null; const scenarioFactors=new Map();',context);
 '''
     script += "vm.runInContext("+json.dumps(functions)+",context);\n"
     script += r'''
@@ -295,7 +410,7 @@ for (const original of [null,'UNSEEN ORIGINAL']) {
   assert.equal(elements['#scenario-category'].disabled,true);
   assert.equal(elements['#scenario-terms'].disabled,true);
   assert.equal(elements['#compare-scenario'].disabled,true);
-  assert.match(elements['#scenario-requirements'].textContent,/known retained original/);
+  assert.match(elements['#scenario-requirements'].textContent,/known payment or delivery method/);
   elements['#scenario-terms'].checked=true;context.invalidateScenarioComparison();
   assert.equal(elements['#scenario-terms'].checked,false);
   assert.equal(elements['#compare-scenario'].disabled,true);
@@ -304,7 +419,8 @@ for (const original of [null,'UNSEEN ORIGINAL']) {
 vm.runInContext('lastSuccessfulPrediction=fixture.snapshot',context);
 let action=context.useScenarioBaseline();
 resolver({response:{ok:true},data:fixture.options});await action;
-assert.equal(elements['#compare-scenario'].disabled,false);
+assert.equal(elements['#scenario-operation'].value,fixture.snapshot.purchase.customer.kind==='returning'?'prior_orders':'line_count');
+assert.equal(elements['#compare-scenario'].disabled,true);
 assert.equal(vm.runInContext('Object.isFrozen(scenarioBaseline.purchase.purchase)',context),true);
 elements['#scenario-operation'].value=fixture.operation;context.scenarioOperationChanged();
 assert.equal(elements['#scenario-category'].disabled,false);
@@ -335,7 +451,7 @@ assert.deepEqual(JSON.parse(posted.body).baseline,fixture.snapshot.purchase);
 resolver({response:{ok:true},data:fixture.result});await action;
 assert.equal(elements['#scenario-result'].hidden,false);
 assert.match(elements['#scenario-delta'].textContent,/percentage points/);
-assert.equal(elements['#scenario-representation'].textContent.includes('Raw category changed'),!fixture.result.representation_changed);
+assert.equal(elements['#scenario-representation'].textContent.includes('inputs used by the return model unchanged'),!fixture.result.representation_changed);
 action=context.compareScenario();const cancelledSignal=posted.signal;
 context.scenarioCategoryChanged(); // Replacement edit during request.
 assert.equal(cancelledSignal.aborted,true);
@@ -364,7 +480,7 @@ elements['#scenario-operation'].value='identity';context.scenarioOperationChange
 assert.equal(elements['#scenario-terms'].disabled,true);
 assert.equal(elements['#compare-scenario'].disabled,false);
 action=context.compareScenario();resolver({response:{ok:true},data:fixture.identity});await action;
-assert.match(elements['#scenario-representation'].textContent,/Identity control/);
+assert.match(elements['#scenario-crossing'].textContent,/decision stayed the same/);
 action=context.compareScenario();
 resolver({response:{ok:false,status:409},data:{error:{message:'Run a fresh prediction'}}});await action;
 assert.equal(elements['#scenario-result'].hidden,true);

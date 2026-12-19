@@ -38,7 +38,7 @@ def require_new_output(path):
 
 
 def write_atomic(path, write):
-    """Publish a complete output exclusively using a same-directory hard link.
+    """Publish a complete output exclusively from a same-directory temporary file.
 
     Parameters:
         path: Destination Path; its parent directory is created if needed.
@@ -49,10 +49,9 @@ def write_atomic(path, write):
         None; creates path only when absent and removes the temporary file.
 
     Notes:
-        Linking publishes complete bytes without a replace/check race on Windows
-        and POSIX filesystems supporting hard links. Unsupported filesystems fail
-        closed; there is no overwrite fallback. Abrupt termination may leave a
-        temporary file. This is atomic visibility, not power-loss durability.
+        Windows rename rejects an existing destination. POSIX uses a hard link
+        to get the same no-overwrite behavior. Abrupt termination may leave a
+        temporary file.
     """
     path = require_new_output(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,13 +60,16 @@ def write_atomic(path, write):
     try:
         write(temporary_path)
         try:
-            os.link(temporary_path, path)
+            if os.name == "nt":
+                os.rename(temporary_path, path)
+            else:
+                os.link(temporary_path, path)
         except FileExistsError as error:
             raise FileExistsError(f"Output appeared before publication: {path}. Refusing to overwrite; choose a new --output path.") from error
         except OSError as error:
             raise OSError(error.errno,
-                "Exclusive publication requires hard-link support and permission on the output filesystem; "
-                "no overwrite fallback was attempted. Choose a supported local output directory", str(path)) from error
+                "Could not publish output exclusively; no overwrite fallback was attempted. "
+                "Choose a writable local output directory", str(path)) from error
     finally:
         temporary_path.unlink(missing_ok=True)
 

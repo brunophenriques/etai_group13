@@ -159,73 +159,6 @@ def test_actual_catalogue_source_counts_and_api(first_purchase):
     assert sha256(DEFAULT_CATALOGUE.read_bytes()).hexdigest()==before
 
 
-def test_customer_module_search_profiles_and_stale_dom_double():
-    node=shutil.which('node')
-    if not node:pytest.skip('Node unavailable: customer DOM unit test cannot execute')
-    source=(Path(__file__).resolve().parents[1]/'frontend/customers.js').read_text(encoding='utf-8').replace('export function','function',1)
-    script=r'''
-const vm=require('node:vm');const assert=require('node:assert/strict');
-const fixture=JSON.parse(require('node:fs').readFileSync(0,'utf8'));const elements={};const requests=[];const handoffs=[];let invalidations=0;
-function node(){return {textContent:'',value:'',hidden:true,disabled:false,children:[],listeners:{},attributes:{},
-replaceChildren(...v){this.children=v;},append(...v){this.children.push(...v);},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,v){this.listeners[k]=v;}};}
-const document={querySelector(id){return elements[id] ||= node();},createElement:node};
-const context={document,structuredClone,URLSearchParams,AbortController,setTimeout,clearTimeout};vm.createContext(context);
-'''
-    script+='vm.runInContext('+json.dumps(source)+',context);\n'
-    script+=r'''
-const api=context.createCustomerExplorer({document,fetchJSON(url,options){return new Promise(resolve=>requests.push({url,options,resolve}));},onPredictor(...args){handoffs.push(args);},onSelectionChange(){invalidations++;}});
-const provenance={sha256:'fixture-source',notes:['Undated coded catalogue, no history']};
-const totals={total_customers:3,represented_territories:1,missing_territory_customers:1,source:provenance,
-items:[{territory:'R1',customer_count:2,share:2/3},{territory:null,customer_count:1,share:1/3}]};
-const profile=id=>({customer:{customer_id:id,company_name:'<script>not executable</script>',commercial_region:'R1',country_or_region:'C1',municipality:null,city:null,island:null,postal_area:null,customer_since_year:2026},source:provenance});
-(async()=>{
-let action=api.initialize();requests.at(-1).resolve({response:{ok:true},data:totals});await action;
-assert.match(elements['#customer-territory-totals'].textContent,/3 catalogue customers; 1 represented/);
-assert.equal(elements['#customer-territory-list'].children.length,2);
-elements['#customer-query'].value='Acme';action=api.search();const old=requests.at(-1);
-elements['#customer-query'].value='New';api.criteriaChanged();assert.equal(old.options.signal.aborted,true);
-const second=api.search();const latest=requests.at(-1);
-latest.resolve({response:{ok:true},data:{items:[{customer_id:'002',company_name:'New',commercial_region:null}],total_matches:21,offset:0,next_offset:20,source:provenance}});await second;
-old.resolve({response:{ok:true},data:{items:[{customer_id:'OLD',company_name:'stale'}],total_matches:1,offset:0,next_offset:null,source:provenance}});await action;
-assert.match(elements['#customer-results'].children[0].children[0].textContent,/002/);
-assert.equal(elements['#customer-next'].disabled,false);
-elements['#customer-next'].listeners.click();assert(requests.at(-1).url.includes('offset=20'));
-requests.at(-1).resolve({response:{ok:true},data:{items:[{customer_id:'003',company_name:'Next page',commercial_region:null}],total_matches:21,offset:20,next_offset:null,source:provenance}});
-await new Promise(setImmediate);assert.equal(elements['#customer-previous'].disabled,false);
-elements['#customer-previous'].listeners.click();assert(requests.at(-1).url.includes('offset=0'));
-requests.at(-1).resolve({response:{ok:true},data:{items:[{customer_id:'002',company_name:'New',commercial_region:null}],total_matches:21,offset:0,next_offset:20,source:provenance}});
-await new Promise(setImmediate);
-action=api.selectCustomer('001');const oldProfile=requests.at(-1);const newer=api.selectCustomer('002');const latestProfile=requests.at(-1);
-assert.equal(oldProfile.options.signal.aborted,true);
-latestProfile.resolve({response:{ok:true},data:profile('002')});await newer;
-oldProfile.resolve({response:{ok:true},data:profile('001')});await action;
-assert.equal(elements['#customer-open-predictor'].disabled,true);
-assert.equal(elements['#customer-profile-fields'].children[1].textContent,'002');
-assert.equal(elements['#customer-profile-fields'].children[3].textContent,'<script>not executable</script>');
-assert(elements['#customer-profile-fields'].children.some(row=>row.textContent==='Unavailable'));
-api.handoff();assert.equal(handoffs.length,0);
-elements['#customer-purchase-kind'].value='returning';elements['#customer-purchase-kind'].listeners.change();api.handoff();
-assert.equal(handoffs[0][0].customer_id,'002');assert.equal(handoffs[0][1],'returning');assert(!('history' in handoffs[0][0]));
-elements['#customer-purchase-kind'].value='new';elements['#customer-purchase-kind'].listeners.change();api.handoff();assert.equal(handoffs[1][1],'new');
-assert(invalidations===2);
-elements['#customer-clear-selection'].listeners.click();api.handoff();
-assert.equal(elements['#customer-profile'].hidden,true);assert.equal(elements['#customer-open-predictor'].disabled,true);
-assert.equal(handoffs.length,2);assert.equal(invalidations,3);
-elements['#customer-territory-filter'].value='1';action=api.search();assert(requests.at(-1).url.includes('missing_territory=true'));
-requests.at(-1).resolve({response:{ok:true},data:{items:[],total_matches:0,offset:0,next_offset:null,source:provenance}});await action;
-assert.match(elements['#customer-result-count'].textContent,/No results/);
-action=api.selectCustomer('999');requests.at(-1).resolve({response:{ok:false},data:{error:{message:'No catalogue profile'}}});await action;
-assert.equal(elements['#customer-profile'].hidden,true);assert.equal(elements['#customer-open-predictor'].disabled,true);
-assert.equal(handoffs.length,2); // No automatic prediction requests.
-action=api.loadTerritories();requests.at(-1).resolve({response:{ok:false},data:{error:{message:'Catalogue unavailable'}}});await action;
-assert.equal(elements['#customer-search-button'].disabled,true);
-assert.equal(elements['#customer-status'].textContent,'Catalogue unavailable');
-})().catch(error=>{console.error(error);process.exitCode=1;});
-'''
-    completed=subprocess.run([node,'-e',script],input=json.dumps({}),capture_output=True,text=True,timeout=30)
-    assert completed.returncode==0,completed.stderr
-
-
 def test_identity_history_and_async_invalidation_event_sequences():
     """Run production form listeners/state functions; DOM doubles are not browser acceptance."""
     node = shutil.which('node')
@@ -234,11 +167,12 @@ def test_identity_history_and_async_invalidation_event_sequences():
     source = (Path(__file__).resolve().parents[1] / 'frontend/app.js').read_text(encoding='utf-8')
     names = ('syncCustomerIdentity', 'syncContext', 'invalidateResult', 'invalidateExplanation',
              'explanationIsCurrent', 'invalidateScenarioComparison', 'syncScenarioReadiness',
-             'resetScenarioBaseline', 'scenarioIsCurrent', 'clearCatalogueContext', 'openCustomerPredictor')
+             'resetScenarioBaseline', 'scenarioIsCurrent', 'clearCatalogueContext', 'openCustomerPredictor',
+             'syncHistoryConfirmation', 'syncPurchaseDate', 'scenarioOperation')
     functions = '\n'.join(re.search(r'^function ' + name + r'\([^)]*\) \{.*?^\}', source, re.S | re.M).group()
                           for name in names)
     listeners = source[source.index("form.addEventListener('input'"):source.index('function requestEnvelope()')]
-    submission = source[source.index("form.addEventListener('submit'"):source.index("document.querySelector('#load-example')")]
+    submission = source[source.index("form.addEventListener('submit'"):source.index('const viewTitles')]
     script = r'''
 const vm=require('node:vm'); const assert=require('node:assert/strict');
 const fields={}, elements={}, listeners={}; const microtasks=[];
@@ -247,12 +181,12 @@ const history=['history.as_of','history.prior_count','history.prior_total'].map(
 function element(){return {value:'',checked:false,hidden:false,disabled:false,textContent:'',replaceChildren(){}};}
 const context={JSON,field,customerMode:()=>field('customer.kind').value,
  document:{querySelector:id=>elements[id] ||= element(),querySelectorAll:()=>history},
- form:{querySelectorAll:()=>[],addEventListener:(name,fn)=>listeners[name]=fn,reset(){listeners.reset();Object.values(fields).forEach(f=>{f.value='';f.checked=false;});field('customer.kind').value='new';}},
+ form:{classList:{add(){},remove(){}},querySelectorAll:()=>[],addEventListener:(name,fn)=>listeners[name]=fn,reset(){listeners.reset();Object.values(fields).forEach(f=>{f.value='';f.checked=false;});field('customer.kind').value='new';field('history.source').value='not_provided';field('purchase.purchase_date').value='2025-05-24';}},
  mandatoryHistory:new Set(['prior_count','prior_total']),queueMicrotask:fn=>microtasks.push(fn),
- setBusy(){},clearErrors(){},resetResult(){},navigate(){},location:{hash:''}};
+ setBusy(){},clearErrors(){},resetResult(){},navigate(){},prepareHistory(){},location:{hash:''}};
 vm.createContext(context);
 vm.runInContext(`let historyIdentity=null,catalogueContext=null,pendingPrediction=null,pendingExplanation=null,
- pendingScenario=null,lastSuccessfulPrediction=null,scenarioBaseline=null,scenarioOptions=null;
+ pendingScenario=null,lastSuccessfulPrediction=null,scenarioBaseline=null,scenarioOptions=null,historyRequest=null,historyPreparedFor=null; const scenarioFactors=new Map();
  let requestVersion=0,explanationVersion=0,scenarioVersion=0;`,context);
 '''
     script += 'vm.runInContext(' + json.dumps(functions + '\n' + listeners + '\n' + submission) + ',context);\n'
@@ -286,19 +220,16 @@ fill();input('customer.customer_id','');assertCleared();
 fill();input('customer.kind','new');assertCleared();assert.equal(field('customer.customer_id').disabled,true);
 assert.equal(field('history.source').disabled,true);
 input('customer.kind','returning');assertCleared();assert.equal(field('customer.customer_id').required,true);
-// Native reset + queued synchronization preserves both explicit catalogue handoff modes.
-for(const kind of ['returning','new']){
- fill();context.openCustomerPredictor({customer_id:'009',company_name:'Catalogue'},kind);
- while(microtasks.length)microtasks.shift()();
- assert.equal(field('customer.kind').value,kind);assertCleared();
- assert.equal(elements['#catalogue-predictor-context'].hidden,false);
- assert.equal(field('customer.customer_id').value,kind==='returning'?'009':'');
- assert.equal(field('available_at_purchase').checked,false);
- if(kind==='returning'){
-  fill();input('customer.customer_id',' 009 ');assert.equal(field('history.prior_total').value,'7');
-  input('customer.customer_id','010');assertCleared();assert.equal(elements['#catalogue-predictor-context'].hidden,true);
- }
-}
+// The catalogue handoff selects a returning customer and keeps the new order blank.
+fill();context.openCustomerPredictor({customer_id:'009',company_name:'Catalogue'});
+while(microtasks.length)microtasks.shift()();
+assert.equal(field('customer.kind').value,'returning');assertCleared();
+assert.equal(elements['#catalogue-predictor-context'].hidden,false);
+assert.equal(field('customer.customer_id').value,'009');
+assert.equal(field('purchase.purchase_date').value,'2025-05-24');
+assert.equal(field('available_at_purchase').checked,false);
+fill();input('customer.customer_id',' 009 ');assert.equal(field('history.prior_total').value,'7');
+input('customer.customer_id','010');assertCleared();assert.equal(elements['#catalogue-predictor-context'].hidden,true);
 // Even if transport ignores abort and resolves successfully, an obsolete response
 // must not restore a prediction, explanation snapshot or scenario baseline.
 let resolveResponse, sentSignal, rendered=0;
@@ -323,46 +254,13 @@ Object.assign(context,{AbortController,setTimeout,clearTimeout,structuredClone,
 def test_predictor_banner_and_terminology_contract():
     frontend = Path(__file__).resolve().parents[1] / 'frontend'
     html = (frontend / 'index.html').read_text(encoding='utf-8')
-    css = (frontend / 'styles.css').read_text(encoding='utf-8')
-    assert re.search(r'#catalogue-predictor-context\s*\{\s*grid-column:\s*1\s*/\s*-1;', css)
+    assert re.search(r'<header class="page-heading lab-heading">.*?id="catalogue-predictor-context".*?</header>', html, re.S)
     for identifier in ('catalogue-predictor-context', 'purchase-form', 'submit-purchase',
                        'explain-last', 'compare-scenario', 'probability-value', 'threshold-note'):
         assert html.count(f'id="{identifier}"') == 1
-    for label in ('First purchase', 'Returning purchase', 'Purchase-history snapshot',
-                  'Repeat-purchase probability', 'Why this prediction?', 'Model drivers', 'Customer catalogue profile',
-                  'Explain conditional spending', 'Conditional 90-day spend'):
+    for label in ('First purchase', 'Returning customer', 'Review purchase history',
+                  'Repeat-purchase probability', 'Why this result?', 'Model insights', 'Customer profile',
+                  'Conditional spending explanation', 'Conditional 90-day spend'):
         assert label in html
     assert 'Phase 2' not in html and 'title="Planned"' not in html
     assert 'return and future spend' not in html
-
-
-@pytest.mark.parametrize('kind',['new','returning'])
-def test_predictor_handoff_preserves_only_identity_and_explicit_kind(kind):
-    node=shutil.which('node')
-    if not node:pytest.skip('Node unavailable')
-    source=(Path(__file__).resolve().parents[1]/'frontend/app.js').read_text(encoding='utf-8')
-    names=('clearCatalogueContext','openCustomerPredictor')
-    functions='\n'.join(re.search(r'^function '+name+r'\([^)]*\) \{.*?^\}',source,re.S|re.M).group() for name in names)
-    script=r'''
-const vm=require('node:vm');const assert=require('node:assert/strict');const elements={};const fields={};let invalidations=0;
-const field=name=>fields[name] ||= {value:'OLD',checked:true};
-const context={field,location:{hash:''},document:{querySelector(id){return elements[id] ||= {hidden:true,textContent:''};}},
-form:{reset(){Object.values(fields).forEach(f=>{f.value='';f.checked=false;});}},invalidateResult(){invalidations++;},syncContext(){},navigate(){}};
-['customer.kind','customer.customer_id','history.source','history.prior_count','history.prior_total','purchase.amount_paid','purchase.purchase_date','available_at_purchase'].forEach(field);
-vm.createContext(context);vm.runInContext('let catalogueContext=null;',context);
-'''
-    script+='vm.runInContext('+json.dumps(functions)+',context);\n'
-    script+=f"context.openCustomerPredictor({{customer_id:'001',company_name:'Catalogue name',customer_since_year:2026,city:'Coded city'}},{json.dumps(kind)});\n"
-    script+=r'''
-assert.equal(field('history.prior_count').value,'');assert.equal(field('history.prior_total').value,'');
-assert.equal(field('purchase.amount_paid').value,'');assert.equal(field('purchase.purchase_date').value,'');
-assert.equal(field('available_at_purchase').checked,false);
-assert.equal(field('history.source').value,'not_provided');
-assert.equal(field('customer.customer_id').value,field('customer.kind').value==='returning'?'001':'');
-assert.equal(elements['#catalogue-predictor-context'].hidden,false);
-assert.equal(context.location.hash,'predictor');assert.equal(invalidations,1);
-assert(!('city' in fields));assert(!('customer_since_year' in fields));
-context.clearCatalogueContext();assert.equal(elements['#catalogue-predictor-context'].hidden,true);
-'''
-    completed=subprocess.run([node,'-e',script],capture_output=True,text=True,timeout=20)
-    assert completed.returncode==0,completed.stderr

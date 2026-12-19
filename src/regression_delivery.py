@@ -165,7 +165,7 @@ def predict(config, delivery, classifier, regression, output, returners=None):
     classifier_name = delivery["classification_model"]
     if classifier.model_name != classifier_name:
         raise ValueError("Classification artifact does not match configured model")
-    threshold = float(config["classification_delivery"]["finalists"]["models"][classifier_name]["threshold"])
+    threshold = float(classifier.config["modeling"]["evaluation"]["classification_threshold"])
     if not 0 <= threshold <= 1:
         raise ValueError("Classification threshold must be between zero and one")
     probability = np.asarray(classifier.predict(test), dtype=float)
@@ -194,7 +194,7 @@ def main():
     parser.add_argument("--classifier", type=Path, help="Classification artifact path")
     parser.add_argument("--classifier-sha256", help="Independently trusted Classification artifact hash")
     parser.add_argument("--output", type=Path, help="New all-ID CSV path")
-    parser.add_argument("--returners-output", type=Path, help="Optional new returners-only CSV path")
+    parser.add_argument("--returners-output", type=Path, help="Override the configured returners-only CSV path")
     args = parser.parse_args()
     config, delivery = resolve_config(load_config())
     model = args.model or path_from_root(delivery["model_file"])
@@ -214,6 +214,8 @@ def main():
         returners = args.returners_output or (path_from_root(delivery["returners_file"]) if delivery.get("returners_file") else None)
         result = predict(config, delivery, classifier, regression, output, returners)
         print(f"Published {len(result)} rows to {output}")
+        if returners is not None:
+            print(f"Published {result.repeat_purchase_90d.sum()} predicted returners to {returners}")
 
 
 if __name__ == "__main__":

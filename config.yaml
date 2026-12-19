@@ -1007,7 +1007,7 @@ regression:
     manifest_file: webapp/regression_manifest.json
     classification_model: logistic_regression
     classification_model_file: models/classification_finalists_logistic_regression.joblib
-    classification_sha256: 28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7
-    regression_sha256: 5bf21c88d91bd653dd54dd1f8322a19b232c11cddc65e0ed7f14c61d4ff6ce95
+    classification_sha256: e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1
+    regression_sha256: 5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de
     combined_file: results/combined_delivery.csv
-    returners_file: null
+    returners_file: results/regression_returners.csv
