@@ -223,7 +223,7 @@ RMSE of the tuned models minus the default (negative means that tuning helped):
 
 Tuning confirms that the models are tied within the noise: it does not change the ranking in a consistent way. **Lasso CV is the leading candidate** (RMSE, stability, behaviour in the most recent fold, interpretability); the tuned Random Forest is the alternative. The decision is confirmed on the 2024 holdout, used once, with RMSE as the deciding metric. CatBoost is no longer a strong candidate: its gain is inconsistent and it is outside the lectures.
 
-### 7.5 Additional tuning and overall comparison 
+### 7.5 Additional tuning and overall comparison
 
 Two gaps in the first tuning round were closed. First, Lasso CV and Ridge CV choose `alpha` with an ordinary 5-fold cross-validation (`cv: 5`), which ignores time order and the 90-day embargo used everywhere else; plain Lasso and Ridge were therefore added to `src.tune_regression`, with `alpha` searched on a log scale (Lasso 0.1–2,000, Ridge 0.01–10,000) on the same temporal inner folds as the tree models. Second, HistGradientBoosting (covered in the lectures and tuned in classification) was tuned with `learning_rate` 0.01–0.3, `max_iter` 50–500, `max_leaf_nodes` 4–31 and `min_samples_leaf` 10–100. All studies used 15 Optuna trials, with the configured defaults tried first.
 
@@ -254,7 +254,7 @@ Two gaps in the first tuning round were closed. First, Lasso CV and Ridge CV cho
 
 **Decision:** the leading candidate becomes **Lasso with `alpha` tuned on temporal folds** (`alpha` = 28.48 for the final model), replacing Lasso CV, with the tuned Random Forest as the alternative. It has the lowest RMSE, is the most stable across folds, is consistent with the temporal validation used in the rest of the pipeline and is easy to explain through its coefficients, like the regularized Logistic Regression chosen for classification. The choice is confirmed once on the 2024 holdout.
 
-### 7.6 Evaluation on the 2024 holdout 
+### 7.6 Evaluation on the 2024 holdout
 
 The final model was frozen in `regression_delivery` in `config.yaml` (Lasso, `alpha` = 28.48, chosen on the validation folds) and evaluated once on the 2024 holdout with `python -m src.evaluate_regression_holdout`. It was trained on the purchases before 2024 with the 90-day embargo (2,867 rows; feature selection kept 20 features).
 
@@ -289,7 +289,7 @@ Using the classifier to select returners lowers the error compared with predicti
 
 [Holdout results](../results/regression_holdout_2026-12-14_15-28-53/summary.txt)
 
-### 7.7 Delivery 
+### 7.7 Delivery
 
 `python -m src.regression_delivery train` fits the frozen model (`regression_delivery` in `config.yaml`: Lasso, `alpha` = 28.48) on every purchase whose 90-day target is known before the test period (3,425 returners with known spend, purchases through 15 February 2025), the same rule as the classification delivery. `python -m src.regression_delivery predict` loads the saved company classifier (Logistic Regression, threshold 0.425; trained with `python -m src.classification_delivery train --profile finalists --model logistic_regression`) to decide who returns, and the regressor predicts their spend.
 
