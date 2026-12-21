@@ -29,6 +29,8 @@
 
 ## 1. Final results at a glance
 
+The local final returners CSV, `results/regression/final_returners_predictions.csv`, contains 768 rows in sample order, with `ID,repeat_purchase_90d,spend_next_90d` as specified on page 4 of the assignment. It is Git-ignored pending distribution authorization and is therefore not available in a source-only clone. Saved-model inference reproduced the earlier returners reference byte for byte: all IDs and spending values matched. The inference used the previously approved Logistic artifact (SHA-256 `28776a6845a2f5af06ef9ad2dc2028edf643aa6eda8c4ab079f8354a014bc5c7`, threshold 0.425) and the main-branch Regression artifact (SHA-256 `5d9c9e69713fc133be7f5c9768610b65855a87cc5d4486658b30631747bfd0de`, alpha 100). The subsequently rebuilt Logistic artifact is pinned by the current manifest; its 986 decisions matched the earlier classifier and inference with the rebuilt model reproduced this CSV byte for byte. Lasso was not refitted.
+
 The selected model is **Lasso with alpha 100**. It estimates spending in EUR over the next 90 days **conditional on the customer returning**. In the combined application, Classification first predicts whether the customer returns; a predicted non-return has no spending prediction.
 
 The corrected temporal evaluation of the Lasso selection procedure gave the following results on **1,144 observed returner purchases across 2021?2023**:

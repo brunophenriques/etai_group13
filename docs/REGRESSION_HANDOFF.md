@@ -1,6 +1,6 @@
 # Regression team handoff and integration gates
 
-> Historical record: this document describes a past checkpoint. Consult the [defense guide](DEFENSE_GUIDE.md) for current navigation and status.
+> Historical record: this document describes a past checkpoint. Regression, combined inference and Regression SHAP have since been implemented; see the [Regression report](regression.md), [webapp setup](../webapp/README.md) and [defense guide](DEFENSE_GUIDE.md) for current status. The statements below describe the earlier planning state.
 
 Planning only. No Regression model, schema or prediction is invented here.
 Inspect/deliver the team's reviewed work explicitly; do not inspect or merge

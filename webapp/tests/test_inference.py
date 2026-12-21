@@ -314,7 +314,7 @@ const elements = {};
 function element() { return {textContent:'', children:[],
   replaceChildren(...items) {this.children=items;}, append(item) {this.children.push(item);} }; }
 const context = {document: {querySelector(id) { return elements[id] ||= element(); }, createElement: element},
-  setResult() {}};
+  setResult() {}, renderProbabilityGauge() {}, revealValue() {}};
 vm.createContext(context);
 '''
     script += "\n".join(functions)

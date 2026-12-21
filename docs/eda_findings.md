@@ -36,7 +36,7 @@
 - The target `repeat_purchase_90d` has **3,654 positives (55.92%)** and **2,880 negatives (44.08%)**. The classification labels are reasonably balanced; a majority-class baseline would be ~55.9% accuracy, although accuracy alone will not be sufficient to evaluate models.
 - Nonmissing `purchase_date` values span **11 July 2015 to 15 February 2025**. The rows are repeated *purchase occasions*, not independent customers.
 - The separate regression target, `spend_next_90d`, is known for **3,425** rows and missing for **3,109**. It is missing for **all 2,880 non-returners**, plus **229 returners**. This missingness is target-related, not ordinary missing predictor data. **Do not use `spend_next_90d` as a classification input.**
-- The notebook initially looked at the regression target: among its **3,425 observed positive values**, median spending was **985.74**, mean **1,921.53**, maximum **25,654.33**, indicating a right-skewed distribution. The full regression EDA remains a separate task.
+- The notebook initially looked at the regression target: among its **3,425 observed positive values**, median spending was **985.74**, mean **1,921.53**, maximum **25,654.33**, indicating a right-skewed distribution. For subsequent Regression analysis and its limitations, see the [Regression report](regression.md).
 
 ## 2. Data quality: findings we cannot ignore
 

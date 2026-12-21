@@ -1,8 +1,10 @@
 # Customer Intelligence — persistent development roadmap
 
-This is the development reference across Codex sessions. Read with [README.md](README.md)
-and the existing [defense guide](../docs/DEFENSE_GUIDE.md). Current implementation:
-**Phase 5 Customer Explorer and coded Territory Intelligence are implemented on
+> **Historical roadmap:** the phases and stop boundaries below describe earlier checkpoints. Regression, combined inference and Regression SHAP are implemented; consult [webapp setup](README.md), the [Regression report](../docs/regression.md) and the [submission checklist](../docs/SUBMISSION_CHECKLIST.md) for current status.
+
+This was the development reference across Codex sessions. Read with [README.md](README.md)
+and the existing [defense guide](../docs/DEFENSE_GUIDE.md). At that checkpoint,
+**Phase 5 Customer Explorer and coded Territory Intelligence were implemented on
 `bruno-etai-webapp`.** The user reports successful Predictor, Classification XAI
 and Scenario Lab manual browser testing; Customer Explorer browser review remains
 separate. The Phase 4 study was subsequently approved, executed and accepted,

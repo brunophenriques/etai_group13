@@ -10,6 +10,8 @@ See [integration and reproduction](docs/imputation.md), the executed
 
 ## Local commands for the integrated workflow
 
+The four ignored runtime files must be provisioned through a trusted, authorized channel: `models/classification_finalists_logistic_regression.joblib`, `models/regression_candidate.joblib`, `webapp/artifacts/classification_explanations.json` and `webapp/artifacts/regression_explanations.json`. The separate CatBoost model is `models/classification_finalists_catboost.joblib`. Verify their identities using the manifests and `python -B -m webapp.submission_check --json` after installation; a clean clone does not contain these files. The approved local regression CSV is also excluded pending distribution permission. Windows was checked locally; macOS setup remains unverified.
+
 Provision the four private app artifacts, the finalist CatBoost artifact for Kaggle batch prediction, and the matching train CSV from trusted sources. The current identities are recorded in the [Classification manifest](webapp/artifact_manifest.json), [Regression manifest](webapp/regression_manifest.json), and [submission inventory](webapp/submission_allowlist.json). A source-only clone lacks the private model and SHAP files. Use the exact runtime versions and choose new output destinations. A clean macOS installation has not been tested.
 
 Windows PowerShell, from the repository root:
@@ -62,7 +64,7 @@ The CatBoost prediction command uses the configured finalist artifact by default
 
 ## Project layout
 
-Start with the [official requirements audit](docs/REQUIREMENTS_AUDIT.md), [Classification results](docs/classification.md), [Regression results](docs/regression.md), [scientific evidence index](docs/SCIENTIFIC_EVIDENCE.md) and [defense guide](docs/DEFENSE_GUIDE.md). The integrated local application supports both saved models, conditional predictions and local/global SHAP; it is **not ready for final submission**. The official PDF and private runtime artifacts require reviewed access; a compact aggregate Regression evidence set is now portable. The local inventory covers the frozen profile and all four private artifact identities, while privacy, final distribution and clean external-clone checks remain open. The historical `log_clipped` behavior was restored and tested only with focused synthetic cases; see the audit before packaging.
+Start with the [official requirements audit](docs/REQUIREMENTS_AUDIT.md), [Classification results](docs/classification.md), [Regression results](docs/regression.md), [scientific evidence index](docs/SCIENTIFIC_EVIDENCE.md) and [defense guide](docs/DEFENSE_GUIDE.md). The application implements conditional predictions and local/global SHAP for both tasks. A compact aggregate Regression evidence set is portable; model provisioning, distribution authorization, final packaging and clean external-clone checks remain open. The historical `log_clipped` behavior was restored and tested only with focused synthetic cases; see the audit before packaging.
 
 For the proposed academic release, inspect the [content review](docs/RELEASE_CONTENT_REVIEW.md) and [file-by-file manifest](docs/RELEASE_MANIFEST.json). These are review records, not authorization to distribute private artifacts, customer rows or model outputs.
 
@@ -240,6 +242,8 @@ with a clone. Regression and combined terminal commands exist, while evidence, p
 
 
 ## Regression terminal delivery
+
+The locally reproduced `results/regression/final_returners_predictions.csv` contain 768 predicted returners in sample order. The file is ignored by Git pending distribution authorization, so it is available only in the provisioned local worktree. Its columns follow the assignment: `ID,repeat_purchase_90d,spend_next_90d`. See the [Regression report](docs/regression.md) for reproduction and artifact details.
 
 The operational profile is under `regression` in [config.yaml](config.yaml). It uses the approved Lasso alpha 100 and Logistic Regression threshold 0.425. The frozen [historical profile](regression_training.yaml) remains available for reproduction. Inspect and update trusted SHA-256 values when intentionally using different input data or artifacts.
 

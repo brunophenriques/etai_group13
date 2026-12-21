@@ -4,6 +4,13 @@ The authoritative [requirements audit](REQUIREMENTS_AUDIT.md) links the original
 
 The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [proposed manifest](RELEASE_MANIFEST.json) classify the current inventory, privacy decisions and platform instructions. The manifest is a review snapshot, not an authorized bundle.
 
+## Final local verification (21 December 2026)
+
+- **Classification:** rebuilt finalist Logistic (threshold 0.425) and CatBoost (threshold 0.450) each reproduce all 986 historical IDs and decisions. CatBoost remains the chosen Kaggle candidate; the account receipt must be confirmed separately.
+- **Regression:** the approved Lasso alpha 100 is unchanged. The rebuilt Logistic and saved Lasso produce 768 returners, with the local output byte-identical to the prior reference. The assignment requires `ID,repeat_purchase_90d,spend_next_90d` for returners.
+- **Runtime:** local Windows preflight and loopback API report both models and all four SHAP capabilities available; new and returning purchase and explanation endpoints were exercised. Clean-clone installation, macOS and browser acceptance remain to be verified.
+- **Final submission:** approve recipients and distribution of datasets, models, references and row-level results, then inspect the extracted ZIP and verify the Kaggle receipt and repository destination. Preflight is an inventory, not distribution authorization.
+
 ## Related Source Files
 
 | File | Responsibility | Key functions / classes |
@@ -17,9 +24,10 @@ The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [pr
 - **Submission inventory:** the updated allowlist explicitly includes the Regression profile, portable aggregate evidence and two exact private Regression artifacts. A local read-only inventory reports four matching runtime hashes; it does not authorize distribution or replace extracted-bundle testing. The pre-existing Classification inventory still includes tracked historical `results/`, including row-level prediction and submission CSVs: every historical result is marked for human distribution review, not approved for release.
 - **Scientific evidence:** the [portable aggregate set](../scientific_evidence/regression/README.md) includes original source fingerprints, corrected outer-fold summaries and the Phase 8J/9H records. Full originals remain in the audit worktree; review the derived subset and permissions before release.
 - **Historical log transform:** restored to match the reviewed `log_clipped` fit/inverse/range behavior and checked with focused synthetic tests. The full historical comparison has not been rerun.
+- **Regression output:** the local returners CSV, `results/regression/final_returners_predictions.csv`, reproduces the saved reference byte for byte. It is ignored pending distribution approval. The rebuilt Logistic model reproduced all 986 historical decisions, and its combined inference reproduced this file byte for byte.
 - **Privacy:** agree rights and recipients for training data, fitted models and SHAP references; fitted state includes historical customer information and aggregate reference information. The statement of hashes does not authorize distribution.
 - **External clone:** source-only Git excludes four needed private artifacts. Verify trusted provisioning and exact versions on a clean Windows and a clean macOS machine, then test the final extracted bundle. No macOS execution has been established.
-- **Kaggle and GitHub:** the team selected finalist CatBoost for Kaggle and finalist Logistic Regression for the app and Regression gate. Regenerate the CatBoost CSV from a trusted fit and confirm all 986 IDs and decisions against the recorded finalist CSV. Confirm the account receipt, GitHub destination and permissions separately. For the company workflow, the saved Logistic model controls which IDs appear in the official returners-only Regression CSV.
+- **Kaggle and GitHub:** the team selected finalist CatBoost for Kaggle and finalist Logistic Regression for the app and Regression gate. A prior Windows refit reportedly reproduced all 986 CatBoost IDs and decisions; verify the trusted artifact and output in the final environment. Confirm the account receipt, GitHub destination and permissions separately. For the company workflow, the saved Logistic model controls which IDs appear in the official returners-only Regression CSV.
 - **Configuration:** assess whether hard-coded model identities, approved alpha/grid, threshold and reference cohort, together with separate frozen profiles, meet the PDF's requirement that choices be configurable without editing code.
 - **Academic references:** verify external claims and cite appropriate peer-reviewed sources. Do not cite an LLM; remove or substantiate claims whose source cannot be established. Test labels are unavailable, so no final competition-test Regression RMSE/MAE/R2 can be claimed.
 
