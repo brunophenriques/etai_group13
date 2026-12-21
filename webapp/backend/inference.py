@@ -123,7 +123,7 @@ class ClassificationService:
             from sklearn.exceptions import InconsistentVersionWarning
 
             payload = self.path.read_bytes()
-            if sha256(payload).hexdigest() != "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1":
+            if sha256(payload).hexdigest() != "c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88":
                 raise ValueError("Classifier artifact hash mismatch")
             with warnings.catch_warnings():
                 warnings.simplefilter("error", InconsistentVersionWarning)

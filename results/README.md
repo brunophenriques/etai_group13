@@ -1,4 +1,6 @@
-# Classification result inventory
+# Results inventory
+
+The local Regression returners deliverable, `results/regression/final_returners_predictions.csv`, contains 768 predicted returners and is Git-ignored pending distribution authorization. See the [Regression report](../docs/regression.md) for schema and verification.
 
 Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12).
 Local conditional Regression and model-specific SHAP are implemented; production deployment and approved artifact distribution remain open. This inventory documents existing evidence; it does not regenerate runs.

@@ -76,8 +76,8 @@
       "path": "config.yaml",
       "required": true,
       "hash_mode": "lf",
-      "sha256": "69cc8093a9e05fd544d9093e56ae377c7f58dfcfca9860755a6f80b5db121005",
-      "size_bytes": 26333,
+      "sha256": "c5fdc795d4189788ef4eb659cd23a67f46e4d43c455c3211aff52f5be0d985c0",
+      "size_bytes": 26361,
       "depends_on": [],
       "purpose": "Recorded configuration snapshot fingerprint; editable operational settings are validated separately."
     },
@@ -129,13 +129,13 @@
       "path": "models/classification_finalists_logistic_regression.joblib",
       "required": true,
       "hash_mode": "raw",
-      "sha256": "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
+      "sha256": "c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
       "size_bytes": 329068,
       "depends_on": [
         "train",
         "config"
       ],
-      "identity": "finalists/logistic_regression:sha256:e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
+      "identity": "finalists/logistic_regression:sha256:c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
       "generation_command": "python -B -m src.classification_delivery train --profile finalists --model logistic_regression",
       "generation_safety": "Create new output paths only. Never train at app startup.",
       "privacy": "Fitted donor history retains 6469 customer/date/category records; trusted academic distribution review required."
@@ -145,21 +145,21 @@
       "path": "webapp/artifacts/classification_explanations.json",
       "required": true,
       "hash_mode": "raw",
-      "sha256": "579b37d486407c01d0e0c35f941db2eebdfe8fb14032f8322a5bd8fe6d5ca829",
+      "sha256": "527798b9eacb1ed57c8cff1e1c29313a3f173b450a01184afe4e9cf9313cac90",
       "size_bytes": 27107,
       "depends_on": [
         "classifier",
         "train"
       ],
-      "identity": "reference:sha256:3ed0b324927bf2822d19508ee0c248751da4af886cd42ecd290ba636d77832c6",
+      "identity": "reference:sha256:e59b2ddeaa97c94ad853d2d5c6068a97caa3e957f9a7e419096d7c0b3b4f4326",
       "generation_command": "python -B -m webapp.backend.explanations prepare",
       "generation_safety": "Separate approval; exclusive creation. Do not replace accepted reference.",
       "metadata": {
         "format_version": 1,
-        "model_sha256": "e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
+        "model_sha256": "c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
         "source_train_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
-        "global.model_id": "finalists/logistic_regression:sha256:e64c51f419d43854638f33b9ca1d09fc74ed6c17e0e79267afed59f896904ae1",
-        "global.reference_id": "reference:sha256:3ed0b324927bf2822d19508ee0c248751da4af886cd42ecd290ba636d77832c6",
+        "global.model_id": "finalists/logistic_regression:sha256:c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
+        "global.reference_id": "reference:sha256:e59b2ddeaa97c94ad853d2d5c6068a97caa3e957f9a7e419096d7c0b3b4f4326",
         "global.cohort.dataset_fingerprint": "4d54ceb9cefd74808d43525ffb71a84bf5d0b7ad8635c0e7a363fe34fb302033",
         "global.versions": {
           "python": "3.14.5",
@@ -217,7 +217,7 @@
       "required": false,
       "hash_mode": "raw",
       "size_bytes": 370575,
-      "sha256": "ebe89352c80ed330e79c09ea3832dd7960fe903401460f24fe5cf4a86fca2732",
+      "sha256": "ecf361369eb0eea3ae25b4c56991a25d82e035e2aa9758fbd6ad081212174dd8",
       "depends_on": [
         "train",
         "config"

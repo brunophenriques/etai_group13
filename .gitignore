@@ -30,3 +30,8 @@ Thumbs.db
 data/cache/
 /models/*.joblib
 /models/phase9h_reproduction*/
+
+# Local row-level Regression delivery pending distribution approval
+/results/regression/final_returners_predictions.csv
+
+/results/regression/local_submission_inventory.json
