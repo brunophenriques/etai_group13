@@ -357,7 +357,7 @@ def test_study_writer_synthetic_double_only(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("kind", ["new", "returning"])
 @pytest.mark.parametrize("operation", ["payment_type", "transport_method"])
-def test_frontend_actual_results_snapshot_and_stale_dom_double(actual_scenarios, first_purchase, returning, kind, operation):
+def test_frontend_actual_results_snapshot_and_stale_dom_double(actual_scenarios, first_purchase, returning, kind, operation, tmp_path):
     node = shutil.which("node")
     if not node: pytest.skip("Node unavailable: presentation unit test blocked")
     service = actual_scenarios
@@ -379,7 +379,7 @@ querySelector(selector){return elements[selector] ||= element();},
 attributes:{},setAttribute(k,v){this.attributes[k]=v;},replaceChildren(...v){this.children=v;},append(v){this.children.push(v);}};}
 let resolver;let posted;let calls=0;
 const fields={};
-const context={fixture,structuredClone,AbortController,setTimeout,clearTimeout,document:{querySelector(id){if(!elements[id]){elements[id]=element();elements[id].id=id.slice(1);}return elements[id];},createElement:element},
+const context={fixture,structuredClone,AbortController,setTimeout,clearTimeout,historyFields:[], renderProbabilityGauge(){}, revealValue(){}, document:{querySelector(id){if(!elements[id]){elements[id]=element();elements[id].id=id.slice(1);}return elements[id];},querySelectorAll(){return [];},createElement:element},
 field(name){return fields[name] ||= element();},
 fetchJSON(url,options){calls++;posted=options;return new Promise(resolve=>{resolver=resolve;});}};
 vm.createContext(context);
@@ -492,6 +492,8 @@ assert.equal(elements['#scenario-operation'].disabled,true); // Stale options ca
 assert(!fixture.source.includes('localStorage')&&!fixture.source.includes('sessionStorage'));
 })().catch(error=>{console.error(error);process.exitCode=1;});
 '''
-    completed = subprocess.run([node,"-e",script],input=json.dumps({"snapshot":snapshot,"result":result,
+    script_path = tmp_path / "scenario_test.cjs"
+    script_path.write_text(script, encoding="utf-8")
+    completed = subprocess.run([node, str(script_path)],input=json.dumps({"snapshot":snapshot,"result":result,
         "identity":identity,"operation":operation,"options":service.options().model_dump(mode="json"),"source":source}),capture_output=True,text=True,timeout=30)
     assert completed.returncode == 0,completed.stderr
