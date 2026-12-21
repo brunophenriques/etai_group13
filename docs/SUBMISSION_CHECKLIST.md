@@ -9,7 +9,7 @@ The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [pr
 - **Classification:** rebuilt finalist Logistic (threshold 0.425) and CatBoost (threshold 0.450) each reproduce all 986 historical IDs and decisions. CatBoost remains the chosen Kaggle candidate; the account receipt must be confirmed separately.
 - **Regression:** the approved Lasso alpha 100 is unchanged. The rebuilt Logistic and saved Lasso produce 768 returners, with the local output byte-identical to the prior reference. The assignment requires `ID,repeat_purchase_90d,spend_next_90d` for returners.
 - **Runtime:** local Windows preflight and loopback API report both models and all four SHAP capabilities available; new and returning purchase and explanation endpoints were exercised. Clean-clone installation, macOS and browser acceptance remain to be verified.
-- **Final submission:** approve recipients and distribution of datasets, models, references and row-level results, then inspect the extracted ZIP and verify the Kaggle receipt and repository destination. Preflight is an inventory, not distribution authorization.
+- **Final submission:** the project owner authorized inclusion of the deliverables; inspect the extracted ZIP and verify the Kaggle receipt and repository destination. Preflight is an inventory, not distribution authorization.
 
 ## Related Source Files
 
@@ -21,12 +21,12 @@ The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [pr
 
 ## Release blockers
 
-- **Submission inventory:** the updated allowlist explicitly includes the Regression profile, portable aggregate evidence and two exact private Regression artifacts. A local read-only inventory reports four matching runtime hashes; it does not authorize distribution or replace extracted-bundle testing. The pre-existing Classification inventory still includes tracked historical `results/`, including row-level prediction and submission CSVs: every historical result is marked for human distribution review, not approved for release.
+- **Submission inventory:** the project deliverables are authorized for inclusion. The read-only inventory checks artifact identities; its historical `distribution_authorized` field remains false and does not record the owner?s authorization. Inspect the extracted bundle separately.
 - **Scientific evidence:** the [portable aggregate set](../scientific_evidence/regression/README.md) includes original source fingerprints, corrected outer-fold summaries and the Phase 8J/9H records. Full originals remain in the audit worktree; review the derived subset and permissions before release.
 - **Historical log transform:** restored to match the reviewed `log_clipped` fit/inverse/range behavior and checked with focused synthetic tests. The full historical comparison has not been rerun.
-- **Regression output:** the local returners CSV, `results/regression/final_returners_predictions.csv`, reproduces the saved reference byte for byte. It is ignored pending distribution approval. The rebuilt Logistic model reproduced all 986 historical decisions, and its combined inference reproduced this file byte for byte.
-- **Privacy:** agree rights and recipients for training data, fitted models and SHAP references; fitted state includes historical customer information and aggregate reference information. The statement of hashes does not authorize distribution.
-- **External clone:** source-only Git excludes four needed private artifacts. Verify trusted provisioning and exact versions on a clean Windows and a clean macOS machine, then test the final extracted bundle. No macOS execution has been established.
+- **Regression output:** the local returners CSV, `results/regression/final_returners_predictions.csv`, reproduces the saved reference byte for byte. It is included in the repository. The rebuilt Logistic model reproduced all 986 historical decisions, and its combined inference reproduced this file byte for byte.
+- **Distribution:** the project owner authorized inclusion of project deliverables in the public repository. Fitted state contains historical information.
+- **External clone:** the required runtime artifacts are included in Git. Verify exact versions on a clean Windows and a clean macOS machine, then test the final extracted bundle. No macOS execution has been established.
 - **Kaggle and GitHub:** the team selected finalist CatBoost for Kaggle and finalist Logistic Regression for the app and Regression gate. A prior Windows refit reportedly reproduced all 986 CatBoost IDs and decisions; verify the trusted artifact and output in the final environment. Confirm the account receipt, GitHub destination and permissions separately. For the company workflow, the saved Logistic model controls which IDs appear in the official returners-only Regression CSV.
 - **Configuration:** assess whether hard-coded model identities, approved alpha/grid, threshold and reference cohort, together with separate frozen profiles, meet the PDF's requirement that choices be configurable without editing code.
 - **Academic references:** verify external claims and cite appropriate peer-reviewed sources. Do not cite an LLM; remove or substantiate claims whose source cannot be established. Test labels are unavailable, so no final competition-test Regression RMSE/MAE/R2 can be claimed.
@@ -45,7 +45,7 @@ The approved Regression candidate uses alpha 100. Phase 9H reproduced its 34-fea
 
 ## Read-only and user-run checks
 
-From the integration repository in Windows PowerShell, with the approved locally provisioned web environment:
+From the integration repository in Windows PowerShell, with the project web environment:
 
 ```powershell
 $py = '.\webapp\.venv\Scripts\python.exe'
@@ -59,7 +59,7 @@ Preflight does not validate the Regression SHAP reference; check `/api/capabilit
 & $py -B -m pytest webapp/tests tests/test_classification_delivery.py tests/test_feature_selection.py tests/test_pipeline_integration.py tests/test_regression_protocol.py tests/test_regression_temporal_isolation.py tests/test_regression_rfecv.py tests/test_regression_training_readiness.py -q
 ```
 
-Some tests generate temporary outputs and synthetic fits; review any expensive test selection and permissions before running. For UI startup and optional browser acceptance see [webapp setup](../webapp/README.md); the browser script needs the untracked local `phase9b_baseline.json`, a specific Edge installation and provisioned artifacts. It is not a portable proof for a source-only clone.
+Some tests generate temporary outputs and synthetic fits; review any expensive test selection and permissions before running. For UI startup and optional browser acceptance see [webapp setup](../webapp/README.md); the browser script needs the untracked local `phase9b_baseline.json`, a specific Edge installation and the runtime artifacts. It is not a portable proof for a source-only clone.
 
 ## Packaging review after blockers are resolved
 

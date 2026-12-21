@@ -1,3 +1,5 @@
 # Generated aggregate SHAP metadata is reviewed separately from source commits.
 /artifacts/*.json
+!/artifacts/classification_explanations.json
+!/artifacts/regression_explanations.json
 /artifacts/scenario_lab/

@@ -7,3 +7,8 @@ scientific_evidence/regression/historical_model_comparison.txt -text whitespace=
 scientific_evidence/regression/historical_2024_summary.txt -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 scientific_evidence/regression/phase8j_manifest.json -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 scientific_evidence/regression/phase9h_verification.json -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+
+# Preserve approved prediction and reference bytes across platforms.
+results/regression/final_returners_predictions.csv -text whitespace=cr-at-eol
+webapp/artifacts/classification_explanations.json -text whitespace=cr-at-eol
+webapp/artifacts/regression_explanations.json -text whitespace=cr-at-eol

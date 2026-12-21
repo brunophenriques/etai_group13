@@ -1,6 +1,6 @@
 # Web application: Everything & Then Some More
 
-The webapp is the business-facing interface for 90-day repeat-purchase and conditional-spending models. For installation, private artifact paths, Windows and macOS commands, batch delivery and troubleshooting, start with the [root README](../README.md).
+The webapp is the business-facing interface for 90-day repeat-purchase and conditional-spending models. For installation, artifact paths, Windows and macOS commands, batch delivery and troubleshooting, start with the [root README](../README.md).
 
 ## Contents
 
@@ -12,7 +12,7 @@ The webapp is the business-facing interface for 90-day repeat-purchase and condi
 
 ## Start and check capabilities
 
-Use the single `webapp/.venv` environment and provision the exact private artifacts listed in the [root README](../README.md#required-files-and-deliverables). Run `python -B -m webapp.preflight --json` with that environment's Python, then start `uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000`. Open <http://127.0.0.1:8000>.
+Use the single `webapp/.venv` environment and use the artifacts included at the paths listed in the [root README](../README.md#required-files-and-deliverables). Run `python -B -m webapp.preflight --json` with that environment's Python, then start `uvicorn webapp.backend.main:app --host 127.0.0.1 --port 8000`. Open <http://127.0.0.1:8000>.
 
 The <http://127.0.0.1:8000/api/capabilities> endpoint reports Classification, Regression and each local/global explanation independently. Preflight checks model metadata and hashes; it does not validate the Regression SHAP reference. A missing or incompatible reference disables the corresponding explanation, not necessarily prediction. The [artifact manifest](artifact_manifest.json), [Regression manifest](regression_manifest.json) and [submission inventory](submission_allowlist.json) describe identities; they do not authorize distribution.
 
@@ -36,7 +36,7 @@ The saved Logistic pipeline uses threshold **0.425**; the Lasso candidate uses a
 
 [backend/main.py](backend/main.py) exposes the FastAPI routes. [backend/inference.py](backend/inference.py) validates input and loads the trusted Classification pipeline; [backend/regression.py](backend/regression.py) loads Regression, and [backend/combined.py](backend/combined.py) coordinates the gate. [Classification explanations](backend/explanations.py) and [Regression explanations](backend/regression_explanations.py) check their respective model and reference identities. The [frontend](frontend/index.html) is served by the same application.
 
-Customer profiles and activity use `Project_data/clientes.csv` and `Project_data/train.csv`. Academic batch inference uses `Project_data/test.csv` and sample-submission IDs. The reference cohorts and saved models may retain sensitive information and must be transferred only to authorized recipients. Inference reuses fitted preprocessing; it does not refit models from requests or let test rows provide one another's history.
+Customer profiles and activity use `Project_data/clientes.csv` and `Project_data/train.csv`. Academic batch inference uses `Project_data/test.csv` and sample-submission IDs. The project owner has authorized inclusion of the saved models and reference cohorts in this repository. Inference reuses fitted preprocessing; it does not refit models from requests or let test rows provide one another's history.
 
 ## Testing and limitations
 

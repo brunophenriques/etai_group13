@@ -27,8 +27,8 @@ Temporal validation uses earlier purchases and a 90-day label-maturity boundary.
 
 | Evidence | Result and scope |
 | --- | --- |
-| Classification | Logistic mean temporal validation F1 **0.7391** across 2020–2023. CatBoost's recorded finalist public Kaggle score was **0.80303**. [Details](docs/classification.md) |
-| Regression | Corrected nested selection: pooled RMSE **EUR 2,194.86**, MAE **EUR 1,297.14**, R² **0.4641**, on 1,144 observed-returner validation purchases in 2021–2023. [Details and limitations](docs/regression.md) |
+| Classification | Logistic mean temporal validation F1 **0.7391** across 2020â€“2023. CatBoost's recorded finalist public Kaggle score was **0.80303**. [Details](docs/classification.md) |
+| Regression | Corrected nested selection: pooled RMSE **EUR 2,194.86**, MAE **EUR 1,297.14**, RÂ² **0.4641**, on 1,144 observed-returner validation purchases in 2021â€“2023. [Details and limitations](docs/regression.md) |
 | Delivery reproduction | The rebuilt Logistic and CatBoost models each matched all **986** historical classification decisions. Logistic identifies **768** predicted returners; the Lasso returners output matched the earlier reference byte for byte. |
 
 Test spending labels are unavailable locally, so no independent test-set regression score is claimed. See the [scientific evidence index](docs/SCIENTIFIC_EVIDENCE.md) and [requirements audit](docs/REQUIREMENTS_AUDIT.md).
@@ -52,22 +52,16 @@ The **Everything & Then Some More** cockpit turns the project into a tool for ex
 
 ## Quick start: Windows
 
-Use PowerShell and Python **3.14.5**. The model and SHAP files are private and are not in a source-only clone. Obtain the exact files through an authorized channel before starting; the directory layout is listed [below](#required-files-and-deliverables). Check dataset permissions before sharing or redistributing any files.
+Use PowerShell and Python **3.14.5**. The approved models, SHAP references and Regression deliverable are included in the repository; their paths are listed [below](#required-files-and-deliverables).
 
 ```powershell
-git -c core.longpaths=true clone --branch submission/regression-recovery https://github.com/brunophenriques/etai_group13.git
+git -c core.longpaths=true clone https://github.com/brunophenriques/etai_group13.git
 cd etai_group13
 py -3.14 --version
 # The version must be Python 3.14.5.
 py -3.14 -m venv webapp/.venv
 $py = '.\webapp\.venv\Scripts\python.exe'
 & $py -m pip install -r webapp/requirements.txt
-# Supply an authorized folder with the same models/ and webapp/artifacts/ layout.
-$privateRoot = Read-Host 'Path to trusted private artifact folder'
-New-Item -ItemType Directory -Force models, webapp/artifacts | Out-Null
-$privateFiles = @('models/classification_finalists_logistic_regression.joblib', 'models/classification_finalists_catboost.joblib', 'models/regression_candidate.joblib', 'webapp/artifacts/classification_explanations.json', 'webapp/artifacts/regression_explanations.json')
-foreach ($file in $privateFiles) { if (Test-Path -LiteralPath $file) { throw "Destination already exists: $file" }; if (-not (Test-Path -LiteralPath (Join-Path $privateRoot $file))) { throw "Missing source: $file" } }
-foreach ($file in $privateFiles) { [System.IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $privateRoot $file)).Path, [System.IO.Path]::GetFullPath($file), $false) }
 & $py -m pip check
 & $py -B -m webapp.preflight --json
 & $py -B -m webapp.submission_check --json
@@ -83,29 +77,15 @@ $py = '.\webapp\.venv\Scripts\python.exe'
 
 ## Quick start: macOS
 
-Install Python **3.14.5** using an appropriate trusted Python distribution, then run the following in Terminal. These commands are documented equivalents; a clean macOS installation and inference have **not** been independently verified for this release. Provision the private files at the same relative paths as on Windows.
+Install Python **3.14.5** using an appropriate trusted Python distribution, then run the following in Terminal. These commands are documented equivalents; a clean macOS installation and inference have **not** been independently verified for this release. The required artifacts are included at the same relative paths as on Windows.
 
 ```bash
-git clone --branch submission/regression-recovery https://github.com/brunophenriques/etai_group13.git
+git clone https://github.com/brunophenriques/etai_group13.git
 cd etai_group13
 python3.14 --version
 # The version must be Python 3.14.5.
 python3.14 -m venv webapp/.venv
 webapp/.venv/bin/python -m pip install -r webapp/requirements.txt
-# Supply an authorized folder with the same models/ and webapp/artifacts/ layout.
-read -r -p "Path to trusted private artifact folder: " private_root
-mkdir -p models webapp/artifacts
-private_ok=1
-for file in models/classification_finalists_logistic_regression.joblib models/classification_finalists_catboost.joblib models/regression_candidate.joblib webapp/artifacts/classification_explanations.json webapp/artifacts/regression_explanations.json; do
-  if [ -e "$file" ] || [ ! -f "$private_root/$file" ]; then echo "Destination exists or source missing: $file"; private_ok=0; fi
-done
-if [ "$private_ok" = 1 ]; then
-  for file in models/classification_finalists_logistic_regression.joblib models/classification_finalists_catboost.joblib models/regression_candidate.joblib webapp/artifacts/classification_explanations.json webapp/artifacts/regression_explanations.json; do
-    cp -n "$private_root/$file" "$file"
-  done
-else
-  echo "No files copied; resolve the errors before continuing."
-fi
 webapp/.venv/bin/python -m pip check
 webapp/.venv/bin/python -B -m webapp.preflight --json
 webapp/.venv/bin/python -B -m webapp.submission_check --json
@@ -129,7 +109,7 @@ $py = '.\webapp\.venv\Scripts\python.exe'
 # Train new finalist pipelines, only when a new fit is intended.
 & $py -B -m src.classification_delivery train --profile finalists --model catboost --output models/new_catboost.joblib
 & $py -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/new_logistic.joblib
-# Predict with the separately provisioned saved pipelines; no training.
+# Predict with the included saved pipelines; no training.
 & $py -B -m src.classification_delivery predict --profile finalists --model catboost --output results/new_kaggle_catboost.csv
 & $py -B -m src.classification_delivery predict --profile finalists --model logistic_regression --output results/new_logistic.csv
 ```
@@ -140,7 +120,7 @@ macOS:
 # Train new finalist pipelines, only when a new fit is intended.
 webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model catboost --output models/new_catboost.joblib
 webapp/.venv/bin/python -B -m src.classification_delivery train --profile finalists --model logistic_regression --output models/new_logistic.joblib
-# Predict with the separately provisioned saved pipelines; no training.
+# Predict with the included saved pipelines; no training.
 webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model catboost --output results/new_kaggle_catboost.csv
 webapp/.venv/bin/python -B -m src.classification_delivery predict --profile finalists --model logistic_regression --output results/new_logistic.csv
 ```
@@ -157,7 +137,7 @@ Windows:
 $py = '.\webapp\.venv\Scripts\python.exe'
 # New fit only; keep approved files intact.
 & $py -B -m src.regression_delivery train --model models/new_lasso.joblib --manifest models/new_lasso.json
-# Saved-model inference, using provisioned artifacts and the configured hashes.
+# Saved-model inference, using included artifacts and the configured hashes.
 & $py -B -m src.regression_delivery predict --output results/new_combined.csv --returners-output results/new_regression_returners.csv
 ```
 
@@ -166,11 +146,11 @@ macOS:
 ```bash
 # New fit only; keep approved files intact.
 webapp/.venv/bin/python -B -m src.regression_delivery train --model models/new_lasso.joblib --manifest models/new_lasso.json
-# Saved-model inference, using provisioned artifacts and the configured hashes.
+# Saved-model inference, using included artifacts and the configured hashes.
 webapp/.venv/bin/python -B -m src.regression_delivery predict --output results/new_combined.csv --returners-output results/new_regression_returners.csv
 ```
 
-The combined file contains all 986 IDs with `ID,repeat_purchase_90d,spend_next_90d`; spend is blank for predicted non-returners. The assignment's returners-only file has the same columns and only decision-1 rows: the verified local run has 768. Outputs are rounded to cents. A local final copy is at `results/regression/final_returners_predictions.csv` when provisioned; it is ignored by Git pending distribution authorization. Use a new destination on each run. To predict with a new fitted model, supply its `--model`, matching `--manifest` and independently verified `--regression-sha256`; the app itself uses its pinned runtime artifacts.
+The combined file contains all 986 IDs with `ID,repeat_purchase_90d,spend_next_90d`; spend is blank for predicted non-returners. The assignment's returners-only file has the same columns and only decision-1 rows: the verified local run has 768. Outputs are rounded to cents. The [final returners CSV](results/regression/final_returners_predictions.csv) is included in Git. Use a new destination on each run. To predict with a new fitted model, supply its `--model`, matching `--manifest` and independently verified `--regression-sha256`; the app itself uses its pinned runtime artifacts.
 
 ## Using the application
 
@@ -194,23 +174,23 @@ The [Classification artifact manifest](webapp/artifact_manifest.json), [Regressi
 
 | File | Repository-relative path | Purpose | In Git? | Separate provisioning? | Workflow |
 | --- | --- | --- | --- | --- | --- |
-| Training data | `Project_data/train.csv` | Mature training history and SHAP cohort | Yes | Not in this clone; confirm rights before sharing | Training, application, explanations |
-| Test data | `Project_data/test.csv` | 986 later purchases | Yes | Not in this clone; confirm rights before sharing | Batch prediction |
-| Customer catalogue | `Project_data/clientes.csv` | Customer profiles and coded regions | Yes | Not in this clone; confirm rights before sharing | Webapp |
-| Sample submission | `Project_data/sample_submission.csv` | Expected IDs and order | Yes | Not in this clone; confirm rights before sharing | Batch prediction |
-| Logistic model | `models/classification_finalists_logistic_regression.joblib` | Return probability and gate | No | Yes | Webapp and Regression |
-| CatBoost model | `models/classification_finalists_catboost.joblib` | Classification competition model | No | Yes | Kaggle batch |
-| Lasso model | `models/regression_candidate.joblib` | Conditional spending | No | Yes | Webapp and Regression |
-| Classification SHAP reference | `webapp/artifacts/classification_explanations.json` | Local/global Classification explanations | No | Yes | Webapp explanations |
-| Regression SHAP reference | `webapp/artifacts/regression_explanations.json` | Local/global Regression explanations | No | Yes | Webapp explanations |
-| CatBoost CSV | `results/kaggle_submission_finalists_catboost.csv` | Recorded two-column candidate | Yes | No; review redistribution rights | Kaggle comparison/submission |
-| Returners CSV | `results/regression/final_returners_predictions.csv` | Local 768-row conditional-spend deliverable | No | Yes, if authorized; or generate locally | Regression delivery |
+| Training data | `Project_data/train.csv` | Mature training history and SHAP cohort | Yes | No | Training, application, explanations |
+| Test data | `Project_data/test.csv` | 986 later purchases | Yes | No | Batch prediction |
+| Customer catalogue | `Project_data/clientes.csv` | Customer profiles and coded regions | Yes | No | Webapp |
+| Sample submission | `Project_data/sample_submission.csv` | Expected IDs and order | Yes | No | Batch prediction |
+| Logistic model | `models/classification_finalists_logistic_regression.joblib` | Return probability and gate | Yes | No | Webapp and Regression |
+| CatBoost model | `models/classification_finalists_catboost.joblib` | Classification competition model | Yes | No | Kaggle batch |
+| Lasso model | `models/regression_candidate.joblib` | Conditional spending | Yes | No | Webapp and Regression |
+| Classification SHAP reference | `webapp/artifacts/classification_explanations.json` | Local/global Classification explanations | Yes | No | Webapp explanations |
+| Regression SHAP reference | `webapp/artifacts/regression_explanations.json` | Local/global Regression explanations | Yes | No | Webapp explanations |
+| CatBoost CSV | `results/kaggle_submission_finalists_catboost.csv` | Recorded two-column candidate | Yes | No | Kaggle comparison/submission |
+| Returners CSV | `results/regression/final_returners_predictions.csv` | 768-row conditional-spend deliverable | Yes | No | Regression delivery |
 
-A source-only clone does not contain fitted models or SHAP references. Provide the exact approved files via an authorized channel and check them against the manifests. Files already tracked in the repository are not automatically cleared for redistribution. The group must confirm the final Kaggle receipt and the distribution rights for the academic ZIP and repository.
+The approved artifacts and deliverables are included in the repository. Check their hashes against the manifests. The group must still confirm the final Kaggle receipt and inspect the submitted ZIP.
 
 ## Testing and verification
 
-After provisioning, use the same environment as above. Windows:
+Use the same environment as above. Windows:
 
 ```powershell
 $py = '.\webapp\.venv\Scripts\python.exe'
@@ -239,9 +219,9 @@ The local Windows run reported **120 passed, 3 skipped** in the focused suite. L
 | --- | --- |
 | Wrong Python version | Use exactly 3.14.5, recreate `webapp/.venv` and reinstall; the saved references check runtime versions. |
 | Dependency installation fails | Check the Python version, package access and platform-compatible wheels; resolve the reported dependency before starting. macOS has not been independently tested. |
-| Missing model | Obtain the exact saved file from the authorized provider and place it at the path above. A source-only clone cannot supply it. |
+| Missing model | Restore the tracked file from a trusted checkout and check its hash against the manifest. |
 | Hash mismatch | Compare the raw file hash with the trusted manifest; obtain the matching model/reference pair. Do not bypass the identity checks. |
-| Missing SHAP reference | Provision the corresponding reference and matching training data; restart and inspect `/api/capabilities`. |
+| Missing SHAP reference | Restore the tracked reference and matching training data; restart and inspect `/api/capabilities`. |
 | Port 8000 in use | Stop the existing server or launch with another free `--port`, then open that port. |
 | Windows path too long | Clone to a short path and use `git -c core.longpaths=true clone ...`, as in the Windows quick start. |
 | Output already exists | Choose a new `--output` / `--returners-output`; the delivery writers refuse overwrites. |

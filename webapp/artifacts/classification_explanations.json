@@ -1,0 +1,791 @@
+{
+  "format_version": 1,
+  "model_sha256": "c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
+  "source_train_sha256": "93963c048b6be0da2b932714e938961c087db6aa6144903fbb3042bbdb37e5b5",
+  "selected_features": [
+    "categorical__purchase_month_10",
+    "categorical__purchase_month_11",
+    "categorical__purchase_month_3",
+    "categorical__purchase_month_9",
+    "categorical__purchase_day_of_week_5",
+    "rare_categorical__transport_method_Maybe Tomorrow Delivery 11",
+    "rare_categorical__transport_method_Maybe Tomorrow Delivery 68",
+    "rare_categorical__salesperson_VLOOKUP Master 1",
+    "rare_categorical__salesperson_VLOOKUP Master 4",
+    "numeric__Total Imp_",
+    "numeric__days_since_previous_purchase",
+    "numeric__customer_tenure_days",
+    "numeric__prior_purchase_count",
+    "numeric__prior_total_spend",
+    "numeric__prior_std_purchase_value",
+    "numeric__prior_min_purchase_value",
+    "numeric__prior_max_purchase_value",
+    "numeric__prior_mean_gap_days",
+    "numeric__prior_std_gap_days",
+    "numeric__purchase_count_30d",
+    "numeric__spend_30d",
+    "numeric__purchase_count_90d",
+    "numeric__spend_90d",
+    "numeric__purchase_count_180d",
+    "numeric__spend_180d",
+    "numeric__purchase_count_365d",
+    "numeric__spend_365d",
+    "numeric__recency_ratio",
+    "numeric__purchases_per_year",
+    "numeric__recent_count_share",
+    "numeric__discount_pct",
+    "numeric__value_per_line",
+    "numeric__value_cv",
+    "numeric__avg_purchase_value_90d",
+    "numeric__avg_purchase_value_ratio",
+    "numeric__days_until_easter",
+    "numeric__days_until_christmas",
+    "numeric__purchase_year"
+  ],
+  "reference_means": [
+    0.10844870429534967,
+    0.14146254881079162,
+    0.13738019169329074,
+    0.06993255236066738,
+    0.5035498757543486,
+    0.044905928292509764,
+    0.025736599219027333,
+    0.6443024494142705,
+    0.2220447284345048,
+    0.4171833533628273,
+    0.44535143769968044,
+    0.03740972098368012,
+    0.4445479824872796,
+    0.47206814422856486,
+    0.24609132804845754,
+    0.8579153199745695,
+    0.2449397255071938,
+    0.1825034465369187,
+    0.20088503002648886,
+    0.6322328718494853,
+    1.3220114609434743,
+    0.33697195598154067,
+    0.6461950336465669,
+    0.7176961306354278,
+    0.42639716674881606,
+    0.6053425630102947,
+    0.4724574050789198,
+    0.6806980294720726,
+    0.6939842304279065,
+    0.14910561274642495,
+    0.30049318807594894,
+    1.608491502179306,
+    -0.04551650068031874,
+    1.0477471283428137,
+    5.195457371005073,
+    0.025723921091333236,
+    0.02809226919776255,
+    -0.13773517926872558
+  ],
+  "mapping": [
+    {
+      "feature_id": "categorical__purchase_month_10",
+      "group_id": "purchase_month",
+      "group_label": "Purchase month",
+      "label": "Purchase month: 10"
+    },
+    {
+      "feature_id": "categorical__purchase_month_11",
+      "group_id": "purchase_month",
+      "group_label": "Purchase month",
+      "label": "Purchase month: 11"
+    },
+    {
+      "feature_id": "categorical__purchase_month_3",
+      "group_id": "purchase_month",
+      "group_label": "Purchase month",
+      "label": "Purchase month: 3"
+    },
+    {
+      "feature_id": "categorical__purchase_month_9",
+      "group_id": "purchase_month",
+      "group_label": "Purchase month",
+      "label": "Purchase month: 9"
+    },
+    {
+      "feature_id": "categorical__purchase_day_of_week_5",
+      "group_id": "purchase_day_of_week",
+      "group_label": "Purchase weekday (Monday=0)",
+      "label": "Purchase weekday (Monday=0): 5"
+    },
+    {
+      "feature_id": "rare_categorical__transport_method_Maybe Tomorrow Delivery 11",
+      "group_id": "transport_method",
+      "group_label": "Transport method",
+      "label": "Transport method: Maybe Tomorrow Delivery 11"
+    },
+    {
+      "feature_id": "rare_categorical__transport_method_Maybe Tomorrow Delivery 68",
+      "group_id": "transport_method",
+      "group_label": "Transport method",
+      "label": "Transport method: Maybe Tomorrow Delivery 68"
+    },
+    {
+      "feature_id": "rare_categorical__salesperson_VLOOKUP Master 1",
+      "group_id": "salesperson",
+      "group_label": "Salesperson",
+      "label": "Salesperson: VLOOKUP Master 1"
+    },
+    {
+      "feature_id": "rare_categorical__salesperson_VLOOKUP Master 4",
+      "group_id": "salesperson",
+      "group_label": "Salesperson",
+      "label": "Salesperson: VLOOKUP Master 4"
+    },
+    {
+      "feature_id": "numeric__Total Imp_",
+      "group_id": "Total Imp_",
+      "group_label": "Tax amount",
+      "label": "Tax amount"
+    },
+    {
+      "feature_id": "numeric__days_since_previous_purchase",
+      "group_id": "days_since_previous_purchase",
+      "group_label": "Days since previous purchase",
+      "label": "Days since previous purchase"
+    },
+    {
+      "feature_id": "numeric__customer_tenure_days",
+      "group_id": "customer_tenure_days",
+      "group_label": "Customer tenure",
+      "label": "Customer tenure"
+    },
+    {
+      "feature_id": "numeric__prior_purchase_count",
+      "group_id": "prior_purchase_count",
+      "group_label": "Prior purchase count",
+      "label": "Prior purchase count"
+    },
+    {
+      "feature_id": "numeric__prior_total_spend",
+      "group_id": "prior_total_spend",
+      "group_label": "Prior total spend",
+      "label": "Prior total spend"
+    },
+    {
+      "feature_id": "numeric__prior_std_purchase_value",
+      "group_id": "prior_std_purchase_value",
+      "group_label": "Prior purchase value deviation",
+      "label": "Prior purchase value deviation"
+    },
+    {
+      "feature_id": "numeric__prior_min_purchase_value",
+      "group_id": "prior_min_purchase_value",
+      "group_label": "Prior minimum purchase value",
+      "label": "Prior minimum purchase value"
+    },
+    {
+      "feature_id": "numeric__prior_max_purchase_value",
+      "group_id": "prior_max_purchase_value",
+      "group_label": "Prior maximum purchase value",
+      "label": "Prior maximum purchase value"
+    },
+    {
+      "feature_id": "numeric__prior_mean_gap_days",
+      "group_id": "prior_mean_gap_days",
+      "group_label": "Prior mean purchase gap",
+      "label": "Prior mean purchase gap"
+    },
+    {
+      "feature_id": "numeric__prior_std_gap_days",
+      "group_id": "prior_std_gap_days",
+      "group_label": "Prior purchase gap deviation",
+      "label": "Prior purchase gap deviation"
+    },
+    {
+      "feature_id": "numeric__purchase_count_30d",
+      "group_id": "purchase_count_30d",
+      "group_label": "Prior purchases over 30 days",
+      "label": "Prior purchases over 30 days"
+    },
+    {
+      "feature_id": "numeric__spend_30d",
+      "group_id": "spend_30d",
+      "group_label": "Prior spend over 30 days",
+      "label": "Prior spend over 30 days"
+    },
+    {
+      "feature_id": "numeric__purchase_count_90d",
+      "group_id": "purchase_count_90d",
+      "group_label": "Prior purchases over 90 days",
+      "label": "Prior purchases over 90 days"
+    },
+    {
+      "feature_id": "numeric__spend_90d",
+      "group_id": "spend_90d",
+      "group_label": "Prior spend over 90 days",
+      "label": "Prior spend over 90 days"
+    },
+    {
+      "feature_id": "numeric__purchase_count_180d",
+      "group_id": "purchase_count_180d",
+      "group_label": "Prior purchases over 180 days",
+      "label": "Prior purchases over 180 days"
+    },
+    {
+      "feature_id": "numeric__spend_180d",
+      "group_id": "spend_180d",
+      "group_label": "Prior spend over 180 days",
+      "label": "Prior spend over 180 days"
+    },
+    {
+      "feature_id": "numeric__purchase_count_365d",
+      "group_id": "purchase_count_365d",
+      "group_label": "Prior purchases over 365 days",
+      "label": "Prior purchases over 365 days"
+    },
+    {
+      "feature_id": "numeric__spend_365d",
+      "group_id": "spend_365d",
+      "group_label": "Prior spend over 365 days",
+      "label": "Prior spend over 365 days"
+    },
+    {
+      "feature_id": "numeric__recency_ratio",
+      "group_id": "recency_ratio",
+      "group_label": "Recency / prior mean purchase gap",
+      "label": "Recency / prior mean purchase gap"
+    },
+    {
+      "feature_id": "numeric__purchases_per_year",
+      "group_id": "purchases_per_year",
+      "group_label": "Prior purchases per tenure year (minimum tenure 30 days)",
+      "label": "Prior purchases per tenure year (minimum tenure 30 days)"
+    },
+    {
+      "feature_id": "numeric__recent_count_share",
+      "group_id": "recent_count_share",
+      "group_label": "90-day / 365-day purchase count",
+      "label": "90-day / 365-day purchase count"
+    },
+    {
+      "feature_id": "numeric__discount_pct",
+      "group_id": "discount_pct",
+      "group_label": "Line discount / gross amount",
+      "label": "Line discount / gross amount"
+    },
+    {
+      "feature_id": "numeric__value_per_line",
+      "group_id": "value_per_line",
+      "group_label": "Net amount per line",
+      "label": "Net amount per line"
+    },
+    {
+      "feature_id": "numeric__value_cv",
+      "group_id": "value_cv",
+      "group_label": "Prior value deviation / historical mean value",
+      "label": "Prior value deviation / historical mean value"
+    },
+    {
+      "feature_id": "numeric__avg_purchase_value_90d",
+      "group_id": "avg_purchase_value_90d",
+      "group_label": "Average purchase value over 90 days",
+      "label": "Average purchase value over 90 days"
+    },
+    {
+      "feature_id": "numeric__avg_purchase_value_ratio",
+      "group_id": "avg_purchase_value_ratio",
+      "group_label": "90-day / 365-day average purchase value",
+      "label": "90-day / 365-day average purchase value"
+    },
+    {
+      "feature_id": "numeric__days_until_easter",
+      "group_id": "days_until_easter",
+      "group_label": "Days until Easter",
+      "label": "Days until Easter"
+    },
+    {
+      "feature_id": "numeric__days_until_christmas",
+      "group_id": "days_until_christmas",
+      "group_label": "Days until Christmas",
+      "label": "Days until Christmas"
+    },
+    {
+      "feature_id": "numeric__purchase_year",
+      "group_id": "purchase_year",
+      "group_label": "Purchase year",
+      "label": "Purchase year"
+    }
+  ],
+  "verification": {
+    "analytical_max_absolute_error": 0.0,
+    "log_odds_residual": 3.552713678800501e-15,
+    "probability_residual": 2.220446049250313e-16
+  },
+  "global": {
+    "schema_version": "1.0",
+    "method": "shap.LinearExplainer/independent",
+    "output_scale": "log_odds",
+    "model_id": "finalists/logistic_regression:sha256:c8b093a22d1c7362d5ee421ddadb75b1e98326f2d1599cf87c79f41fffa6ac88",
+    "reference_id": "reference:sha256:e59b2ddeaa97c94ad853d2d5c6068a97caa3e957f9a7e419096d7c0b3b4f4326",
+    "cohort": {
+      "row_count": 5634,
+      "date_min": "2015-07-11",
+      "date_max": "2023-12-31",
+      "date_rule": "purchase_date < 2024-01-01",
+      "dataset_fingerprint": "4d54ceb9cefd74808d43525ffb71a84bf5d0b7ad8635c0e7a363fe34fb302033",
+      "weighting": "one vote per purchase"
+    },
+    "baseline": {
+      "log_odds": 0.5640630502249984,
+      "reference_probability": 0.6373921294904769
+    },
+    "importance": [
+      {
+        "feature_id": "numeric__purchase_count_180d",
+        "label": "Prior purchases over 180 days",
+        "group_id": "purchase_count_180d",
+        "group_label": "Prior purchases over 180 days",
+        "mean_absolute_shap": 0.29935482043222483
+      },
+      {
+        "feature_id": "numeric__purchases_per_year",
+        "label": "Prior purchases per tenure year (minimum tenure 30 days)",
+        "group_id": "purchases_per_year",
+        "group_label": "Prior purchases per tenure year (minimum tenure 30 days)",
+        "mean_absolute_shap": 0.20488503914643585
+      },
+      {
+        "feature_id": "numeric__purchase_count_365d",
+        "label": "Prior purchases over 365 days",
+        "group_id": "purchase_count_365d",
+        "group_label": "Prior purchases over 365 days",
+        "mean_absolute_shap": 0.1738540425274005
+      },
+      {
+        "feature_id": "numeric__purchase_count_90d",
+        "label": "Prior purchases over 90 days",
+        "group_id": "purchase_count_90d",
+        "group_label": "Prior purchases over 90 days",
+        "mean_absolute_shap": 0.11484165764350966
+      },
+      {
+        "feature_id": "numeric__prior_purchase_count",
+        "label": "Prior purchase count",
+        "group_id": "prior_purchase_count",
+        "group_label": "Prior purchase count",
+        "mean_absolute_shap": 0.08505404269847872
+      },
+      {
+        "feature_id": "numeric__spend_90d",
+        "label": "Prior spend over 90 days",
+        "group_id": "spend_90d",
+        "group_label": "Prior spend over 90 days",
+        "mean_absolute_shap": 0.07062766469261472
+      },
+      {
+        "feature_id": "numeric__value_cv",
+        "label": "Prior value deviation / historical mean value",
+        "group_id": "value_cv",
+        "group_label": "Prior value deviation / historical mean value",
+        "mean_absolute_shap": 0.06832804232766493
+      },
+      {
+        "feature_id": "numeric__discount_pct",
+        "label": "Line discount / gross amount",
+        "group_id": "discount_pct",
+        "group_label": "Line discount / gross amount",
+        "mean_absolute_shap": 0.06350009748469711
+      },
+      {
+        "feature_id": "numeric__Total Imp_",
+        "label": "Tax amount",
+        "group_id": "Total Imp_",
+        "group_label": "Tax amount",
+        "mean_absolute_shap": 0.06029163717457239
+      },
+      {
+        "feature_id": "numeric__prior_total_spend",
+        "label": "Prior total spend",
+        "group_id": "prior_total_spend",
+        "group_label": "Prior total spend",
+        "mean_absolute_shap": 0.057194413305127874
+      },
+      {
+        "feature_id": "numeric__spend_180d",
+        "label": "Prior spend over 180 days",
+        "group_id": "spend_180d",
+        "group_label": "Prior spend over 180 days",
+        "mean_absolute_shap": 0.04485308160314409
+      },
+      {
+        "feature_id": "categorical__purchase_day_of_week_5",
+        "label": "Purchase weekday (Monday=0): 5",
+        "group_id": "purchase_day_of_week",
+        "group_label": "Purchase weekday (Monday=0)",
+        "mean_absolute_shap": 0.04195102624338789
+      },
+      {
+        "feature_id": "numeric__spend_365d",
+        "label": "Prior spend over 365 days",
+        "group_id": "spend_365d",
+        "group_label": "Prior spend over 365 days",
+        "mean_absolute_shap": 0.04071015599040273
+      },
+      {
+        "feature_id": "numeric__avg_purchase_value_90d",
+        "label": "Average purchase value over 90 days",
+        "group_id": "avg_purchase_value_90d",
+        "group_label": "Average purchase value over 90 days",
+        "mean_absolute_shap": 0.04064218049194243
+      },
+      {
+        "feature_id": "numeric__days_until_easter",
+        "label": "Days until Easter",
+        "group_id": "days_until_easter",
+        "group_label": "Days until Easter",
+        "mean_absolute_shap": 0.03531389280155037
+      },
+      {
+        "feature_id": "numeric__prior_max_purchase_value",
+        "label": "Prior maximum purchase value",
+        "group_id": "prior_max_purchase_value",
+        "group_label": "Prior maximum purchase value",
+        "mean_absolute_shap": 0.03489211342515526
+      },
+      {
+        "feature_id": "numeric__prior_mean_gap_days",
+        "label": "Prior mean purchase gap",
+        "group_id": "prior_mean_gap_days",
+        "group_label": "Prior mean purchase gap",
+        "mean_absolute_shap": 0.03297253954742092
+      },
+      {
+        "feature_id": "rare_categorical__salesperson_VLOOKUP Master 4",
+        "label": "Salesperson: VLOOKUP Master 4",
+        "group_id": "salesperson",
+        "group_label": "Salesperson",
+        "mean_absolute_shap": 0.02684565043098852
+      },
+      {
+        "feature_id": "numeric__purchase_year",
+        "label": "Purchase year",
+        "group_id": "purchase_year",
+        "group_label": "Purchase year",
+        "mean_absolute_shap": 0.023622675671084444
+      },
+      {
+        "feature_id": "numeric__prior_std_purchase_value",
+        "label": "Prior purchase value deviation",
+        "group_id": "prior_std_purchase_value",
+        "group_label": "Prior purchase value deviation",
+        "mean_absolute_shap": 0.023267025422931933
+      },
+      {
+        "feature_id": "numeric__recent_count_share",
+        "label": "90-day / 365-day purchase count",
+        "group_id": "recent_count_share",
+        "group_label": "90-day / 365-day purchase count",
+        "mean_absolute_shap": 0.023082878085292545
+      },
+      {
+        "feature_id": "numeric__days_since_previous_purchase",
+        "label": "Days since previous purchase",
+        "group_id": "days_since_previous_purchase",
+        "group_label": "Days since previous purchase",
+        "mean_absolute_shap": 0.021466398710873066
+      },
+      {
+        "feature_id": "numeric__avg_purchase_value_ratio",
+        "label": "90-day / 365-day average purchase value",
+        "group_id": "avg_purchase_value_ratio",
+        "group_label": "90-day / 365-day average purchase value",
+        "mean_absolute_shap": 0.01978454060095045
+      },
+      {
+        "feature_id": "numeric__purchase_count_30d",
+        "label": "Prior purchases over 30 days",
+        "group_id": "purchase_count_30d",
+        "group_label": "Prior purchases over 30 days",
+        "mean_absolute_shap": 0.018251093410370012
+      },
+      {
+        "feature_id": "numeric__prior_std_gap_days",
+        "label": "Prior purchase gap deviation",
+        "group_id": "prior_std_gap_days",
+        "group_label": "Prior purchase gap deviation",
+        "mean_absolute_shap": 0.01758912958511236
+      },
+      {
+        "feature_id": "numeric__spend_30d",
+        "label": "Prior spend over 30 days",
+        "group_id": "spend_30d",
+        "group_label": "Prior spend over 30 days",
+        "mean_absolute_shap": 0.017198654747611862
+      },
+      {
+        "feature_id": "categorical__purchase_month_3",
+        "label": "Purchase month: 3",
+        "group_id": "purchase_month",
+        "group_label": "Purchase month",
+        "mean_absolute_shap": 0.012223916243419279
+      },
+      {
+        "feature_id": "rare_categorical__salesperson_VLOOKUP Master 1",
+        "label": "Salesperson: VLOOKUP Master 1",
+        "group_id": "salesperson",
+        "group_label": "Salesperson",
+        "mean_absolute_shap": 0.012115745887733216
+      },
+      {
+        "feature_id": "categorical__purchase_month_11",
+        "label": "Purchase month: 11",
+        "group_id": "purchase_month",
+        "group_label": "Purchase month",
+        "mean_absolute_shap": 0.011943889675093777
+      },
+      {
+        "feature_id": "numeric__customer_tenure_days",
+        "label": "Customer tenure",
+        "group_id": "customer_tenure_days",
+        "group_label": "Customer tenure",
+        "mean_absolute_shap": 0.011319991589465658
+      },
+      {
+        "feature_id": "numeric__recency_ratio",
+        "label": "Recency / prior mean purchase gap",
+        "group_id": "recency_ratio",
+        "group_label": "Recency / prior mean purchase gap",
+        "mean_absolute_shap": 0.010824965285704688
+      },
+      {
+        "feature_id": "categorical__purchase_month_10",
+        "label": "Purchase month: 10",
+        "group_id": "purchase_month",
+        "group_label": "Purchase month",
+        "mean_absolute_shap": 0.010179234080206486
+      },
+      {
+        "feature_id": "numeric__value_per_line",
+        "label": "Net amount per line",
+        "group_id": "value_per_line",
+        "group_label": "Net amount per line",
+        "mean_absolute_shap": 0.007015565775703831
+      },
+      {
+        "feature_id": "categorical__purchase_month_9",
+        "label": "Purchase month: 9",
+        "group_id": "purchase_month",
+        "group_label": "Purchase month",
+        "mean_absolute_shap": 0.0056747406049860415
+      },
+      {
+        "feature_id": "numeric__prior_min_purchase_value",
+        "label": "Prior minimum purchase value",
+        "group_id": "prior_min_purchase_value",
+        "group_label": "Prior minimum purchase value",
+        "mean_absolute_shap": 0.004944444297017979
+      },
+      {
+        "feature_id": "rare_categorical__transport_method_Maybe Tomorrow Delivery 68",
+        "label": "Transport method: Maybe Tomorrow Delivery 68",
+        "group_id": "transport_method",
+        "group_label": "Transport method",
+        "mean_absolute_shap": 0.001176579385972658
+      },
+      {
+        "feature_id": "numeric__days_until_christmas",
+        "label": "Days until Christmas",
+        "group_id": "days_until_christmas",
+        "group_label": "Days until Christmas",
+        "mean_absolute_shap": 0.00083904634822458
+      },
+      {
+        "feature_id": "rare_categorical__transport_method_Maybe Tomorrow Delivery 11",
+        "label": "Transport method: Maybe Tomorrow Delivery 11",
+        "group_id": "transport_method",
+        "group_label": "Transport method",
+        "mean_absolute_shap": 0.0002848641281550945
+      }
+    ],
+    "groups": [
+      {
+        "group_id": "purchase_count_180d",
+        "label": "Prior purchases over 180 days",
+        "mean_absolute_shap": 0.29935482043222483
+      },
+      {
+        "group_id": "purchases_per_year",
+        "label": "Prior purchases per tenure year (minimum tenure 30 days)",
+        "mean_absolute_shap": 0.20488503914643585
+      },
+      {
+        "group_id": "purchase_count_365d",
+        "label": "Prior purchases over 365 days",
+        "mean_absolute_shap": 0.1738540425274005
+      },
+      {
+        "group_id": "purchase_count_90d",
+        "label": "Prior purchases over 90 days",
+        "mean_absolute_shap": 0.11484165764350966
+      },
+      {
+        "group_id": "prior_purchase_count",
+        "label": "Prior purchase count",
+        "mean_absolute_shap": 0.08505404269847872
+      },
+      {
+        "group_id": "spend_90d",
+        "label": "Prior spend over 90 days",
+        "mean_absolute_shap": 0.07062766469261472
+      },
+      {
+        "group_id": "value_cv",
+        "label": "Prior value deviation / historical mean value",
+        "mean_absolute_shap": 0.06832804232766493
+      },
+      {
+        "group_id": "discount_pct",
+        "label": "Line discount / gross amount",
+        "mean_absolute_shap": 0.06350009748469711
+      },
+      {
+        "group_id": "Total Imp_",
+        "label": "Tax amount",
+        "mean_absolute_shap": 0.06029163717457239
+      },
+      {
+        "group_id": "prior_total_spend",
+        "label": "Prior total spend",
+        "mean_absolute_shap": 0.057194413305127874
+      },
+      {
+        "group_id": "spend_180d",
+        "label": "Prior spend over 180 days",
+        "mean_absolute_shap": 0.04485308160314409
+      },
+      {
+        "group_id": "purchase_day_of_week",
+        "label": "Purchase weekday (Monday=0)",
+        "mean_absolute_shap": 0.04195102624338789
+      },
+      {
+        "group_id": "spend_365d",
+        "label": "Prior spend over 365 days",
+        "mean_absolute_shap": 0.04071015599040273
+      },
+      {
+        "group_id": "avg_purchase_value_90d",
+        "label": "Average purchase value over 90 days",
+        "mean_absolute_shap": 0.04064218049194243
+      },
+      {
+        "group_id": "days_until_easter",
+        "label": "Days until Easter",
+        "mean_absolute_shap": 0.03531389280155037
+      },
+      {
+        "group_id": "prior_max_purchase_value",
+        "label": "Prior maximum purchase value",
+        "mean_absolute_shap": 0.03489211342515526
+      },
+      {
+        "group_id": "salesperson",
+        "label": "Salesperson",
+        "mean_absolute_shap": 0.034408922938750135
+      },
+      {
+        "group_id": "prior_mean_gap_days",
+        "label": "Prior mean purchase gap",
+        "mean_absolute_shap": 0.03297253954742092
+      },
+      {
+        "group_id": "purchase_month",
+        "label": "Purchase month",
+        "mean_absolute_shap": 0.02513697405243252
+      },
+      {
+        "group_id": "purchase_year",
+        "label": "Purchase year",
+        "mean_absolute_shap": 0.023622675671084444
+      },
+      {
+        "group_id": "prior_std_purchase_value",
+        "label": "Prior purchase value deviation",
+        "mean_absolute_shap": 0.023267025422931933
+      },
+      {
+        "group_id": "recent_count_share",
+        "label": "90-day / 365-day purchase count",
+        "mean_absolute_shap": 0.023082878085292545
+      },
+      {
+        "group_id": "days_since_previous_purchase",
+        "label": "Days since previous purchase",
+        "mean_absolute_shap": 0.021466398710873066
+      },
+      {
+        "group_id": "avg_purchase_value_ratio",
+        "label": "90-day / 365-day average purchase value",
+        "mean_absolute_shap": 0.01978454060095045
+      },
+      {
+        "group_id": "purchase_count_30d",
+        "label": "Prior purchases over 30 days",
+        "mean_absolute_shap": 0.018251093410370012
+      },
+      {
+        "group_id": "prior_std_gap_days",
+        "label": "Prior purchase gap deviation",
+        "mean_absolute_shap": 0.01758912958511236
+      },
+      {
+        "group_id": "spend_30d",
+        "label": "Prior spend over 30 days",
+        "mean_absolute_shap": 0.017198654747611862
+      },
+      {
+        "group_id": "customer_tenure_days",
+        "label": "Customer tenure",
+        "mean_absolute_shap": 0.011319991589465658
+      },
+      {
+        "group_id": "recency_ratio",
+        "label": "Recency / prior mean purchase gap",
+        "mean_absolute_shap": 0.010824965285704688
+      },
+      {
+        "group_id": "value_per_line",
+        "label": "Net amount per line",
+        "mean_absolute_shap": 0.007015565775703831
+      },
+      {
+        "group_id": "prior_min_purchase_value",
+        "label": "Prior minimum purchase value",
+        "mean_absolute_shap": 0.004944444297017979
+      },
+      {
+        "group_id": "transport_method",
+        "label": "Transport method",
+        "mean_absolute_shap": 0.001184255523973492
+      },
+      {
+        "group_id": "days_until_christmas",
+        "label": "Days until Christmas",
+        "mean_absolute_shap": 0.00083904634822458
+      }
+    ],
+    "versions": {
+      "python": "3.14.5",
+      "shap": "0.54.1",
+      "slicer": "0.0.8",
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0"
+    },
+    "notes": [
+      "SHAP values are additive model log-odds contributions, not probability percentage points or causal effects.",
+      "Independent transformed-feature reference; correlated and derived predictors can share information.",
+      "Reference probability is sigmoid(mean reference log-odds), not mean predicted probability.",
+      "Pre-2024 purchase-weighted reference; the frozen final model itself was fitted on later eligible data too. This is not independent performance evaluation.",
+      "Missing inputs use saved preprocessing; their contributions do not establish effects of missingness."
+    ]
+  }
+}
