@@ -872,7 +872,7 @@ def classification_metrics(y_true, probabilities, threshold):
     }
 ```
 
-The threshold turns probabilities into decisions for F1, precision and recall. Average precision and ROC-AUC use probabilities instead. ROC-AUC is undefined when the validation target has only one class. Regression reports EUR RMSE and MAE as well as R? in its own study.
+The threshold turns probabilities into decisions for F1, precision and recall. Average precision and ROC-AUC use probabilities instead. ROC-AUC is undefined when the validation target has only one class. Regression reports EUR RMSE and MAE as well as R² in its own study.
 
 [Classification results](classification.md) | [Regression results](regression.md) | [historical run inventory](../results/README.md)
 
@@ -935,7 +935,7 @@ The prediction date and target horizon define mature training rows. The code pre
 
 ## 17. Serve conditional predictions
 
-The terminal path is [regression_delivery.py](../src/regression_delivery.py): it verifies trusted artifact hashes, loads fitted pipelines and writes gated batch outputs without launching the webapp. See the [terminal commands](../README.md#regression-terminal-delivery). The webapp path below remains pinned to the approved candidate.
+The terminal path is [regression_delivery.py](../src/regression_delivery.py): it verifies trusted artifact hashes, loads fitted pipelines and writes gated batch outputs without launching the webapp. See the [terminal commands](../README.md#regression-commands). The webapp path below remains pinned to the approved candidate.
 
 **Related source files**
 
@@ -1054,10 +1054,10 @@ The check compares SHAP with analytical linear contributions, reconstructs the d
 
 | Result | Finding | Qualification |
 | --- | --- | --- |
-| Classification | Logistic Regression: mean validation F1 0.7391 in 2020?2023 with selected thresholds. | Development result; 2024 was previously examined. |
-| Regression | Nested 2021?2023: pooled RMSE EUR 2,194.86, MAE EUR 1,297.14 and R? 0.4641. | The score evaluates a selection procedure, not the final alpha-100 candidate on an independent test. |
+| Classification | Logistic Regression: mean validation F1 0.7391 in 2020–2023 with selected thresholds. | Development result; 2024 was previously examined. |
+| Regression | Nested 2021–2023: pooled RMSE EUR 2,194.86, MAE EUR 1,297.14 and R² 0.4641. | The score evaluates a selection procedure, not the final alpha-100 candidate on an independent test. |
 | Final Regression candidate | Lasso alpha 100; 34 transformed columns and 11 nonzero coefficients. | Numerically reproduced; reproduction does not establish future predictive performance. |
-| Integrated application | Conditional predictions and local/global model-specific SHAP. | Runtime artifacts need approved private provisioning. |
+| Integrated application | Conditional predictions and local/global model-specific SHAP. | Approved runtime artifacts are included; verify the installed environment and capabilities. |
 
 Consult the [Classification](classification.md) and [Regression](regression.md) reports for experiments, baselines, decision rationale and limitations.
 
@@ -1065,11 +1065,11 @@ Consult the [Classification](classification.md) and [Regression](regression.md) 
 
 **Why use temporal validation?** It tests later purchases using information available earlier and avoids treating future observations as training data. See [temporal validation](temporal_validation.md).
 
-**Does a small train?validation gap prove generalization?** No. It is a useful diagnostic, but the validation level, year-to-year variation and population changes also matter. See [classification](classification.md).
+**Does a small train–validation gap prove generalization?** No. It is a useful diagnostic, but the validation level, year-to-year variation and population changes also matter. See [classification](classification.md).
 
 **Why is Regression conditional?** It models spending for actual returners with observed spend. The classifier determines whether the estimate is presented. See [regression](regression.md).
 
-**Is the Regression nested score the final candidate's test score?** No. It evaluates a selection procedure across 2021?2023. The final candidate has alpha 100; 2024 was previously examined and is not an untouched independent test.
+**Is the Regression nested score the final candidate's test score?** No. It evaluates a selection procedure across 2021–2023. The final candidate has alpha 100; 2024 was previously examined and is not an untouched independent test.
 
 **Are SHAP values causal effects?** No. They describe model attributions relative to a reference population. Regression explanations reconstruct the raw Lasso output in EUR; clipping is reported separately.
 

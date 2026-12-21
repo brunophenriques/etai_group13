@@ -1,5 +1,7 @@
 # Conditional 90-day spending regression
 
+The conditional spending approach is related conceptually to [two-part modelling](../README.md#ref-cragg); the selected estimator is [Lasso](../README.md#ref-tibshirani). The project does not claim to fit the Cragg model.
+
 ## Related Source Files
 
 | File | Responsibility | Key functions / classes |
@@ -33,13 +35,13 @@ The [final returners CSV](../results/regression/final_returners_predictions.csv)
 
 The selected model is **Lasso with alpha 100**. It estimates spending in EUR over the next 90 days **conditional on the customer returning**. In the combined application, Classification first predicts whether the customer returns; a predicted non-return has no spending prediction.
 
-The corrected temporal evaluation of the Lasso selection procedure gave the following results on **1,144 observed returner purchases across 2021?2023**:
+The corrected temporal evaluation of the Lasso selection procedure gave the following results on **1,144 observed returner purchases across 2021–2023**:
 
 | Measure | Corrected outer-validation result |
 | --- | ---: |
 | RMSE | EUR 2,194.86 |
 | MAE | EUR 1,297.14 |
-| R? | 0.4641 |
+| R² | 0.4641 |
 
 These are pooled results for the **nested selection procedure**, whose fitted model and selected alpha vary by year. They are not an independent test score for the final alpha-100 candidate. The development years informed earlier choices, and the 2024 follow-up had already been consulted.
 
@@ -146,4 +148,4 @@ The target is observed only for a subset of returners; missing outcomes and repe
 
 ## Operational terminal delivery
 
-[src/regression_delivery.py](../src/regression_delivery.py) resolves Regression-specific overrides from [config.yaml](../config.yaml), fits the existing `TaskPipeline`, and saves a model with a provenance manifest. Prediction requires independently trusted hashes before loading artifacts and never calls `fit`. The configured alpha grid can be used by `python -m src.select_regression_alpha --profile operational`; the default historical mode and [frozen profile](../regression_training.yaml) remain separate. See the [terminal commands](../README.md#regression-terminal-delivery).
+[src/regression_delivery.py](../src/regression_delivery.py) resolves Regression-specific overrides from [config.yaml](../config.yaml), fits the existing `TaskPipeline`, and saves a model with a provenance manifest. Prediction requires independently trusted hashes before loading artifacts and never calls `fit`. The configured alpha grid can be used by `python -m src.select_regression_alpha --profile operational`; the default historical mode and [frozen profile](../regression_training.yaml) remain separate. See the [terminal commands](../README.md#regression-commands).

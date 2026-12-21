@@ -1,5 +1,7 @@
 # Temporal Validation & Feature Importance Diagnostics
 
+For background on time-series assessment and leakage, see [Bergmeir and Benitez (2012)](../README.md#ref-bergmeir) and [Kaufman et al. (2012)](../README.md#ref-kaufman). The project-specific split and maturity rules are described below.
+
 Current implementation map: outer and tuning-inner splits are in
 [`validation.py`](../src/validation.py); RFECV retains its different inner split
 policy in [`feature_selection.py`](../src/feature_selection.py). The historical

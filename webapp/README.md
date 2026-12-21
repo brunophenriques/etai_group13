@@ -1,5 +1,7 @@
 # Web application: Everything & Then Some More
 
+The explanation views use SHAP; see [Lundberg and Lee (2017)](../README.md#ref-lundberg) and the project-specific explanation contracts below.
+
 The webapp is the business-facing interface for 90-day repeat-purchase and conditional-spending models. For installation, artifact paths, Windows and macOS commands, batch delivery and troubleshooting, start with the [root README](../README.md).
 
 ## Contents

@@ -19,7 +19,7 @@
 - [Installation and verification](#installation-and-verification)
 - [Remaining gates](#remaining-gates)
 
-**Status: NOT READY to publish or submit.** This is a proposed review manifest, not an instruction to copy, publish or ZIP files. The [machine-readable file-by-file review](RELEASE_MANIFEST.json) enumerates the inventory snapshot and its hashes; inclusion categories and exclusions are recommendations, not distribution permission. The initial local Phase 10B baseline was `3c672d995155e631f9387b4737b323079aa088c8`: 386 tracked source candidates and four private runtime candidates. The review document and a release-only results-index variant are included in the manifest snapshot; the manifest itself is one additional proposed file and cannot contain its own final hash.
+**Historical release review:** the owner subsequently authorized public inclusion, and the approved runtime artifacts and Regression CSV are now tracked. The following is the original pre-release review and its previous privacy and provisioning proposals, not the current installation guide. Use the [root README](../README.md) and [submission checklist](SUBMISSION_CHECKLIST.md) for current instructions. This is a proposed review manifest, not an instruction to copy, publish or ZIP files. The [machine-readable file-by-file review](RELEASE_MANIFEST.json) enumerates the inventory snapshot and its hashes; inclusion categories and exclusions are recommendations, not distribution permission. The initial local Phase 10B baseline was `3c672d995155e631f9387b4737b323079aa088c8`: 386 tracked source candidates and four private runtime candidates. The review document and a release-only results-index variant are included in the manifest snapshot; the manifest itself is one additional proposed file and cannot contain its own final hash.
 
 ## Findings and proposed release content
 
@@ -83,7 +83,7 @@ A source-only clone omits the four Git-ignored private files. The local inventor
 
 Regression SHAP independently verifies the selected schema, model/source identity and dependency versions. `webapp.preflight` verifies Classification and Regression model prerequisites but **does not** validate the Regression SHAP reference; `webapp.submission_check` and the initialized explanation service check it separately. Missing Regression preserves standalone Classification. A hash comparison against a compromised manifest does not authenticate origin: obtain the artifacts and pinned identities through a trusted channel.
 
-### Windows private provisioning, after permission
+### Historical Windows provisioning example (superseded)
 
 Run from the root of a protected checkout. The private source folder must have the same relative `models/` and `webapp/artifacts/` layout. This checks all source hashes before copying, uses exclusive creation, verifies destination hashes and never overwrites an existing artifact. It is an instruction for an authorized developer, not something executed by this review.
 
@@ -114,7 +114,7 @@ foreach ($item in $items) {
 
 If a source changes during copying or a copy is interrupted, stop and investigate; do not overwrite or use a mismatched file. Standalone Classification can be provisioned independently with only its model and reference, with Regression capability unavailable until separately provisioned.
 
-### macOS private provisioning, after permission
+### Historical macOS provisioning example (superseded)
 
 From the protected checkout, supply the root of a trusted private source with the same relative layout. The Python standard library is used only to check/copy already approved bytes and rejects existing destinations. The command has not been executed on macOS.
 

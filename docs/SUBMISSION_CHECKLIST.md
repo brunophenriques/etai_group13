@@ -21,7 +21,7 @@ The [release content review](RELEASE_CONTENT_REVIEW.md) and its file-by-file [pr
 
 ## Release blockers
 
-- **Submission inventory:** the project deliverables are authorized for inclusion. The read-only inventory checks artifact identities; its historical `distribution_authorized` field remains false and does not record the owner?s authorization. Inspect the extracted bundle separately.
+- **Submission inventory:** the project deliverables are authorized for inclusion. The read-only inventory checks artifact identities; its historical `distribution_authorized` field remains false and does not record the owner’s authorization. Inspect the extracted bundle separately.
 - **Scientific evidence:** the [portable aggregate set](../scientific_evidence/regression/README.md) includes original source fingerprints, corrected outer-fold summaries and the Phase 8J/9H records. Full originals remain in the audit worktree; review the derived subset and permissions before release.
 - **Historical log transform:** restored to match the reviewed `log_clipped` fit/inverse/range behavior and checked with focused synthetic tests. The full historical comparison has not been rerun.
 - **Regression output:** the local returners CSV, `results/regression/final_returners_predictions.csv`, reproduces the saved reference byte for byte. It is included in the repository. The rebuilt Logistic model reproduced all 986 historical decisions, and its combined inference reproduced this file byte for byte.

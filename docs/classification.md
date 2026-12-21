@@ -1,5 +1,7 @@
 # 90-day repeat purchase classification
 
+The model comparisons include [Logistic Regression](../README.md#ref-cox), [Random Forest](../README.md#ref-breiman), [oblique forests](../README.md#ref-menze), and [CatBoost](../README.md#ref-prokhorenkova); [Optuna](../README.md#ref-akiba) supports the documented tuning studies.
+
 For code navigation, stage-by-stage safeguards, tuning-profile differences, and
 oral-defense questions, see the [technical study guide](DEFENSE_GUIDE.md).
 Classification modelling was completed in [PR #12](https://github.com/brunophenriques/etai_group13/pull/12). The later local integration includes conditional [Regression](regression.md) and SHAP for both models; public deployment and release remain open.
@@ -246,7 +248,7 @@ fold; those feature counts are not evidence about the selected historical model.
 
 ## Current saved-model schema and SHAP
 
-The provisioned Logistic Regression artifact uses the following 38 selected transformed columns in this exact order. The names were read from the locally provisioned Classification SHAP reference whose SHA-256 is recorded in the [artifact manifest](../webapp/artifact_manifest.json); the reference itself is private/ignored. The probability threshold is 0.425 and the finalist Logistic `C` is 0.0010286911464514252. Local SHAP explains log-odds relative to a fixed 5,634-purchase pre-2024 reference; global importance is descriptive, not causal or a holdout metric. The final model also used later mature training purchases.
+The provisioned Logistic Regression artifact uses the following 38 selected transformed columns in this exact order. The names were read from the locally provisioned Classification SHAP reference whose SHA-256 is recorded in the [artifact manifest](../webapp/artifact_manifest.json); the matching reference is included in Git. The probability threshold is 0.425 and the finalist Logistic `C` is 0.0010286911464514252. Local SHAP explains log-odds relative to a fixed 5,634-purchase pre-2024 reference; global importance is descriptive, not causal or a holdout metric. The final model also used later mature training purchases.
 
 ```text
 categorical__purchase_month_10

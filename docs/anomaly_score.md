@@ -1,5 +1,7 @@
 
 
+The anomaly-score comparisons include [Isolation Forest](../README.md#ref-liu); see the results below for the actual project decision.
+
 ## Anomaly Score (Isolation Forest and LOF)
 
 See the [technical study guide](DEFENSE_GUIDE.md) for current project status and

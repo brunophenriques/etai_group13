@@ -1,5 +1,7 @@
 
 
+The selection methods include [mRMR](../README.md#ref-peng), [Boruta](../README.md#ref-kursa), and recursive elimination related to [Guyon et al. (2002)](../README.md#ref-guyon); the project uses task-specific estimators and temporal splits.
+
 
 ## Contents
 

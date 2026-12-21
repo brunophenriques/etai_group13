@@ -462,7 +462,7 @@ Any production hosting/security work remains a separately approved scope.
    binaries; do not push/merge without explicit permission.
 
 
-## Phase 6 ? controlled workflow and terminology cleanup
+## Phase 6 — controlled workflow and terminology cleanup
 
 Implemented customer-history ownership independent of catalogue context, clearing
 history on genuine identity/mode changes while retaining it for equivalent trimmed
@@ -498,7 +498,7 @@ All 321 protected non-webapp tracked files and model/research artifacts match
 preflight hashes. No ML source, dataset, configuration or accepted output changed.
 
 
-## Phase 7A ? reproducibility foundations
+## Phase 7A — reproducibility foundations
 
 Implemented a reviewed format-1 artifact manifest and standard-library read-only
 preflight (`python -B -m webapp.preflight`, optional `--json`). It checks exact

@@ -16,6 +16,7 @@ An academic machine-learning project for a wholesale business: predict whether a
 - [Testing and verification](#testing-and-verification)
 - [Troubleshooting](#troubleshooting)
 - [Project structure and documentation](#project-structure-and-documentation)
+- [References](#references)
 
 ## Project and results
 
@@ -27,8 +28,8 @@ Temporal validation uses earlier purchases and a 90-day label-maturity boundary.
 
 | Evidence | Result and scope |
 | --- | --- |
-| Classification | Logistic mean temporal validation F1 **0.7391** across 2020â€“2023. CatBoost's recorded finalist public Kaggle score was **0.80303**. [Details](docs/classification.md) |
-| Regression | Corrected nested selection: pooled RMSE **EUR 2,194.86**, MAE **EUR 1,297.14**, RÂ² **0.4641**, on 1,144 observed-returner validation purchases in 2021â€“2023. [Details and limitations](docs/regression.md) |
+| Classification | Logistic mean temporal validation F1 **0.7391** across 2020–2023. CatBoost's recorded finalist public Kaggle score was **0.80303**. [Details](docs/classification.md) |
+| Regression | Corrected nested selection: pooled RMSE **EUR 2,194.86**, MAE **EUR 1,297.14**, R² **0.4641**, on 1,144 observed-returner validation purchases in 2021–2023. [Details and limitations](docs/regression.md) |
 | Delivery reproduction | The rebuilt Logistic and CatBoost models each matched all **986** historical classification decisions. Logistic identifies **768** predicted returners; the Lasso returners output matched the earlier reference byte for byte. |
 
 Test spending labels are unavailable locally, so no independent test-set regression score is claimed. See the [scientific evidence index](docs/SCIENTIFIC_EVIDENCE.md) and [requirements audit](docs/REQUIREMENTS_AUDIT.md).
@@ -211,7 +212,7 @@ webapp/.venv/bin/python -B -m pytest -q -p no:cacheprovider webapp/tests/test_ap
 
 Preflight checks model metadata and hashes; it does not validate the Regression SHAP reference. Use `/api/capabilities` after startup and inspect `classification`, `regression` and all four `explainability` statuses. The submission inventory is read-only and does not authorize distribution. Some tests use synthetic fits and some require private fixtures; skips are reported by pytest.
 
-The local Windows run reported **120 passed, 3 skipped** in the focused suite. Loopback API checks exercised new and returning purchases and both explanation types. A final visual browser acceptance attempt could not run because the browser automation host was unavailable. Clean macOS and extracted-package testing remain open. To validate a newly generated CSV, compare its unique IDs and order against the sample and verify the CatBoost decisions or the Regression returner rows and amounts against the approved local references; do not treat an unverified output as a submission receipt.
+The local Windows run reported **120 passed, 3 skipped** in the focused suite. Loopback API checks exercised new and returning purchases and both explanation types. The complete webapp suite subsequently reported **245 passed, 2 skipped**. A final visual browser acceptance attempt could not run because the browser automation host was unavailable. Clean macOS and extracted-package testing remain open. To validate a newly generated CSV, compare its unique IDs and order against the sample and verify the CatBoost decisions or the Regression returner rows and amounts against the approved local references; do not treat an unverified output as a submission receipt.
 
 ## Troubleshooting
 
@@ -226,6 +227,56 @@ The local Windows run reported **120 passed, 3 skipped** in the focused suite. L
 | Windows path too long | Clone to a short path and use `git -c core.longpaths=true clone ...`, as in the Windows quick start. |
 | Output already exists | Choose a new `--output` / `--returners-output`; the delivery writers refuse overwrites. |
 | Feature unavailable | Inspect capabilities, preflight errors and server logs; check versions, hashes, data and both model/reference files. |
+
+## References
+
+These publications provide context for techniques used in this project. The reports describe the actual implementation and its limitations. The two-part modelling reference is conceptual context for the classifier-gated spending design, not a claim that the project fitted Cragg's statistical model.
+
+<a id="ref-akiba"></a>
+- Akiba, T., Sano, S., Yanase, T., Ohta, T., & Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining*, 2623–2631. [DOI](https://doi.org/10.1145/3292500.3330701).
+
+<a id="ref-bergmeir"></a>
+- Bergmeir, C., & Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. *Information Sciences, 191*, 192–213. [DOI](https://doi.org/10.1016/j.ins.2011.12.028).
+
+<a id="ref-breiman"></a>
+- Breiman, L. (2001). Random forests. *Machine Learning, 45*, 5–32. [DOI](https://doi.org/10.1023/A:1010933404324).
+
+<a id="ref-cox"></a>
+- Cox, D. R. (1958). The regression analysis of binary sequences. *Journal of the Royal Statistical Society: Series B, 20*(2), 215–232. [DOI](https://doi.org/10.1111/j.2517-6161.1958.tb00292.x).
+
+<a id="ref-cragg"></a>
+- Cragg, J. G. (1971). Some statistical models for limited dependent variables with application to the demand for durable goods. *Econometrica, 39*(5), 829–844. [DOI](https://doi.org/10.2307/1909582).
+
+<a id="ref-guyon"></a>
+- Guyon, I., Weston, J., Barnhill, S., & Vapnik, V. (2002). Gene selection for cancer classification using support vector machines. *Machine Learning, 46*, 389–422. [DOI](https://doi.org/10.1023/A:1012487302797). The project uses recursive feature elimination with its own estimator and temporal validation.
+
+<a id="ref-kaufman"></a>
+- Kaufman, S., Rosset, S., Perlich, C., & Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data, 6*(4), Article 15. [DOI](https://doi.org/10.1145/2382577.2382579).
+
+<a id="ref-kursa"></a>
+- Kursa, M. B., & Rudnicki, W. R. (2010). Feature selection with the Boruta package. *Journal of Statistical Software, 36*(11), 1–13. [DOI](https://doi.org/10.18637/jss.v036.i11).
+
+<a id="ref-liu"></a>
+- Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2008). Isolation forest. *2008 Eighth IEEE International Conference on Data Mining*, 413–422. [DOI](https://doi.org/10.1109/ICDM.2008.17).
+
+<a id="ref-lundberg"></a>
+- Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems, 30*. [NeurIPS proceedings](https://proceedings.neurips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html).
+
+<a id="ref-menze"></a>
+- Menze, B. H., Kelm, B. M., Splitthoff, D. N., Koethe, U., & Hamprecht, F. A. (2011). On oblique random forests. *Machine Learning and Knowledge Discovery in Databases: ECML PKDD 2011*, 453–469. [Publication record](https://portal.fis.tum.de/de/publications/on-oblique-random-forests/).
+
+<a id="ref-peng"></a>
+- Peng, H., Long, F., & Ding, C. (2005). Feature selection based on mutual information: Criteria of max-dependency, max-relevance, and min-redundancy. *IEEE Transactions on Pattern Analysis and Machine Intelligence, 27*(8), 1226–1238. [DOI](https://doi.org/10.1109/TPAMI.2005.159).
+
+<a id="ref-prokhorenkova"></a>
+- Prokhorenkova, L., Gusev, G., Vorobev, A., Dorogush, A. V., & Gulin, A. (2018). CatBoost: Unbiased boosting with categorical features. *Advances in Neural Information Processing Systems, 31*. [NeurIPS proceedings](https://proceedings.neurips.cc/paper_files/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html).
+
+<a id="ref-tibshirani"></a>
+- Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B, 58*(1), 267–288. [DOI](https://doi.org/10.1111/j.2517-6161.1996.tb02080.x).
+
+### Course materials
+
+ETAI 2026/27 course material and the official project statement informed the assignment requirements. The material is course-provided; no lecturer attribution or public URL is asserted here.
 
 ## Project structure and documentation
 
